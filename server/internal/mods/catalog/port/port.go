@@ -254,6 +254,12 @@ type UpstreamProductWriter interface {
 	UpsertUpstreamProduct(ctx context.Context, in UpstreamProductInput) (productID uint64, created bool, err error)
 }
 
+// UpstreamDescriptionBackfiller fills missing introductions without overwriting operator content.
+type UpstreamDescriptionBackfiller interface {
+	NeedsUpstreamDescription(ctx context.Context, connectionID uint64, productCode string) (bool, error)
+	BackfillUpstreamDescription(ctx context.Context, connectionID uint64, productCode, description string) (bool, error)
+}
+
 // UpstreamNavigationBackfiller fills missing website navigation for an existing binding.
 type UpstreamNavigationBackfiller interface {
 	BackfillUpstreamNavigation(ctx context.Context, connectionID uint64, productCode, pageID string) error

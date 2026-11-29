@@ -109,6 +109,19 @@ func (s *SyncService) executeImportItems(ctx context.Context, task *ent.SupplySy
 			if unselected {
 				return s.finishImport(ctx, task.ID, supplysynctask.StatusCanceled, code, "本次重试已完成，其余未处理商品保留；可继续未完成商品")
 			}
+			notes, e := c.SupplyImportItem.Query().Where(supplyimportitem.TaskID(task.ID), supplyimportitem.StateEQ("done"), supplyimportitem.ErrorSummaryNEQ("")).All(ctx)
+			if e != nil {
+				return e
+			}
+			if len(notes) > 0 {
+				codes := make([]string, 0, 10)
+				for _, note := range notes {
+					if len(codes) < 10 {
+						codes = append(codes, note.Code)
+					}
+				}
+				summary += fmt.Sprintf("；%d 件商品暂无可用详情（上游未提供或受描述保护），编号（最多10件）：%s，具体原因见导入明细", len(notes), strings.Join(codes, "、"))
+			}
 			return s.finishImport(ctx, task.ID, supplysynctask.StatusDone, code, summary)
 		}
 		if err != nil {
@@ -393,7 +406,7 @@ func (s *SyncService) attemptImportItem(ctx context.Context, task *ent.SupplySyn
 		if err != nil {
 			return err
 		}
-		return s.repo.entClient(ctx).SupplyImportItem.UpdateOneID(item.ID).SetSaved(true).SetSnapshot(json.RawMessage(`{}`)).SetCreated(created).SetLocalProductID(id).SetLocalRevision(revision).SetStage("stock").SetState("pending").SetAttempts(0).SetNextAttemptAt(0).SetErrorCode("").SetErrorSummary("").SetActivateAfterStock(created && p.IsActive && payload.Mode != PriceModePending).Exec(ctx)
+		return s.repo.entClient(ctx).SupplyImportItem.UpdateOneID(item.ID).SetSaved(true).SetSnapshot(json.RawMessage(`{}`)).SetCreated(created).SetLocalProductID(id).SetLocalRevision(revision).SetStage("stock").SetState("pending").SetAttempts(0).SetNextAttemptAt(0).SetErrorCode("").SetErrorSummary(importDescriptionNote(local)).SetActivateAfterStock(created && p.IsActive && payload.Mode != PriceModePending).Exec(ctx)
 	}
 	_, err = s.importOne(ctx, conn, &p, payload.Categories, payload.Mode, payload.Percent, payload.Amount, cp)
 	return err
@@ -458,6 +471,6 @@ func (s *SyncService) importStock(ctx context.Context, task *ent.SupplySyncTask,
 				return err
 			}
 		}
-		return s.repo.entClient(ctx).SupplyImportItem.UpdateOneID(item.ID).SetState("done").SetNextAttemptAt(0).SetErrorCode("").SetErrorSummary("").Exec(ctx)
+		return s.repo.entClient(ctx).SupplyImportItem.UpdateOneID(item.ID).SetState("done").SetNextAttemptAt(0).SetErrorCode("").SetErrorSummary(importDescriptionNote(local)).Exec(ctx)
 	})
 }

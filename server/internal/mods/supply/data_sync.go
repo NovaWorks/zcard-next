@@ -287,6 +287,7 @@ func (s *SyncService) runLoop(ctx context.Context, taskID uint64, task *ent.Supp
 	var stockErrors []string
 	quoteFailed, quoteSkipped, quoteSucceeded := 0, 0, 0
 	var catalogSkipped []string
+	descriptions := &descriptionSyncReport{}
 	var quoteErrors []string
 	quoteCtx := adapter.WithRequestInterval(ctx, sched.QuoteDelay)
 
@@ -426,8 +427,8 @@ func (s *SyncService) runLoop(ctx context.Context, taskID uint64, task *ent.Supp
 					return e
 				}
 				p := list0.Items[i]
-				if p.ProductKind == "sms_channel" || (conn.Driver == "acg_faka" && !p.IsActive) {
-					continue // Stock belongs to each offer, never to the channel product.
+				if p.ProductKind == "sms_channel" || p.ProductKind == "social_service" || (conn.Driver == "acg_faka" && !p.IsActive) {
+					continue // Dynamic services/channels have no static card inventory.
 				}
 				stockTotal++
 				if p.Stock < -1 {
@@ -498,6 +499,29 @@ func (s *SyncService) runLoop(ctx context.Context, taskID uint64, task *ent.Supp
 					}
 					list0.Items[i] = *quoted
 					quoteSucceeded++
+				}
+			}
+			if (scope == ScopeCollect || scope == "") && list0.Items[i].ProductKind == "social_service" && strings.TrimSpace(list0.Items[i].Description) == "" {
+				descriptions.missing = append(descriptions.missing, list0.Items[i].ID)
+			}
+			if scope == ScopePrice || scope == ScopeStatus || scope == ScopeListing {
+				filled, missing, err := s.backfillDescription(quoteCtx, conn, a, &list0.Items[i])
+				if err != nil {
+					descriptions.failed = append(descriptions.failed, list0.Items[i].ID)
+					failure := adapter.ClassifyImportError(err)
+					if errors.Is(err, adapter.ErrRateLimited) || failure.Pause {
+						if s.pacer != nil && errors.Is(err, adapter.ErrRateLimited) {
+							s.pacer.OnRateLimited(ctx, conn, "详情补读限流")
+						}
+						_, _ = s.repo.TouchTask(ctx, taskID, stats)
+						_ = s.repo.FinishTask(ctx, taskID, supplysynctask.StatusFailed, "DESCRIPTION_READ_FAILED", "详情补读被限流或拒绝访问，已停止后续读取；"+descriptions.summary())
+						s.publishCompleted(ctx, conn.ID, taskID, "failed")
+						return nil
+					}
+				} else if filled {
+					descriptions.filled++
+				} else if missing {
+					descriptions.missing = append(descriptions.missing, list0.Items[i].ID)
 				}
 			}
 			cancel, err := s.syncOne(ctx, taskID, task, conn, &list0.Items[i], categoryMap, &stats)
@@ -608,7 +632,14 @@ func (s *SyncService) runLoop(ctx context.Context, taskID uint64, task *ent.Supp
 			code = "PARTIAL_SYNC_FAILED"
 		}
 		summary := fmt.Sprintf("报价成功 %d，失败 %d，跳过不可采购 %d；失败商品保留原价格。库存失败 %d。%s", quoteSucceeded, quoteFailed, quoteSkipped, stockFailed, strings.Join(quoteErrors, "；"))
+		summary = appendDescriptionSummary(summary, descriptions)
 		_ = s.repo.FinishTask(ctx, taskID, supplysynctask.StatusFailed, code, summary)
+		clearSyncRetry(taskID)
+		s.publishCompleted(ctx, conn.ID, taskID, "failed")
+		return nil
+	}
+	if len(descriptions.failed) > 0 {
+		_ = s.repo.FinishTask(ctx, taskID, supplysynctask.StatusFailed, "PARTIAL_SYNC_FAILED", appendDescriptionSummary("其余同步已完成", descriptions))
 		clearSyncRetry(taskID)
 		s.publishCompleted(ctx, conn.ID, taskID, "failed")
 		return nil
@@ -618,7 +649,7 @@ func (s *SyncService) runLoop(ctx context.Context, taskID uint64, task *ent.Supp
 		if stockTotal > stockFailed {
 			code = "PARTIAL_STOCK_FAILED"
 		}
-		_ = s.repo.FinishTask(ctx, taskID, supplysynctask.StatusFailed, code, fmt.Sprintf("商品同步已完成；库存成功 %d，失败 %d。可仅重试失败库存。%s", stockTotal-stockFailed, stockFailed, strings.Join(stockErrors, "；")))
+		_ = s.repo.FinishTask(ctx, taskID, supplysynctask.StatusFailed, code, appendDescriptionSummary(fmt.Sprintf("商品同步已完成；库存成功 %d，失败 %d。可仅重试失败库存。%s", stockTotal-stockFailed, stockFailed, strings.Join(stockErrors, "；")), descriptions))
 		s.publishCompleted(ctx, conn.ID, taskID, "failed")
 		return nil
 	}
@@ -626,7 +657,7 @@ func (s *SyncService) runLoop(ctx context.Context, taskID uint64, task *ent.Supp
 	if quoteSkipped > 0 {
 		summary = fmt.Sprintf("报价成功 %d，跳过不可采购 %d；跳过商品保留原价格", quoteSucceeded, quoteSkipped)
 	}
-	_ = s.repo.FinishTask(ctx, taskID, supplysynctask.StatusDone, "", summary)
+	_ = s.repo.FinishTask(ctx, taskID, supplysynctask.StatusDone, "", appendDescriptionSummary(summary, descriptions))
 	clearSyncRetry(taskID)
 	s.publishCompleted(ctx, conn.ID, taskID, "done")
 	return nil
