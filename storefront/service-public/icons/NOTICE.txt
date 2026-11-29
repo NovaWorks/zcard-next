@@ -1,0 +1,2 @@
+UI icons: Lucide (ISC license), exported from the existing lucide-react dependency.
+Platform icons: Simple Icons, https://github.com/simple-icons/simple-icons (CC0-1.0); respective brands retain their trademarks.

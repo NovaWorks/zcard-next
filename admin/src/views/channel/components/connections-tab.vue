@@ -123,6 +123,7 @@ const showForm = ref(false);
 const saving = ref(false);
 const editingId = ref(0);
 const form = reactive({
+  socialPageEnabled: false, socialPageSlug: "", socialPageTitle: "在线服务",
   name: "",
   driver: "zcard",
   base_url: "",
@@ -164,6 +165,7 @@ const credDraft = reactive<Record<string, string>>({});
 
 function openCreate() {
   editingId.value = 0;
+  form.socialPageEnabled=false; form.socialPageSlug=""; form.socialPageTitle="在线服务";
   form.name = "";
   form.driver = "zcard";
   form.base_url = "";
@@ -197,6 +199,7 @@ function openEdit(row: any) {
   form.markupAmountYuan = (row.price_markup_amount || 0) / 100;
   try {
     const st = JSON.parse(row.settings || "{}");
+    form.socialPageEnabled=!!st.social_page?.enabled; form.socialPageSlug=st.social_page?.slug || ""; form.socialPageTitle=st.social_page?.title || "在线服务";
     form.failAction = st.failure_action || "auto_refund";
     form.productUrlTemplate = st.product_url_template || "";
     form.websiteUrl = st.website_url || "";
@@ -252,6 +255,11 @@ async function submitForm() {
     if (form.websiteUrl.trim()) baseSettings.website_url = form.websiteUrl.trim();
     else delete baseSettings.website_url;
     if (form.driver === "acg_faka") baseSettings.acg_stock_source = form.acgStockSource;
+    if (form.socialPageEnabled && (form.driver === 'zcard')) {
+      const slug=form.socialPageSlug.trim();
+      if (!/^[a-z][a-z0-9-]{0,47}$/.test(slug)) { window.$message?.error("路由须以小写字母开头，仅含小写字母、数字或短横线，最长 48 位"); return; }
+      baseSettings.social_page={enabled:true,slug,title:form.socialPageTitle.trim() || "在线服务"};
+    } else delete baseSettings.social_page;
     payload.settings = JSON.stringify(baseSettings);
     if (editingId.value) {
       const { error } = await updateSupplyConnection(editingId.value, payload);
@@ -854,6 +862,17 @@ onMounted(load);
             <div class="mt-4px text-11px text-gray-400">
               本店售价 = 上游价 × 汇率 ×（1 + 比例上浮%）＋ 固定加价；0 表示不加价。用于跟随渠道的导入及后续价格同步，保存设置不会立即重算已有商品。
             </div>
+          </div>
+        </NFormItem>
+        <NFormItem v-if="form.driver === 'zcard'" label="独立服务页面">
+          <div class="w-full">
+            <NSwitch v-model:value="form.socialPageEnabled" aria-label="启用独立服务页面" />
+            <template v-if="form.socialPageEnabled">
+              <NInput v-model:value="form.socialPageSlug" class="mt-8px" maxlength="48" placeholder="路由后缀，例如 haoma" aria-label="服务页面路由后缀"><template #prefix>/</template></NInput>
+              <NInput v-model:value="form.socialPageTitle" class="mt-8px" maxlength="80" placeholder="页面标题，例如 在线服务" aria-label="服务页面标题" />
+              <p class="mt-4px text-12px text-gray-500">展示当前连接已采集且上架的在线服务，支持单笔与批量下单；提交及余额支付均须登录。</p>
+              <a v-if="editingId && form.socialPageSlug" :href="'/' + encodeURIComponent(form.socialPageSlug.trim())" target="_blank" rel="noopener noreferrer">打开 /{{ form.socialPageSlug.trim() }}（保存后生效）</a>
+            </template>
           </div>
         </NFormItem>
         <NFormItem label="上游网站地址">

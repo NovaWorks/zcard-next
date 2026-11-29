@@ -19,20 +19,48 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationStoreSocialProductServiceBuy = "/zcard.api.storefront.v1.StoreSocialProductService/Buy"
+const OperationStoreSocialProductServicePage = "/zcard.api.storefront.v1.StoreSocialProductService/Page"
 const OperationStoreSocialProductServiceQuote = "/zcard.api.storefront.v1.StoreSocialProductService/Quote"
 const OperationStoreSocialProductServiceSchema = "/zcard.api.storefront.v1.StoreSocialProductService/Schema"
 
 type StoreSocialProductServiceHTTPServer interface {
 	Buy(context.Context, *SocialRetailBuyRequest) (*CreateOrderReply, error)
+	Page(context.Context, *SocialPageRequest) (*SocialPageReply, error)
 	Quote(context.Context, *SocialRetailQuoteRequest) (*SocialRetailQuoteReply, error)
 	Schema(context.Context, *SocialProductRequest) (*structpb.Struct, error)
 }
 
 func RegisterStoreSocialProductServiceHTTPServer(s *http.Server, srv StoreSocialProductServiceHTTPServer) {
 	r := s.Route("/")
-	r.Handle("GET", "/api/v1/storefront/products/{product_id}/social/schema", _StoreSocialProductService_Schema0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/storefront/social-pages/{slug}", _StoreSocialProductService_Page0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/schema", _StoreSocialProductService_Schema0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/storefront/products/{product_id}/social/schema", _StoreSocialProductService_Schema1_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/quotes", _StoreSocialProductService_Quote0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/storefront/products/{product_id}/social/quotes", _StoreSocialProductService_Quote1_HTTP_Handler(srv))
-	r.Handle("POST", "/api/v1/storefront/products/{product_id}/social/orders", _StoreSocialProductService_Buy0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/orders", _StoreSocialProductService_Buy0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/storefront/products/{product_id}/social/orders", _StoreSocialProductService_Buy1_HTTP_Handler(srv))
+}
+
+func _StoreSocialProductService_Page0_HTTP_Handler(srv StoreSocialProductServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SocialPageRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationStoreSocialProductServicePage)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.Page(ctx, req.(*SocialPageRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SocialPageReply)
+		return ctx.Result(200, reply)
+	}
 }
 
 func _StoreSocialProductService_Schema0_HTTP_Handler(srv StoreSocialProductServiceHTTPServer) func(ctx http.Context) error {
@@ -53,6 +81,50 @@ func _StoreSocialProductService_Schema0_HTTP_Handler(srv StoreSocialProductServi
 			return err
 		}
 		reply := out.(*structpb.Struct)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _StoreSocialProductService_Schema1_HTTP_Handler(srv StoreSocialProductServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SocialProductRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationStoreSocialProductServiceSchema)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.Schema(ctx, req.(*SocialProductRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*structpb.Struct)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _StoreSocialProductService_Quote0_HTTP_Handler(srv StoreSocialProductServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SocialRetailQuoteRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationStoreSocialProductServiceQuote)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.Quote(ctx, req.(*SocialRetailQuoteRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SocialRetailQuoteReply)
 		return ctx.Result(200, reply)
 	}
 }
@@ -101,8 +173,31 @@ func _StoreSocialProductService_Buy0_HTTP_Handler(srv StoreSocialProductServiceH
 	}
 }
 
+func _StoreSocialProductService_Buy1_HTTP_Handler(srv StoreSocialProductServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SocialRetailBuyRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationStoreSocialProductServiceBuy)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.Buy(ctx, req.(*SocialRetailBuyRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*CreateOrderReply)
+		return ctx.Result(200, reply)
+	}
+}
+
 type StoreSocialProductServiceHTTPClient interface {
 	Buy(ctx context.Context, req *SocialRetailBuyRequest, opts ...http.CallOption) (rsp *CreateOrderReply, err error)
+	Page(ctx context.Context, req *SocialPageRequest, opts ...http.CallOption) (rsp *SocialPageReply, err error)
 	Quote(ctx context.Context, req *SocialRetailQuoteRequest, opts ...http.CallOption) (rsp *SocialRetailQuoteReply, err error)
 	Schema(ctx context.Context, req *SocialProductRequest, opts ...http.CallOption) (rsp *structpb.Struct, err error)
 }
@@ -126,6 +221,22 @@ func (c *StoreSocialProductServiceHTTPClientImpl) Buy(ctx context.Context, in *S
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *StoreSocialProductServiceHTTPClientImpl) Page(ctx context.Context, in *SocialPageRequest, opts ...http.CallOption) (*SocialPageReply, error) {
+	var out SocialPageReply
+	pattern := "/api/v1/storefront/social-pages/{slug}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationStoreSocialProductServicePage),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

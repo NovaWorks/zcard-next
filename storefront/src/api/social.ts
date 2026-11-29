@@ -14,10 +14,10 @@ export interface SocialOrder {
  paid_amount_cents:number;refunded_amount_cents:number;refund_status:string;can_cancel:boolean;can_refill:boolean;active:boolean;message?:string;
  operation_status?:string;operation_action?:string;operation_request_id?:string;
 }
-const productPath=(id:number|string)=>`/products/${encodeURIComponent(String(id))}/social`;
-export const socialSchema=(id:number|string)=>api.get<SocialSchema>(productPath(id)+'/schema');
-export const socialQuote=(id:number|string,schema_revision:string,parameters:Record<string,string>)=>api.post<SocialQuote>(productPath(id)+'/quotes',{schema_revision,parameters});
-export const buySocial=(id:number|string,quote_id:string,request_id:string)=>api.post<{order_no:string;total_cents:number}>(productPath(id)+'/orders',{quote_id,request_id});
+const productPath=(id:number|string,pageSlug?:string)=>`${pageSlug?'/social-pages/'+encodeURIComponent(pageSlug):''}/products/${encodeURIComponent(String(id))}/social`;
+export const socialSchema=(id:number|string,pageSlug?:string)=>api.get<SocialSchema>(productPath(id,pageSlug)+'/schema');
+export const socialQuote=(id:number|string,schema_revision:string,parameters:Record<string,string>,pageSlug?:string)=>api.post<SocialQuote>(productPath(id,pageSlug)+'/quotes',{schema_revision,parameters});
+export const buySocial=(id:number|string,quote_id:string,request_id:string,pageSlug?:string)=>api.post<{order_no:string;total_cents:number}>(productPath(id,pageSlug)+'/orders',{quote_id,request_id});
 export const getSocial=(no:string)=>api.get<SocialOrder>(`/orders/${encodeURIComponent(no)}/social`);
 export const actSocial=(no:string,action:'cancel'|'refill',request_id:string)=>api.post<SocialOrder>(`/orders/${encodeURIComponent(no)}/social/${action}`,{request_id});
 export function socialLineCount(value:string,policy:'all'|'nonempty'='nonempty'):number{return policy==='all'?value.split('\n').length:value.split('\n').filter(line=>line.trim()!=='').length}

@@ -46,8 +46,7 @@ func (g *Gateway) PriceSocialRetail(ctx context.Context, connectionID, productID
 	return amount, data.SocialRetailPricingRevision(conn, m), nil
 }
 
-// OpenSocial keeps wholesale replay semantics separate from native provider
-// submissions, whose durable quote/submit ledger lives in nativeSocialClient.
+// OpenSocial uses only the supplier ZCard protocol in the open-source edition.
 func (g *Gateway) OpenSocial(ctx context.Context, connectionID uint64) (supplyport.SocialClient, error) {
 	conn, err := g.gate(ctx, connectionID)
 	if err != nil {
@@ -59,13 +58,6 @@ func (g *Gateway) OpenSocial(ctx context.Context, connectionID uint64) (supplypo
 	a, err := g.adapterFor(ctx, connectionID)
 	if err != nil {
 		return nil, err
-	}
-	if conn.Driver == "csn19" {
-		provider, ok := a.(supplyport.SocialProvider)
-		if !ok {
-			return nil, fmt.Errorf("货源不支持服务采购")
-		}
-		return &nativeSocialClient{g: g, conn: conn, provider: provider}, nil
 	}
 	client, ok := a.(supplyport.SocialClient)
 	if !ok {

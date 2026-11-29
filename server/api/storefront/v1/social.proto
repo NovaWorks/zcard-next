@@ -6,17 +6,21 @@ option go_package = "github.com/NovaWorks/zcard-next/server/api/storefront/v1;st
 import "google/api/annotations.proto";
 import "google/protobuf/struct.proto";
 import "storefront/v1/order.proto";
+import "storefront/v1/catalog.proto";
 
 // Retail endpoints always derive the buyer from the authenticated user realm.
 service StoreSocialProductService {
+  rpc Page(SocialPageRequest) returns (SocialPageReply) {
+    option (google.api.http) = {get: "/api/v1/storefront/social-pages/{slug}"};
+  }
   rpc Schema(SocialProductRequest) returns (google.protobuf.Struct) {
-    option (google.api.http) = {get: "/api/v1/storefront/products/{product_id}/social/schema"};
+    option (google.api.http) = {get: "/api/v1/storefront/products/{product_id}/social/schema" additional_bindings: {get: "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/schema"}};
   }
   rpc Quote(SocialRetailQuoteRequest) returns (SocialRetailQuoteReply) {
-    option (google.api.http) = {post: "/api/v1/storefront/products/{product_id}/social/quotes" body: "*"};
+    option (google.api.http) = {post: "/api/v1/storefront/products/{product_id}/social/quotes" body: "*" additional_bindings: {post: "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/quotes" body: "*"}};
   }
   rpc Buy(SocialRetailBuyRequest) returns (CreateOrderReply) {
-    option (google.api.http) = {post: "/api/v1/storefront/products/{product_id}/social/orders" body: "*"};
+    option (google.api.http) = {post: "/api/v1/storefront/products/{product_id}/social/orders" body: "*" additional_bindings: {post: "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/orders" body: "*"}};
   }
 }
 
@@ -29,11 +33,12 @@ service StoreSocialOrderService {
   }
 }
 
-message SocialProductRequest { uint64 product_id = 1; }
+message SocialProductRequest { uint64 product_id = 1; string page_slug = 2; }
 message SocialRetailQuoteRequest {
   uint64 product_id = 1;
   string schema_revision = 2;
   map<string,string> parameters = 3;
+  string page_slug = 4;
 }
 message SocialRetailQuoteReply {
   string quote_id = 1;
@@ -42,7 +47,7 @@ message SocialRetailQuoteReply {
   int64 expires_at = 4;
   optional int64 quantity = 5;
 }
-message SocialRetailBuyRequest { uint64 product_id = 1; string quote_id = 2; string request_id = 3; }
+message SocialRetailBuyRequest { uint64 product_id = 1; string quote_id = 2; string request_id = 3; string page_slug = 4; }
 message SocialRetailOrderRequest { string order_no = 1; }
 message SocialRetailActionRequest { string order_no = 1; string action = 2; string request_id = 3; }
 message SocialRetailOrderReply {
@@ -59,4 +64,23 @@ message SocialRetailOrderReply {
   string operation_status = 11;
   string operation_action = 12;
   string operation_request_id = 13;
+}
+
+message SocialPageRequest {
+ string slug = 1;
+ string keyword = 2;
+ string platform = 3;
+ uint64 category_id = 4;
+ int32 page = 5;
+ int32 page_size = 6;
+}
+message SocialPageReply {
+ string slug = 1;
+ string title = 2;
+ string page_key = 8;
+ repeated Product items = 3;
+ repeated CategoryItem categories = 4;
+ int64 total = 5;
+ int32 page = 6;
+ int32 page_size = 7;
 }

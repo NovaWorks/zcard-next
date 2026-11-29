@@ -80,6 +80,9 @@ func (s *AdminSettingsService) ListSettings(ctx context.Context, req *adminv1.Li
 // validateSettingValue 设置值业务校验（单键/批量共用）：
 // base_currency 必须存在、模板键必须在清单内。
 func (s *AdminSettingsService) validateSettingValue(ctx context.Context, group, key string, value json.RawMessage) error {
+	if group == "social_page_routes" {
+		return errors.BadRequest("settings.INVALID_KEY", "请在渠道配置中修改独立页面路由")
+	}
 	if group == "security" {
 		switch key {
 		case "captcha_length":

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -136,7 +135,7 @@ type SocialOperation struct {
 }
 
 func SupportsSocialRetail(driver string, exchangeRate float64) bool {
-	return (driver == "zcard" && exchangeRate == 1) || (driver == "csn19" && exchangeRate > 0 && !math.IsNaN(exchangeRate) && !math.IsInf(exchangeRate, 0))
+	return driver == "zcard" && exchangeRate == 1
 }
 
 // SocialService is a provider catalog entry; its schema may contain private cost.

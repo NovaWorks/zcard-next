@@ -53,12 +53,12 @@ async function submit() {
     error.value = $t("请输入账号和密码");
     return;
   }
-  loading.value = true;
   error.value = '';
   if (captchaCfg.value.login && !captchaCode.value) {
     error.value = $t("请输入图形验证码");
     return;
   }
+  loading.value = true;
   const { data, error: err } = await login({
     username: username.value,
     password: password.value,

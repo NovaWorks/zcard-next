@@ -25,7 +25,7 @@ func Normalize(value string) (string, error) {
 		}
 	}
 	switch strings.ToLower(parts[0]) {
-	case "payment", "tickets", "withdraw", "points", "coupons", "api", "uploads", "health", "payments", "install", "templates", "assets", "product", "products", "category", "categories", "login", "register", "member", "cart", "checkout", "order", "orders", "post", "posts", "fetch", "supplier", "supplier-apply", "recharge", "affiliate", "reset-password", "forgot-password":
+	case "service-page", "payment", "tickets", "withdraw", "points", "coupons", "api", "uploads", "health", "payments", "install", "templates", "assets", "product", "products", "category", "categories", "login", "register", "member", "cart", "checkout", "order", "orders", "post", "posts", "fetch", "supplier", "supplier-apply", "recharge", "affiliate", "reset-password", "forgot-password":
 		return "", fmt.Errorf("此路径已被系统或前台使用，请换一个后台路径")
 	}
 	return "/" + p, nil

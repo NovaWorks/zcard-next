@@ -7297,6 +7297,10 @@ paths:
                   required: true
                   schema:
                     type: string
+                - name: pageSlug
+                  in: query
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -7321,6 +7325,127 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/zcard.api.storefront.v1.ShippingRegionsReply'
+    /api/v1/storefront/social-pages/{pageSlug}/products/{productId}/social/orders:
+        post:
+            tags:
+                - StoreSocialProductService
+            operationId: StoreSocialProductService_Buy
+            parameters:
+                - name: pageSlug
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: productId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/zcard.api.storefront.v1.SocialRetailBuyRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/zcard.api.storefront.v1.CreateOrderReply'
+    /api/v1/storefront/social-pages/{pageSlug}/products/{productId}/social/quotes:
+        post:
+            tags:
+                - StoreSocialProductService
+            operationId: StoreSocialProductService_Quote
+            parameters:
+                - name: pageSlug
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: productId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/zcard.api.storefront.v1.SocialRetailQuoteRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/zcard.api.storefront.v1.SocialRetailQuoteReply'
+    /api/v1/storefront/social-pages/{pageSlug}/products/{productId}/social/schema:
+        get:
+            tags:
+                - StoreSocialProductService
+            operationId: StoreSocialProductService_Schema
+            parameters:
+                - name: pageSlug
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: productId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+    /api/v1/storefront/social-pages/{slug}:
+        get:
+            tags:
+                - StoreSocialProductService
+            operationId: StoreSocialProductService_Page
+            parameters:
+                - name: slug
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: keyword
+                  in: query
+                  schema:
+                    type: string
+                - name: platform
+                  in: query
+                  schema:
+                    type: string
+                - name: categoryId
+                  in: query
+                  schema:
+                    type: string
+                - name: page
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/zcard.api.storefront.v1.SocialPageReply'
     /api/v1/storefront/supplier/accounts:
         get:
             tags:
@@ -15883,6 +16008,31 @@ components:
                 flashSale:
                     $ref: '#/components/schemas/zcard.api.storefront.v1.FlashOffer'
             description: Sku 顾客视角多规格（只下发 id/名称/价格）。
+        zcard.api.storefront.v1.SocialPageReply:
+            type: object
+            properties:
+                slug:
+                    type: string
+                title:
+                    type: string
+                pageKey:
+                    type: string
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/zcard.api.storefront.v1.Product'
+                categories:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/zcard.api.storefront.v1.CategoryItem'
+                total:
+                    type: string
+                page:
+                    type: integer
+                    format: int32
+                pageSize:
+                    type: integer
+                    format: int32
         zcard.api.storefront.v1.SocialRetailActionRequest:
             type: object
             properties:
@@ -15900,6 +16050,8 @@ components:
                 quoteId:
                     type: string
                 requestId:
+                    type: string
+                pageSlug:
                     type: string
         zcard.api.storefront.v1.SocialRetailOrderReply:
             type: object
@@ -15954,6 +16106,8 @@ components:
                     type: object
                     additionalProperties:
                         type: string
+                pageSlug:
+                    type: string
         zcard.api.storefront.v1.StoreBanner:
             type: object
             properties:

@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	kerrors "github.com/go-kratos/kratos/v3/errors"
+	"strings"
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
@@ -79,6 +81,20 @@ func (r *RepoImpl) List(ctx context.Context, group string) ([]port.Item, error) 
 
 // Put upsert 单项（Ent Upsert 跨方言适配，ADR-D18；冲突目标显式化——PG 必需）。
 func (r *RepoImpl) Put(ctx context.Context, group, key string, value json.RawMessage) error {
+	if group == "site" && key == "admin_path" {
+		var path string
+		if json.Unmarshal(value, &path) == nil && strings.Trim(path, "/") != "" {
+			root := strings.Split(strings.Trim(path, "/"), "/")[0]
+			taken, e := data.Client(ctx, r.data).Setting.Query().Where(setting.Group(data.SocialPageRouteGroup), setting.Key(root)).Exist(ctx)
+			if e != nil {
+				return e
+			}
+			if taken {
+				return kerrors.BadRequest("settings.INVALID_VALUE", "该路由已被服务渠道占用，请更换后台路径")
+			}
+		}
+	}
+
 	if group == "notify" && key == "telegram_bot_token" {
 		if r.cipher == nil {
 			return fmt.Errorf("Telegram token encryption unavailable")

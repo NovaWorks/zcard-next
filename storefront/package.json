@@ -7,7 +7,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite-ssg build",
+    "build": "vite-ssg build && npm run build:service",
+    "build:service": "vite build --config vite.service.config.ts",
     "build:theme": "vite build --base=./ --outDir=dist-theme",
     "preview": "vite preview",
     "type-check": "vue-tsc --noEmit",

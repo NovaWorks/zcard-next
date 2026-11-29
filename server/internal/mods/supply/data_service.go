@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
 	"math"
+	"strings"
 
 	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
@@ -17,6 +19,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplymapping"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplysynctask"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/supply/adapter"
+	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/httpx"
 
 	kerrors "github.com/go-kratos/kratos/v3/errors"
@@ -26,9 +29,10 @@ import (
 // AdminSupplyService 管理面货源服务。
 type AdminSupplyService struct {
 	adminv1.UnimplementedAdminSupplyServiceServer
-	repo           *SupplyRepoImpl
-	sync           *SyncService
-	adapterFactory func(string, string, adapter.Credentials, []int) (adapter.Adapter, error)
+	repo                *SupplyRepoImpl
+	sync                *SyncService
+	socialPageAdminPath func(context.Context) (string, error)
+	adapterFactory      func(string, string, adapter.Credentials, []int) (adapter.Adapter, error)
 }
 
 // NewAdminSupplyService 构造。
@@ -40,6 +44,16 @@ func NewAdminSupplyService(repo *SupplyRepoImpl, sync *SyncService) *AdminSupply
 
 // CreateConnection 创建连接：driver 校验 + base_url SSRF 校验 + 凭据加密。
 func (s *AdminSupplyService) CreateConnection(ctx context.Context, req *adminv1.CreateConnectionRequest) (*adminv1.SupplyConnection, error) {
+	var result *adminv1.SupplyConnection
+	err := data.Tx(ctx, s.repo.data, func(ctx context.Context) error {
+		var e error
+		result, e = s.createConnection(ctx, req)
+		return e
+	})
+	return result, err
+}
+
+func (s *AdminSupplyService) createConnection(ctx context.Context, req *adminv1.CreateConnectionRequest) (*adminv1.SupplyConnection, error) {
 	if req.GetDriver() == "csn19" {
 		return nil, kerrors.BadRequest("supply.DRIVER_UNAVAILABLE", "请通过 ZCard 供货版接入服务渠道")
 	}
@@ -91,6 +105,9 @@ func (s *AdminSupplyService) CreateConnection(ctx context.Context, req *adminv1.
 		Settings:           settings,
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := s.bindSocialPage(ctx, nil, conn); err != nil {
 		return nil, err
 	}
 	return toProtoConnection(conn), nil
@@ -180,6 +197,9 @@ func (s *AdminSupplyService) updateConnection(ctx context.Context, req *adminv1.
 			return nil, err
 		}
 	}
+	if err := s.bindSocialPage(ctx, conn, updated); err != nil {
+		return nil, err
+	}
 	previewCache.Lock()
 	delete(previewCache.m, conn.ID)
 	previewCache.Unlock()
@@ -188,7 +208,17 @@ func (s *AdminSupplyService) updateConnection(ctx context.Context, req *adminv1.
 
 // DeleteConnection 删除连接（存在映射时拒绝）。
 func (s *AdminSupplyService) DeleteConnection(ctx context.Context, req *adminv1.DeleteConnectionRequest) (*emptypb.Empty, error) {
-	if err := s.repo.DeleteConnection(ctx, req.GetId()); err != nil {
+	err := data.Tx(ctx, s.repo.data, func(ctx context.Context) error {
+		conn, e := s.repo.GetConnection(ctx, req.GetId())
+		if e != nil {
+			return e
+		}
+		if e = s.repo.DeleteConnection(ctx, req.GetId()); e != nil {
+			return e
+		}
+		return data.BindSocialPageRoute(ctx, s.repo.entClient(ctx), conn, nil)
+	})
+	if err != nil {
 		return nil, err
 	}
 	return &emptypb.Empty{}, nil
@@ -574,4 +604,36 @@ func parseConnectionSettings(raw string) (map[string]any, error) {
 		return nil, errors.New("渠道设置必须是 JSON 对象")
 	}
 	return settings, nil
+}
+
+func (s *AdminSupplyService) bindSocialPage(ctx context.Context, previous, current *ent.SupplyConnection) error {
+	cfg, err := data.ParseSocialPage(current.Settings)
+	if err != nil {
+		return kerrors.BadRequest("supply.INVALID_SOCIAL_PAGE", err.Error())
+	}
+	if cfg.Enabled && !(current.Driver == "zcard") {
+		return kerrors.BadRequest("supply.INVALID_SOCIAL_PAGE", "该渠道不支持独立服务页面")
+	}
+	if cfg.Enabled && !supplyport.SupportsSocialRetail(current.Driver, current.ExchangeRate) {
+		return kerrors.BadRequest("supply.INVALID_SOCIAL_PAGE", "请先配置可用的服务货源与汇率")
+	}
+	if cfg.Enabled && s.socialPageAdminPath != nil {
+		path, e := s.socialPageAdminPath(ctx)
+		if e != nil {
+			return kerrors.ServiceUnavailable("supply.PAGE_CONFIG_UNAVAILABLE", "页面路由配置暂不可用，请稍后重试")
+		}
+		if strings.Split(strings.Trim(path, "/"), "/")[0] == cfg.Slug {
+			return kerrors.BadRequest("supply.SOCIAL_PAGE_ROUTE_OCCUPIED", data.ErrSocialPageRouteInUse.Error())
+		}
+	}
+	err = data.BindSocialPageRoute(ctx, s.repo.entClient(ctx), previous, current)
+	if errors.Is(err, data.ErrSocialPageRouteInUse) {
+		return kerrors.BadRequest("supply.SOCIAL_PAGE_ROUTE_OCCUPIED", err.Error())
+	}
+	return err
+}
+
+// SetSocialPageAdminPath includes the startup fallback in route collision checks.
+func (s *AdminSupplyService) SetSocialPageAdminPath(read func(context.Context) (string, error)) {
+	s.socialPageAdminPath = read
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplysynctask"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/supply/adapter"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/crypto"
+	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 
 // ErrNotFound 记录不存在（404 语义）。
@@ -58,6 +59,10 @@ func (r *SupplyRepoImpl) SealCredentials(driver, baseURL, credsJSON string) ([]b
 
 // OpenCredentials 解密凭据 JSON（失败 → 提示重配，列表永不因此 500）。
 func (r *SupplyRepoImpl) OpenCredentials(conn *ent.SupplyConnection) (string, error) {
+	// Legacy direct-provider rows cannot bypass the open-source ZCard boundary.
+	if conn.Driver == "csn19" {
+		return "", kerrors.BadRequest("supply.DRIVER_UNAVAILABLE", "请通过 ZCard 供货版接入服务渠道")
+	}
 	plain, err := r.box.Open(conn.Credentials, credAAD(conn.Driver, conn.BaseURL))
 	if err != nil {
 		return "", fmt.Errorf("%w: %w", adapter.ErrCredentialsInvalid, err)

@@ -20,6 +20,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	StoreSocialProductService_Page_FullMethodName   = "/zcard.api.storefront.v1.StoreSocialProductService/Page"
 	StoreSocialProductService_Schema_FullMethodName = "/zcard.api.storefront.v1.StoreSocialProductService/Schema"
 	StoreSocialProductService_Quote_FullMethodName  = "/zcard.api.storefront.v1.StoreSocialProductService/Quote"
 	StoreSocialProductService_Buy_FullMethodName    = "/zcard.api.storefront.v1.StoreSocialProductService/Buy"
@@ -31,6 +32,7 @@ const (
 //
 // Retail endpoints always derive the buyer from the authenticated user realm.
 type StoreSocialProductServiceClient interface {
+	Page(ctx context.Context, in *SocialPageRequest, opts ...grpc.CallOption) (*SocialPageReply, error)
 	Schema(ctx context.Context, in *SocialProductRequest, opts ...grpc.CallOption) (*structpb.Struct, error)
 	Quote(ctx context.Context, in *SocialRetailQuoteRequest, opts ...grpc.CallOption) (*SocialRetailQuoteReply, error)
 	Buy(ctx context.Context, in *SocialRetailBuyRequest, opts ...grpc.CallOption) (*CreateOrderReply, error)
@@ -42,6 +44,16 @@ type storeSocialProductServiceClient struct {
 
 func NewStoreSocialProductServiceClient(cc grpc.ClientConnInterface) StoreSocialProductServiceClient {
 	return &storeSocialProductServiceClient{cc}
+}
+
+func (c *storeSocialProductServiceClient) Page(ctx context.Context, in *SocialPageRequest, opts ...grpc.CallOption) (*SocialPageReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SocialPageReply)
+	err := c.cc.Invoke(ctx, StoreSocialProductService_Page_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *storeSocialProductServiceClient) Schema(ctx context.Context, in *SocialProductRequest, opts ...grpc.CallOption) (*structpb.Struct, error) {
@@ -80,6 +92,7 @@ func (c *storeSocialProductServiceClient) Buy(ctx context.Context, in *SocialRet
 //
 // Retail endpoints always derive the buyer from the authenticated user realm.
 type StoreSocialProductServiceServer interface {
+	Page(context.Context, *SocialPageRequest) (*SocialPageReply, error)
 	Schema(context.Context, *SocialProductRequest) (*structpb.Struct, error)
 	Quote(context.Context, *SocialRetailQuoteRequest) (*SocialRetailQuoteReply, error)
 	Buy(context.Context, *SocialRetailBuyRequest) (*CreateOrderReply, error)
@@ -93,6 +106,9 @@ type StoreSocialProductServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedStoreSocialProductServiceServer struct{}
 
+func (UnimplementedStoreSocialProductServiceServer) Page(context.Context, *SocialPageRequest) (*SocialPageReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method Page not implemented")
+}
 func (UnimplementedStoreSocialProductServiceServer) Schema(context.Context, *SocialProductRequest) (*structpb.Struct, error) {
 	return nil, status.Error(codes.Unimplemented, "method Schema not implemented")
 }
@@ -122,6 +138,24 @@ func RegisterStoreSocialProductServiceServer(s grpc.ServiceRegistrar, srv StoreS
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&StoreSocialProductService_ServiceDesc, srv)
+}
+
+func _StoreSocialProductService_Page_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SocialPageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(StoreSocialProductServiceServer).Page(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: StoreSocialProductService_Page_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(StoreSocialProductServiceServer).Page(ctx, req.(*SocialPageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _StoreSocialProductService_Schema_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -185,6 +219,10 @@ var StoreSocialProductService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "zcard.api.storefront.v1.StoreSocialProductService",
 	HandlerType: (*StoreSocialProductServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Page",
+			Handler:    _StoreSocialProductService_Page_Handler,
+		},
 		{
 			MethodName: "Schema",
 			Handler:    _StoreSocialProductService_Schema_Handler,

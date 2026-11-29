@@ -74,8 +74,8 @@ func nativePurchaseFixture(t *testing.T, n *nativeSocialClient, d *data.Data, ct
 		t.Fatal("exact total/FX rounding", quote, e)
 	}
 	sale, _, e := n.g.PriceSocialRetail(ctx, n.conn.ID, p.ID, int64(quote.AmountCents))
-	if e != nil || sale != 13 {
-		t.Fatal("FX applied twice or lost markup", sale, e)
+	if e == nil || sale != 0 {
+		t.Fatal("legacy direct provider received a retail price", sale, e)
 	}
 	qid := uuid.NewString()
 	raw, _ := json.Marshal(schema)

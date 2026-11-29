@@ -26,6 +26,7 @@ const (
 type SocialProductRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProductId     uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	PageSlug      string                 `protobuf:"bytes,2,opt,name=page_slug,json=pageSlug,proto3" json:"page_slug,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -67,11 +68,19 @@ func (x *SocialProductRequest) GetProductId() uint64 {
 	return 0
 }
 
+func (x *SocialProductRequest) GetPageSlug() string {
+	if x != nil {
+		return x.PageSlug
+	}
+	return ""
+}
+
 type SocialRetailQuoteRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ProductId      uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
 	SchemaRevision string                 `protobuf:"bytes,2,opt,name=schema_revision,json=schemaRevision,proto3" json:"schema_revision,omitempty"`
 	Parameters     map[string]string      `protobuf:"bytes,3,rep,name=parameters,proto3" json:"parameters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	PageSlug       string                 `protobuf:"bytes,4,opt,name=page_slug,json=pageSlug,proto3" json:"page_slug,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -125,6 +134,13 @@ func (x *SocialRetailQuoteRequest) GetParameters() map[string]string {
 		return x.Parameters
 	}
 	return nil
+}
+
+func (x *SocialRetailQuoteRequest) GetPageSlug() string {
+	if x != nil {
+		return x.PageSlug
+	}
+	return ""
 }
 
 type SocialRetailQuoteReply struct {
@@ -208,6 +224,7 @@ type SocialRetailBuyRequest struct {
 	ProductId     uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
 	QuoteId       string                 `protobuf:"bytes,2,opt,name=quote_id,json=quoteId,proto3" json:"quote_id,omitempty"`
 	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	PageSlug      string                 `protobuf:"bytes,4,opt,name=page_slug,json=pageSlug,proto3" json:"page_slug,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -259,6 +276,13 @@ func (x *SocialRetailBuyRequest) GetQuoteId() string {
 func (x *SocialRetailBuyRequest) GetRequestId() string {
 	if x != nil {
 		return x.RequestId
+	}
+	return ""
+}
+
+func (x *SocialRetailBuyRequest) GetPageSlug() string {
+	if x != nil {
+		return x.PageSlug
 	}
 	return ""
 }
@@ -507,21 +531,207 @@ func (x *SocialRetailOrderReply) GetOperationRequestId() string {
 	return ""
 }
 
+type SocialPageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	Keyword       string                 `protobuf:"bytes,2,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	Platform      string                 `protobuf:"bytes,3,opt,name=platform,proto3" json:"platform,omitempty"`
+	CategoryId    uint64                 `protobuf:"varint,4,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	Page          int32                  `protobuf:"varint,5,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int32                  `protobuf:"varint,6,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SocialPageRequest) Reset() {
+	*x = SocialPageRequest{}
+	mi := &file_storefront_v1_social_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SocialPageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SocialPageRequest) ProtoMessage() {}
+
+func (x *SocialPageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_storefront_v1_social_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SocialPageRequest.ProtoReflect.Descriptor instead.
+func (*SocialPageRequest) Descriptor() ([]byte, []int) {
+	return file_storefront_v1_social_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SocialPageRequest) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *SocialPageRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *SocialPageRequest) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
+func (x *SocialPageRequest) GetCategoryId() uint64 {
+	if x != nil {
+		return x.CategoryId
+	}
+	return 0
+}
+
+func (x *SocialPageRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *SocialPageRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+type SocialPageReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	PageKey       string                 `protobuf:"bytes,8,opt,name=page_key,json=pageKey,proto3" json:"page_key,omitempty"`
+	Items         []*Product             `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
+	Categories    []*CategoryItem        `protobuf:"bytes,4,rep,name=categories,proto3" json:"categories,omitempty"`
+	Total         int64                  `protobuf:"varint,5,opt,name=total,proto3" json:"total,omitempty"`
+	Page          int32                  `protobuf:"varint,6,opt,name=page,proto3" json:"page,omitempty"`
+	PageSize      int32                  `protobuf:"varint,7,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SocialPageReply) Reset() {
+	*x = SocialPageReply{}
+	mi := &file_storefront_v1_social_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SocialPageReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SocialPageReply) ProtoMessage() {}
+
+func (x *SocialPageReply) ProtoReflect() protoreflect.Message {
+	mi := &file_storefront_v1_social_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SocialPageReply.ProtoReflect.Descriptor instead.
+func (*SocialPageReply) Descriptor() ([]byte, []int) {
+	return file_storefront_v1_social_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SocialPageReply) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *SocialPageReply) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SocialPageReply) GetPageKey() string {
+	if x != nil {
+		return x.PageKey
+	}
+	return ""
+}
+
+func (x *SocialPageReply) GetItems() []*Product {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *SocialPageReply) GetCategories() []*CategoryItem {
+	if x != nil {
+		return x.Categories
+	}
+	return nil
+}
+
+func (x *SocialPageReply) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *SocialPageReply) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+func (x *SocialPageReply) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
 var File_storefront_v1_social_proto protoreflect.FileDescriptor
 
 const file_storefront_v1_social_proto_rawDesc = "" +
 	"\n" +
-	"\x1astorefront/v1/social.proto\x12\x17zcard.api.storefront.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x19storefront/v1/order.proto\"5\n" +
+	"\x1astorefront/v1/social.proto\x12\x17zcard.api.storefront.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x19storefront/v1/order.proto\x1a\x1bstorefront/v1/catalog.proto\"R\n" +
 	"\x14SocialProductRequest\x12\x1d\n" +
 	"\n" +
-	"product_id\x18\x01 \x01(\x04R\tproductId\"\x84\x02\n" +
+	"product_id\x18\x01 \x01(\x04R\tproductId\x12\x1b\n" +
+	"\tpage_slug\x18\x02 \x01(\tR\bpageSlug\"\xa1\x02\n" +
 	"\x18SocialRetailQuoteRequest\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x04R\tproductId\x12'\n" +
 	"\x0fschema_revision\x18\x02 \x01(\tR\x0eschemaRevision\x12a\n" +
 	"\n" +
 	"parameters\x18\x03 \x03(\v2A.zcard.api.storefront.v1.SocialRetailQuoteRequest.ParametersEntryR\n" +
-	"parameters\x1a=\n" +
+	"parameters\x12\x1b\n" +
+	"\tpage_slug\x18\x04 \x01(\tR\bpageSlug\x1a=\n" +
 	"\x0fParametersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xbf\x01\n" +
@@ -532,13 +742,14 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x04 \x01(\x03R\texpiresAt\x12\x1f\n" +
 	"\bquantity\x18\x05 \x01(\x03H\x00R\bquantity\x88\x01\x01B\v\n" +
-	"\t_quantity\"q\n" +
+	"\t_quantity\"\x8e\x01\n" +
 	"\x16SocialRetailBuyRequest\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x04R\tproductId\x12\x19\n" +
 	"\bquote_id\x18\x02 \x01(\tR\aquoteId\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x03 \x01(\tR\trequestId\"5\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\x12\x1b\n" +
+	"\tpage_slug\x18\x04 \x01(\tR\bpageSlug\"5\n" +
 	"\x18SocialRetailOrderRequest\x12\x19\n" +
 	"\border_no\x18\x01 \x01(\tR\aorderNo\"m\n" +
 	"\x19SocialRetailActionRequest\x12\x19\n" +
@@ -562,11 +773,31 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	" \x01(\tR\amessage\x12)\n" +
 	"\x10operation_status\x18\v \x01(\tR\x0foperationStatus\x12)\n" +
 	"\x10operation_action\x18\f \x01(\tR\x0foperationAction\x120\n" +
-	"\x14operation_request_id\x18\r \x01(\tR\x12operationRequestId2\x86\x04\n" +
-	"\x19StoreSocialProductService\x12\x90\x01\n" +
-	"\x06Schema\x12-.zcard.api.storefront.v1.SocialProductRequest\x1a\x17.google.protobuf.Struct\">\x82\xd3\xe4\x93\x028\x126/api/v1/storefront/products/{product_id}/social/schema\x12\xae\x01\n" +
-	"\x05Quote\x121.zcard.api.storefront.v1.SocialRetailQuoteRequest\x1a/.zcard.api.storefront.v1.SocialRetailQuoteReply\"A\x82\xd3\xe4\x93\x02;:\x01*\"6/api/v1/storefront/products/{product_id}/social/quotes\x12\xa4\x01\n" +
-	"\x03Buy\x12/.zcard.api.storefront.v1.SocialRetailBuyRequest\x1a).zcard.api.storefront.v1.CreateOrderReply\"A\x82\xd3\xe4\x93\x02;:\x01*\"6/api/v1/storefront/products/{product_id}/social/orders2\xe8\x02\n" +
+	"\x14operation_request_id\x18\r \x01(\tR\x12operationRequestId\"\xaf\x01\n" +
+	"\x11SocialPageRequest\x12\x12\n" +
+	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x18\n" +
+	"\akeyword\x18\x02 \x01(\tR\akeyword\x12\x1a\n" +
+	"\bplatform\x18\x03 \x01(\tR\bplatform\x12\x1f\n" +
+	"\vcategory_id\x18\x04 \x01(\x04R\n" +
+	"categoryId\x12\x12\n" +
+	"\x04page\x18\x05 \x01(\x05R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\x06 \x01(\x05R\bpageSize\"\x9c\x02\n" +
+	"\x0fSocialPageReply\x12\x12\n" +
+	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x19\n" +
+	"\bpage_key\x18\b \x01(\tR\apageKey\x126\n" +
+	"\x05items\x18\x03 \x03(\v2 .zcard.api.storefront.v1.ProductR\x05items\x12E\n" +
+	"\n" +
+	"categories\x18\x04 \x03(\v2%.zcard.api.storefront.v1.CategoryItemR\n" +
+	"categories\x12\x14\n" +
+	"\x05total\x18\x05 \x01(\x03R\x05total\x12\x12\n" +
+	"\x04page\x18\x06 \x01(\x05R\x04page\x12\x1b\n" +
+	"\tpage_size\x18\a \x01(\x05R\bpageSize2\x9a\a\n" +
+	"\x19StoreSocialProductService\x12\x8c\x01\n" +
+	"\x04Page\x12*.zcard.api.storefront.v1.SocialPageRequest\x1a(.zcard.api.storefront.v1.SocialPageReply\".\x82\xd3\xe4\x93\x02(\x12&/api/v1/storefront/social-pages/{slug}\x12\xe5\x01\n" +
+	"\x06Schema\x12-.zcard.api.storefront.v1.SocialProductRequest\x1a\x17.google.protobuf.Struct\"\x92\x01\x82\xd3\xe4\x93\x02\x8b\x01ZQ\x12O/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/schema\x126/api/v1/storefront/products/{product_id}/social/schema\x12\x86\x02\n" +
+	"\x05Quote\x121.zcard.api.storefront.v1.SocialRetailQuoteRequest\x1a/.zcard.api.storefront.v1.SocialRetailQuoteReply\"\x98\x01\x82\xd3\xe4\x93\x02\x91\x01:\x01*ZT:\x01*\"O/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/quotes\"6/api/v1/storefront/products/{product_id}/social/quotes\x12\xfc\x01\n" +
+	"\x03Buy\x12/.zcard.api.storefront.v1.SocialRetailBuyRequest\x1a).zcard.api.storefront.v1.CreateOrderReply\"\x98\x01\x82\xd3\xe4\x93\x02\x91\x01:\x01*ZT:\x01*\"O/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/orders\"6/api/v1/storefront/products/{product_id}/social/orders2\xe8\x02\n" +
 	"\x17StoreSocialOrderService\x12\x9e\x01\n" +
 	"\x03Get\x121.zcard.api.storefront.v1.SocialRetailOrderRequest\x1a/.zcard.api.storefront.v1.SocialRetailOrderReply\"3\x82\xd3\xe4\x93\x02-\x12+/api/v1/storefront/orders/{order_no}/social\x12\xab\x01\n" +
 	"\x03Act\x122.zcard.api.storefront.v1.SocialRetailActionRequest\x1a/.zcard.api.storefront.v1.SocialRetailOrderReply\"?\x82\xd3\xe4\x93\x029:\x01*\"4/api/v1/storefront/orders/{order_no}/social/{action}BGZEgithub.com/NovaWorks/zcard-next/server/api/storefront/v1;storefrontv1b\x06proto3"
@@ -583,7 +814,7 @@ func file_storefront_v1_social_proto_rawDescGZIP() []byte {
 	return file_storefront_v1_social_proto_rawDescData
 }
 
-var file_storefront_v1_social_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_storefront_v1_social_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_storefront_v1_social_proto_goTypes = []any{
 	(*SocialProductRequest)(nil),      // 0: zcard.api.storefront.v1.SocialProductRequest
 	(*SocialRetailQuoteRequest)(nil),  // 1: zcard.api.storefront.v1.SocialRetailQuoteRequest
@@ -592,28 +823,36 @@ var file_storefront_v1_social_proto_goTypes = []any{
 	(*SocialRetailOrderRequest)(nil),  // 4: zcard.api.storefront.v1.SocialRetailOrderRequest
 	(*SocialRetailActionRequest)(nil), // 5: zcard.api.storefront.v1.SocialRetailActionRequest
 	(*SocialRetailOrderReply)(nil),    // 6: zcard.api.storefront.v1.SocialRetailOrderReply
-	nil,                               // 7: zcard.api.storefront.v1.SocialRetailQuoteRequest.ParametersEntry
-	(*structpb.Struct)(nil),           // 8: google.protobuf.Struct
-	(*CreateOrderReply)(nil),          // 9: zcard.api.storefront.v1.CreateOrderReply
+	(*SocialPageRequest)(nil),         // 7: zcard.api.storefront.v1.SocialPageRequest
+	(*SocialPageReply)(nil),           // 8: zcard.api.storefront.v1.SocialPageReply
+	nil,                               // 9: zcard.api.storefront.v1.SocialRetailQuoteRequest.ParametersEntry
+	(*structpb.Struct)(nil),           // 10: google.protobuf.Struct
+	(*Product)(nil),                   // 11: zcard.api.storefront.v1.Product
+	(*CategoryItem)(nil),              // 12: zcard.api.storefront.v1.CategoryItem
+	(*CreateOrderReply)(nil),          // 13: zcard.api.storefront.v1.CreateOrderReply
 }
 var file_storefront_v1_social_proto_depIdxs = []int32{
-	7, // 0: zcard.api.storefront.v1.SocialRetailQuoteRequest.parameters:type_name -> zcard.api.storefront.v1.SocialRetailQuoteRequest.ParametersEntry
-	8, // 1: zcard.api.storefront.v1.SocialRetailOrderReply.snapshot:type_name -> google.protobuf.Struct
-	0, // 2: zcard.api.storefront.v1.StoreSocialProductService.Schema:input_type -> zcard.api.storefront.v1.SocialProductRequest
-	1, // 3: zcard.api.storefront.v1.StoreSocialProductService.Quote:input_type -> zcard.api.storefront.v1.SocialRetailQuoteRequest
-	3, // 4: zcard.api.storefront.v1.StoreSocialProductService.Buy:input_type -> zcard.api.storefront.v1.SocialRetailBuyRequest
-	4, // 5: zcard.api.storefront.v1.StoreSocialOrderService.Get:input_type -> zcard.api.storefront.v1.SocialRetailOrderRequest
-	5, // 6: zcard.api.storefront.v1.StoreSocialOrderService.Act:input_type -> zcard.api.storefront.v1.SocialRetailActionRequest
-	8, // 7: zcard.api.storefront.v1.StoreSocialProductService.Schema:output_type -> google.protobuf.Struct
-	2, // 8: zcard.api.storefront.v1.StoreSocialProductService.Quote:output_type -> zcard.api.storefront.v1.SocialRetailQuoteReply
-	9, // 9: zcard.api.storefront.v1.StoreSocialProductService.Buy:output_type -> zcard.api.storefront.v1.CreateOrderReply
-	6, // 10: zcard.api.storefront.v1.StoreSocialOrderService.Get:output_type -> zcard.api.storefront.v1.SocialRetailOrderReply
-	6, // 11: zcard.api.storefront.v1.StoreSocialOrderService.Act:output_type -> zcard.api.storefront.v1.SocialRetailOrderReply
-	7, // [7:12] is the sub-list for method output_type
-	2, // [2:7] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	9,  // 0: zcard.api.storefront.v1.SocialRetailQuoteRequest.parameters:type_name -> zcard.api.storefront.v1.SocialRetailQuoteRequest.ParametersEntry
+	10, // 1: zcard.api.storefront.v1.SocialRetailOrderReply.snapshot:type_name -> google.protobuf.Struct
+	11, // 2: zcard.api.storefront.v1.SocialPageReply.items:type_name -> zcard.api.storefront.v1.Product
+	12, // 3: zcard.api.storefront.v1.SocialPageReply.categories:type_name -> zcard.api.storefront.v1.CategoryItem
+	7,  // 4: zcard.api.storefront.v1.StoreSocialProductService.Page:input_type -> zcard.api.storefront.v1.SocialPageRequest
+	0,  // 5: zcard.api.storefront.v1.StoreSocialProductService.Schema:input_type -> zcard.api.storefront.v1.SocialProductRequest
+	1,  // 6: zcard.api.storefront.v1.StoreSocialProductService.Quote:input_type -> zcard.api.storefront.v1.SocialRetailQuoteRequest
+	3,  // 7: zcard.api.storefront.v1.StoreSocialProductService.Buy:input_type -> zcard.api.storefront.v1.SocialRetailBuyRequest
+	4,  // 8: zcard.api.storefront.v1.StoreSocialOrderService.Get:input_type -> zcard.api.storefront.v1.SocialRetailOrderRequest
+	5,  // 9: zcard.api.storefront.v1.StoreSocialOrderService.Act:input_type -> zcard.api.storefront.v1.SocialRetailActionRequest
+	8,  // 10: zcard.api.storefront.v1.StoreSocialProductService.Page:output_type -> zcard.api.storefront.v1.SocialPageReply
+	10, // 11: zcard.api.storefront.v1.StoreSocialProductService.Schema:output_type -> google.protobuf.Struct
+	2,  // 12: zcard.api.storefront.v1.StoreSocialProductService.Quote:output_type -> zcard.api.storefront.v1.SocialRetailQuoteReply
+	13, // 13: zcard.api.storefront.v1.StoreSocialProductService.Buy:output_type -> zcard.api.storefront.v1.CreateOrderReply
+	6,  // 14: zcard.api.storefront.v1.StoreSocialOrderService.Get:output_type -> zcard.api.storefront.v1.SocialRetailOrderReply
+	6,  // 15: zcard.api.storefront.v1.StoreSocialOrderService.Act:output_type -> zcard.api.storefront.v1.SocialRetailOrderReply
+	10, // [10:16] is the sub-list for method output_type
+	4,  // [4:10] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_storefront_v1_social_proto_init() }
@@ -622,6 +861,7 @@ func file_storefront_v1_social_proto_init() {
 		return
 	}
 	file_storefront_v1_order_proto_init()
+	file_storefront_v1_catalog_proto_init()
 	file_storefront_v1_social_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -629,7 +869,7 @@ func file_storefront_v1_social_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_storefront_v1_social_proto_rawDesc), len(file_storefront_v1_social_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

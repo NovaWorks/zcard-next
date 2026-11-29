@@ -40,7 +40,7 @@ func socialUser(ctx context.Context) (uint64, error) {
 	}
 	return claims.Subject, nil
 }
-func (s *StoreSocialProductService) product(ctx context.Context, id uint64) (*ent.Product, supplyport.SocialClient, error) {
+func (s *StoreSocialProductService) product(ctx context.Context, id uint64, pageSlug ...string) (*ent.Product, supplyport.SocialClient, error) {
 	if _, e := socialUser(ctx); e != nil {
 		return nil, nil, e
 	}
@@ -63,6 +63,15 @@ func (s *StoreSocialProductService) product(ctx context.Context, id uint64) (*en
 	if data.CategoryHidden(hidden, p.CategoryID) {
 		return nil, nil, errors.NotFound("social.PRODUCT_UNAVAILABLE", "服务商品不可售")
 	}
+	if len(pageSlug) > 0 && pageSlug[0] != "" {
+		pageConn, _, err := data.FindSocialPage(ctx, c, pageSlug[0])
+		if err != nil {
+			return nil, nil, err
+		}
+		if pageConn == nil || pageConn.ID != p.UpstreamSourceID {
+			return nil, nil, errors.NotFound("social.PRODUCT_UNAVAILABLE", "服务不属于当前页面或页面已关闭")
+		}
+	}
 	conn, e := c.SupplyConnection.Get(ctx, p.UpstreamSourceID)
 	if e != nil || string(conn.Status) != "active" || !supplyport.SupportsSocialRetail(conn.Driver, conn.ExchangeRate) {
 		return nil, nil, errors.BadRequest("social.CONNECTION_UNAVAILABLE", "服务货源暂不可购")
@@ -75,7 +84,7 @@ func (s *StoreSocialProductService) product(ctx context.Context, id uint64) (*en
 	return p, client, e
 }
 func (s *StoreSocialProductService) Schema(ctx context.Context, req *storefrontv1.SocialProductRequest) (*structpb.Struct, error) {
-	p, client, e := s.product(ctx, req.ProductId)
+	p, client, e := s.product(ctx, req.ProductId, req.PageSlug)
 	if e != nil {
 		return nil, e
 	}
@@ -98,7 +107,7 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 	if e != nil {
 		return nil, e
 	}
-	p, client, e := s.product(ctx, req.ProductId)
+	p, client, e := s.product(ctx, req.ProductId, req.PageSlug)
 	if e != nil {
 		return nil, e
 	}
@@ -191,7 +200,19 @@ func (s *StoreSocialProductService) Buy(ctx context.Context, req *storefrontv1.S
 	if _, e := uuid.Parse(req.RequestId); e != nil {
 		return nil, errors.BadRequest("social.REQUEST_ID", "购买请求标识无效")
 	}
-	result, e := s.uc.CreateOrder(ctx, CreateOrderInput{SocialQuoteID: req.QuoteId, UserID: uid, SubsiteID: 0, ClientIP: orderClientIP(ctx), IdempotencyKey: "social_" + req.RequestId, Items: []OrderItemInput{{ProductID: req.ProductId, Quantity: 1}}})
+	input := CreateOrderInput{SocialQuoteID: req.QuoteId, UserID: uid, SubsiteID: 0, ClientIP: orderClientIP(ctx), IdempotencyKey: "social_" + req.RequestId, Items: []OrderItemInput{{ProductID: req.ProductId, Quantity: 1}}}
+	if req.PageSlug != "" {
+		previous, err := s.uc.ReplayOrder(ctx, input)
+		if err != nil {
+			return nil, mapOrderErr(err)
+		}
+		if previous == nil {
+			if _, _, err = s.product(ctx, req.ProductId, req.PageSlug); err != nil {
+				return nil, err
+			}
+		}
+	}
+	result, e := s.uc.CreateOrder(ctx, input)
 	if e != nil {
 		return nil, mapOrderErr(e)
 	}

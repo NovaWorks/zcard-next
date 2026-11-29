@@ -56,9 +56,9 @@ func TestSocialCatalogRetailDisplayAndDescription(t *testing.T) {
 			}
 		}
 	}
-	check(13) // USD .015 × 7.2, ceiling to 11 cents, plus 2 cents retail markup.
+	check(0) // Legacy direct-provider rows are not offered by the open-source edition.
 	d.Client.SupplyConnection.UpdateOneID(n.conn.ID).SetPriceMarkupAmount(9).ExecX(ctx)
-	check(20) // Display follows current rules without another provider call/import.
+	check(0) // Changing a legacy markup must not enable direct-provider retail.
 	m, e := n.g.repo.GetMapping(ctx, n.conn.ID, "1", "")
 	if e != nil {
 		t.Fatal(e)

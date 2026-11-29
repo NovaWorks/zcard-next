@@ -7,6 +7,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	"net/http"
 	"strings"
 	"sync"
@@ -227,7 +228,7 @@ func NewHTTPServer(
 	adminv1.RegisterAdminOrderServiceHTTPServer(srv, orderAdminSvc)
 	adminv1.RegisterAdminPaymentServiceHTTPServer(srv, payAdminSvc)
 	storefrontv1.RegisterStoreOrderServiceHTTPServer(srv, orderStoreSvc)
- order.RegisterCardHTTPServer(srv,orderStoreSvc)
+	order.RegisterCardHTTPServer(srv, orderStoreSvc)
 	storefrontv1.RegisterStoreCartServiceHTTPServer(srv, cartSvc)
 	storefrontv1.RegisterStorePaymentServiceHTTPServer(srv, payStoreSvc)
 	storefrontv1.RegisterStoreWalletServiceHTTPServer(srv, walletStoreSvc)
@@ -302,9 +303,18 @@ func NewHTTPServer(
 	if err := settingsSvc.SetAdminBasePath(adminBase); err != nil {
 		panic(err)
 	}
+	if supplyAdminSvc != nil {
+		supplyAdminSvc.SetSocialPageAdminPath(settingsSvc.AdminPath)
+	}
 	if web.Available() {
 		admin := web.NewAdminHandler()
-		srv.HandlePrefix("/", web.NewEntryHandler(settingsSvc.ThemeMiddleware(web.NewStorefrontHandler(seoSvc, settingsSvc.ActiveTheme)), admin.ServeAt, settingsSvc.AdminPath, "/"+strings.Trim(adminBase, "/")))
+		srv.HandlePrefix("/", web.NewEntryHandler(settingsSvc.ThemeMiddleware(web.NewSocialPageHandler(web.NewStorefrontHandler(seoSvc, settingsSvc.ActiveTheme), func(ctx context.Context, slug string) (bool, error) {
+			if tenancy.FromContext(ctx).SubsiteID != 0 {
+				return false, nil
+			}
+			conn, _, err := data.FindSocialPage(ctx, data.Client(ctx, d), slug)
+			return conn != nil, err
+		})), admin.ServeAt, settingsSvc.AdminPath, "/"+strings.Trim(adminBase, "/")))
 	}
 	return srv
 }
