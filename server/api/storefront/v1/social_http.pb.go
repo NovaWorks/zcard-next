@@ -35,8 +35,8 @@ func RegisterStoreSocialProductServiceHTTPServer(s *http.Server, srv StoreSocial
 	r.Handle("GET", "/api/v1/storefront/social-pages/{slug}", _StoreSocialProductService_Page0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/schema", _StoreSocialProductService_Schema0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/storefront/products/{product_id}/social/schema", _StoreSocialProductService_Schema1_HTTP_Handler(srv))
-	r.Handle("POST", "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/quotes", _StoreSocialProductService_Quote0_HTTP_Handler(srv))
-	r.Handle("POST", "/api/v1/storefront/products/{product_id}/social/quotes", _StoreSocialProductService_Quote1_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/quotes", _StoreSocialProductService_Quote1_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/storefront/products/{product_id}/social/quotes", _StoreSocialProductService_Quote2_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/storefront/social-pages/{page_slug}/products/{product_id}/social/orders", _StoreSocialProductService_Buy0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/storefront/products/{product_id}/social/orders", _StoreSocialProductService_Buy1_HTTP_Handler(srv))
 }
@@ -107,7 +107,7 @@ func _StoreSocialProductService_Schema1_HTTP_Handler(srv StoreSocialProductServi
 	}
 }
 
-func _StoreSocialProductService_Quote0_HTTP_Handler(srv StoreSocialProductServiceHTTPServer) func(ctx http.Context) error {
+func _StoreSocialProductService_Quote1_HTTP_Handler(srv StoreSocialProductServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in SocialRetailQuoteRequest
 		if err := ctx.Bind(&in); err != nil {
@@ -129,7 +129,7 @@ func _StoreSocialProductService_Quote0_HTTP_Handler(srv StoreSocialProductServic
 	}
 }
 
-func _StoreSocialProductService_Quote1_HTTP_Handler(srv StoreSocialProductServiceHTTPServer) func(ctx http.Context) error {
+func _StoreSocialProductService_Quote2_HTTP_Handler(srv StoreSocialProductServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in SocialRetailQuoteRequest
 		if err := ctx.Bind(&in); err != nil {
