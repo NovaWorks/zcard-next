@@ -16011,6 +16011,8 @@ components:
         zcard.api.storefront.v1.SocialPageReply:
             type: object
             properties:
+                kind:
+                    type: string
                 slug:
                     type: string
                 title:

@@ -617,6 +617,7 @@ func (x *SocialPageRequest) GetPageSize() int32 {
 
 type SocialPageReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,9,opt,name=kind,proto3" json:"kind,omitempty"`
 	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
 	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	PageKey       string                 `protobuf:"bytes,8,opt,name=page_key,json=pageKey,proto3" json:"page_key,omitempty"`
@@ -657,6 +658,13 @@ func (x *SocialPageReply) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SocialPageReply.ProtoReflect.Descriptor instead.
 func (*SocialPageReply) Descriptor() ([]byte, []int) {
 	return file_storefront_v1_social_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SocialPageReply) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
 }
 
 func (x *SocialPageReply) GetSlug() string {
@@ -781,8 +789,9 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	"\vcategory_id\x18\x04 \x01(\x04R\n" +
 	"categoryId\x12\x12\n" +
 	"\x04page\x18\x05 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x06 \x01(\x05R\bpageSize\"\x9c\x02\n" +
+	"\tpage_size\x18\x06 \x01(\x05R\bpageSize\"\xb0\x02\n" +
 	"\x0fSocialPageReply\x12\x12\n" +
+	"\x04kind\x18\t \x01(\tR\x04kind\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x19\n" +
 	"\bpage_key\x18\b \x01(\tR\apageKey\x126\n" +

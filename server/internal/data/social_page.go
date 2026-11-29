@@ -17,6 +17,7 @@ var ErrSocialPageRouteInUse = errors.New("该路由已被占用，请更换路�
 const SocialPageRouteGroup = "social_page_routes"
 
 type SocialPageConfig struct {
+	Kind    string `json:"kind,omitempty"`
 	Enabled bool   `json:"enabled"`
 	Slug    string `json:"slug"`
 	Title   string `json:"title"`
@@ -33,6 +34,12 @@ func ParseSocialPage(settings map[string]any) (SocialPageConfig, error) {
 	raw, err := json.Marshal(settings["social_page"])
 	if err != nil || json.Unmarshal(raw, &cfg) != nil {
 		return cfg, fmt.Errorf("独立服务页面配置无效")
+	}
+	if cfg.Kind == "" {
+		cfg.Kind = "social"
+	}
+	if cfg.Kind != "social" && cfg.Kind != "sms" {
+		return cfg, fmt.Errorf("独立页面类型无效")
 	}
 	cfg.Slug = strings.TrimSpace(cfg.Slug)
 	cfg.Title = strings.TrimSpace(cfg.Title)

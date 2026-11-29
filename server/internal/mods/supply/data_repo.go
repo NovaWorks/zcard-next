@@ -60,7 +60,7 @@ func (r *SupplyRepoImpl) SealCredentials(driver, baseURL, credsJSON string) ([]b
 // OpenCredentials 解密凭据 JSON（失败 → 提示重配，列表永不因此 500）。
 func (r *SupplyRepoImpl) OpenCredentials(conn *ent.SupplyConnection) (string, error) {
 	// Legacy direct-provider rows cannot bypass the open-source ZCard boundary.
-	if conn.Driver == "csn19" {
+	if !publicSupplyDriver(conn.Driver) {
 		return "", kerrors.BadRequest("supply.DRIVER_UNAVAILABLE", "请通过 ZCard 供货版接入服务渠道")
 	}
 	plain, err := r.box.Open(conn.Credentials, credAAD(conn.Driver, conn.BaseURL))

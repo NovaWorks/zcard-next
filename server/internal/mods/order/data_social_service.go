@@ -64,11 +64,11 @@ func (s *StoreSocialProductService) product(ctx context.Context, id uint64, page
 		return nil, nil, errors.NotFound("social.PRODUCT_UNAVAILABLE", "服务商品不可售")
 	}
 	if len(pageSlug) > 0 && pageSlug[0] != "" {
-		pageConn, _, err := data.FindSocialPage(ctx, c, pageSlug[0])
+		pageConn, pageCfg, err := data.FindSocialPage(ctx, c, pageSlug[0])
 		if err != nil {
 			return nil, nil, err
 		}
-		if pageConn == nil || pageConn.ID != p.UpstreamSourceID {
+		if pageCfg.Kind == "sms" || pageConn == nil || pageConn.ID != p.UpstreamSourceID {
 			return nil, nil, errors.NotFound("social.PRODUCT_UNAVAILABLE", "服务不属于当前页面或页面已关闭")
 		}
 	}

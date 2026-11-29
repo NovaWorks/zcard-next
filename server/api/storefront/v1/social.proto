@@ -75,6 +75,7 @@ message SocialPageRequest {
  int32 page_size = 6;
 }
 message SocialPageReply {
+ string kind = 9;
  string slug = 1;
  string title = 2;
  string page_key = 8;

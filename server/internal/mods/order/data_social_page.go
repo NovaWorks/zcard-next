@@ -41,7 +41,13 @@ func (s *StoreSocialProductService) Page(ctx context.Context, req *storefrontv1.
 	if err != nil {
 		return nil, err
 	}
-	if conn == nil || !supplyport.SupportsSocialRetail(conn.Driver, conn.ExchangeRate) {
+	if conn == nil {
+		return nil, errors.NotFound("social.PAGE_NOT_FOUND", "服务页面不存在")
+	}
+	if cfg.Kind == "sms" {
+		return s.smsPage(ctx, conn, cfg)
+	}
+	if !supplyport.SupportsSocialRetail(conn.Driver, conn.ExchangeRate) {
 		return nil, errors.NotFound("social.PAGE_NOT_FOUND", "服务页面不存在")
 	}
 	hidden, err := data.HiddenCategoryIDs(ctx, c, 0)
@@ -124,7 +130,7 @@ func (s *StoreSocialProductService) Page(ctx context.Context, req *storefrontv1.
 	if err != nil {
 		return nil, err
 	}
-	out := &storefrontv1.SocialPageReply{Slug: cfg.Slug, Title: cfg.Title, PageKey: socialHash([]any{conn.ID, data.SocialConnectionIdentity(conn)}), Total: int64(total), Page: page, PageSize: size, Items: []*storefrontv1.Product{}, Categories: []*storefrontv1.CategoryItem{}}
+	out := &storefrontv1.SocialPageReply{Kind: "social", Slug: cfg.Slug, Title: cfg.Title, PageKey: socialHash([]any{conn.ID, data.SocialConnectionIdentity(conn)}), Total: int64(total), Page: page, PageSize: size, Items: []*storefrontv1.Product{}, Categories: []*storefrontv1.CategoryItem{}}
 	for _, cat := range cats {
 		out.Categories = append(out.Categories, &storefrontv1.CategoryItem{Id: cat.ID, Name: cat.Name, ParentId: cat.ParentID})
 	}
@@ -154,5 +160,24 @@ func (s *StoreSocialProductService) Page(ctx context.Context, req *storefrontv1.
 		public, _ := structpb.NewStruct(schema)
 		out.Items = append(out.Items, &storefrontv1.Product{Id: p.ID, Name: p.Name, Description: p.Description, CategoryId: p.CategoryID, ProductKind: p.ProductKind, DeliveryKind: p.DeliveryKind, SocialSchema: public})
 	}
+	return out, nil
+}
+
+// SMS pages expose the local channel identity, never provider credentials or IDs.
+func (s *StoreSocialProductService) smsPage(ctx context.Context, conn *ent.SupplyConnection, cfg data.SocialPageConfig) (*storefrontv1.SocialPageReply, error) {
+	c := data.Client(ctx, s.uc.Data)
+	hidden, e := data.HiddenCategoryIDs(ctx, c, 0)
+	if e != nil {
+		return nil, e
+	}
+	rows, e := c.Product.Query().Where(product.SubsiteID(0), product.Status(1), product.ProductKind("sms_channel"), product.DeliveryKind("sms_activation"), product.UpstreamSourceID(conn.ID), data.VisibleProductCategory(hidden)).Order(ent.Asc(product.FieldSort), ent.Asc(product.FieldID)).All(ctx)
+	if e != nil {
+		return nil, e
+	}
+	out := &storefrontv1.SocialPageReply{Kind: "sms", Slug: cfg.Slug, Title: cfg.Title, PageKey: socialHash([]any{conn.ID, data.SMSConnectionIdentity(conn)}), Items: []*storefrontv1.Product{}}
+	for _, p := range rows {
+		out.Items = append(out.Items, &storefrontv1.Product{Id: p.ID, Name: p.Name, Description: p.Description, ProductKind: p.ProductKind, DeliveryKind: p.DeliveryKind})
+	}
+	out.Total = int64(len(out.Items))
 	return out, nil
 }

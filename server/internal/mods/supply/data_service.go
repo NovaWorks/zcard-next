@@ -54,7 +54,7 @@ func (s *AdminSupplyService) CreateConnection(ctx context.Context, req *adminv1.
 }
 
 func (s *AdminSupplyService) createConnection(ctx context.Context, req *adminv1.CreateConnectionRequest) (*adminv1.SupplyConnection, error) {
-	if req.GetDriver() == "csn19" {
+	if req.GetDriver() != "" && !publicSupplyDriver(req.GetDriver()) {
 		return nil, kerrors.BadRequest("supply.DRIVER_UNAVAILABLE", "请通过 ZCard 供货版接入服务渠道")
 	}
 	if req.GetDriver() == "" {
@@ -611,11 +611,14 @@ func (s *AdminSupplyService) bindSocialPage(ctx context.Context, previous, curre
 	if err != nil {
 		return kerrors.BadRequest("supply.INVALID_SOCIAL_PAGE", err.Error())
 	}
-	if cfg.Enabled && !(current.Driver == "zcard") {
-		return kerrors.BadRequest("supply.INVALID_SOCIAL_PAGE", "该渠道不支持独立服务页面")
-	}
-	if cfg.Enabled && !supplyport.SupportsSocialRetail(current.Driver, current.ExchangeRate) {
-		return kerrors.BadRequest("supply.INVALID_SOCIAL_PAGE", "请先配置可用的服务货源与汇率")
+	if cfg.Enabled {
+		if cfg.Kind == "sms" {
+			if !(current.Driver == "zcard") {
+				return kerrors.BadRequest("supply.INVALID_SOCIAL_PAGE", "该渠道不支持独立接码页面")
+			}
+		} else if !supplyport.SupportsSocialRetail(current.Driver, current.ExchangeRate) {
+			return kerrors.BadRequest("supply.INVALID_SOCIAL_PAGE", "请先配置可用的服务货源与汇率")
+		}
 	}
 	if cfg.Enabled && s.socialPageAdminPath != nil {
 		path, e := s.socialPageAdminPath(ctx)
@@ -636,4 +639,10 @@ func (s *AdminSupplyService) bindSocialPage(ctx context.Context, previous, curre
 // SetSocialPageAdminPath includes the startup fallback in route collision checks.
 func (s *AdminSupplyService) SetSocialPageAdminPath(read func(context.Context) (string, error)) {
 	s.socialPageAdminPath = read
+}
+
+// External SMS/social providers are available only through the signed ZCard
+// boundary. Keep the existing ordinary card protocols for legacy catalogs.
+func publicSupplyDriver(driver string) bool {
+	return driver == "zcard" || driver == "dujiao_next" || driver == "acg_faka"
 }

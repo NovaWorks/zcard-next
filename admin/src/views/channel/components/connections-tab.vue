@@ -46,7 +46,7 @@ const driverMeta: Record<string, { label: string; tag: "success" | "info" | "war
 
 const canWrite = () => checkAuth("supply:write");
 
-// ── 容器宽分档（full ≥1080 / mid ≥720 / compact）：任意屏宽下操作列完整可见，不依赖横向滚动 ──
+// ── 容器宽分档（full ≥1080 / mid ≥720 / compact）：窄屏收起非必要列，横向滚动保留操作入口 ──
 const wrapRef = ref<HTMLElement | null>(null);
 const { tier } = useResponsiveTier(wrapRef);
 
@@ -123,7 +123,7 @@ const showForm = ref(false);
 const saving = ref(false);
 const editingId = ref(0);
 const form = reactive({
-  socialPageEnabled: false, socialPageSlug: "", socialPageTitle: "在线服务",
+  socialPageKind: "social", socialPageEnabled: false, socialPageSlug: "", socialPageTitle: "在线服务",
   name: "",
   driver: "zcard",
   base_url: "",
@@ -165,7 +165,7 @@ const credDraft = reactive<Record<string, string>>({});
 
 function openCreate() {
   editingId.value = 0;
-  form.socialPageEnabled=false; form.socialPageSlug=""; form.socialPageTitle="在线服务";
+  form.socialPageKind="social"; form.socialPageEnabled=false; form.socialPageSlug=""; form.socialPageTitle="在线服务";
   form.name = "";
   form.driver = "zcard";
   form.base_url = "";
@@ -199,7 +199,7 @@ function openEdit(row: any) {
   form.markupAmountYuan = (row.price_markup_amount || 0) / 100;
   try {
     const st = JSON.parse(row.settings || "{}");
-    form.socialPageEnabled=!!st.social_page?.enabled; form.socialPageSlug=st.social_page?.slug || ""; form.socialPageTitle=st.social_page?.title || "在线服务";
+    form.socialPageKind=st.social_page?.kind || (row.driver === "grizzly" ? "sms" : "social"); form.socialPageEnabled=!!st.social_page?.enabled; form.socialPageSlug=st.social_page?.slug || ""; form.socialPageTitle=st.social_page?.title || "在线服务";
     form.failAction = st.failure_action || "auto_refund";
     form.productUrlTemplate = st.product_url_template || "";
     form.websiteUrl = st.website_url || "";
@@ -258,7 +258,7 @@ async function submitForm() {
     if (form.socialPageEnabled && (form.driver === 'zcard')) {
       const slug=form.socialPageSlug.trim();
       if (!/^[a-z][a-z0-9-]{0,47}$/.test(slug)) { window.$message?.error("路由须以小写字母开头，仅含小写字母、数字或短横线，最长 48 位"); return; }
-      baseSettings.social_page={enabled:true,slug,title:form.socialPageTitle.trim() || "在线服务"};
+      baseSettings.social_page={enabled:true,kind:form.driver === "grizzly" ? "sms" : form.socialPageKind,slug,title:form.socialPageTitle.trim() || "在线服务"};
     } else delete baseSettings.social_page;
     payload.settings = JSON.stringify(baseSettings);
     if (editingId.value) {
@@ -366,7 +366,7 @@ const taskColumns: DataTableColumns<any> = [
   {
     title: "状态",
     key: "status",
-    width: 84,
+    width: 176,
     render: (r) =>
       h(
         NTag,
@@ -590,7 +590,7 @@ async function submitSchedule() {
 }
 
 // ── 响应式列集：compact 只留 名称/限流/操作；mid 去掉 ID/余额/最近采集；full 全列 ──
-// 文本列只设 minWidth 不设 width（即弹性列，富余宽度自动分摊），maxWidth 封顶防宽屏上游地址无限膨胀留白。
+// 为长渠道名保留列宽；空间不足时仅表格横向滚动，避免标签挤入相邻列。
 function nameCol(t: TableTier) {
   return {
     title: "名称",
@@ -619,8 +619,8 @@ function typeCol() {
   return {
     title: "类型",
     key: "driver",
-    width: 84,
-    render: (row: any) => h(NTag, { size: "small", type: driverMeta[row.driver]?.tag || "default", bordered: false }, { default: () => driverMeta[row.driver]?.label || row.driver }),
+    width: 176,
+    render: (row: any) => h(NTag, { size: "small", type: driverMeta[row.driver]?.tag || "default", bordered: false, style: "max-width:100%;overflow:hidden", title: driverMeta[row.driver]?.label || row.driver }, { default: () => driverMeta[row.driver]?.label || row.driver }),
   };
 }
 
@@ -716,7 +716,7 @@ function actionsCol(t: TableTier) {
   return {
     title: "操作",
     key: "actions",
-    width: t === "compact" ? 96 : 270,
+    width: t === "compact" ? 96 : 300,
     render: (row: any) =>
       t === "compact"
         ? h(
@@ -724,7 +724,7 @@ function actionsCol(t: TableTier) {
             { options: compactMenu(row), trigger: "click", onSelect: (key: string) => onRowAction(row, key) },
             { default: () => h(NButton, { size: "tiny", secondary: true }, { default: () => "操作 ▾" }) },
           )
-        : h("div", { class: "flex flex-wrap items-center gap-4px" }, [
+        : h("div", { class: "flex flex-nowrap items-center gap-4px" }, [
             h(NButton, { size: "tiny", loading: pinging[row.id], onClick: () => handlePing(row) }, { default: () => "测试" }),
             canWrite() ? h(NButton, { size: "tiny", type: "primary", secondary: true, onClick: () => onRowAction(row, "import") }, { default: () => "导入商品" }) : null,
             canWrite()
@@ -785,6 +785,8 @@ const columns = computed<DataTableColumns<any>>(() => {
   return cols;
 });
 
+const tableScrollWidth = computed(() => tier.value === "compact" ? 340 : tier.value === "mid" ? 1040 : 1350);
+
 async function handleDelete(id: number) {
   const { error } = await deleteSupplyConnection(id);
   if (!error) {
@@ -810,7 +812,7 @@ onMounted(load);
       size="small"
       :row-key="(r: any) => r.id"
       :max-height="540"
-      :scroll-x="300"
+      :scroll-x="tableScrollWidth"
     />
     <div class="mt-12px flex justify-end">
       <TablePager v-model:page="page" v-model:page-size="pageSize" :total="total" @change="load" />
@@ -868,9 +870,10 @@ onMounted(load);
           <div class="w-full">
             <NSwitch v-model:value="form.socialPageEnabled" aria-label="启用独立服务页面" />
             <template v-if="form.socialPageEnabled">
-              <NInput v-model:value="form.socialPageSlug" class="mt-8px" maxlength="48" placeholder="路由后缀，例如 haoma" aria-label="服务页面路由后缀"><template #prefix>/</template></NInput>
+              <NSelect v-if="form.driver === 'zcard'" v-model:value="form.socialPageKind" class="mt-8px" :options="[{label:'社交服务页面',value:'social'},{label:'短信接码页面',value:'sms'}]" aria-label="独立页面类型" />
+              <NInput v-model:value="form.socialPageSlug" class="mt-8px" maxlength="48" :placeholder="form.socialPageKind === 'sms' || form.driver === 'grizzly' ? '路由后缀，例如 jiema' : '路由后缀，例如 haoma'" aria-label="服务页面路由后缀"><template #prefix>/</template></NInput>
               <NInput v-model:value="form.socialPageTitle" class="mt-8px" maxlength="80" placeholder="页面标题，例如 在线服务" aria-label="服务页面标题" />
-              <p class="mt-4px text-12px text-gray-500">展示当前连接已采集且上架的在线服务，支持单笔与批量下单；提交及余额支付均须登录。</p>
+              <p class="mt-4px text-12px text-gray-500">展示当前连接已采集且上架的对应服务；接码页面可选择服务、国家及价格档位。每个路由只能绑定一个渠道，购买须登录。</p>
               <a v-if="editingId && form.socialPageSlug" :href="'/' + encodeURIComponent(form.socialPageSlug.trim())" target="_blank" rel="noopener noreferrer">打开 /{{ form.socialPageSlug.trim() }}（保存后生效）</a>
             </template>
           </div>

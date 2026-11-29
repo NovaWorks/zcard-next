@@ -3,10 +3,14 @@ import { uiText, t as $t, localeTag } from '@/i18n';
 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { api, formatMoney, getToken } from "@/api/client";
-import { getBalance, fetchPaymentChannels, createPayment, type Product } from "@/api";
+import { getBalance, fetchPaymentChannels, createPayment, quotePayment, type Product } from "@/api";
 import { authState } from "@/auth";
 import { newRequestId } from "../../../packages/request-id";
-const props = defineProps<{ product: Product }>();
+const props = defineProps<{ product: Product; standalone?: boolean; pageTitle?: string; returnPath?: string }>();
+const countrySearch = ref("");
+const visibleCountries = computed(() => countries.value.filter(c => c.name.toLowerCase().includes(countrySearch.value.trim().toLowerCase())));
+const sessionTab = ref("current");
+const visibleOrders = computed(() => !props.standalone || sessionTab.value === "history" ? orders.value : orders.value.filter(o => !["completed","canceled","expired","rejected"].includes(o.fulfillment?.sms?.state || "")));
 type Option = { id: string; name: string };
 type Offer = { offer_id: string; name: string; price_cents: number; stock: number };
 type Quote = {
@@ -221,12 +225,13 @@ async function loadOffers() {
   }
 }
 watch(country, () => {
-  platform.value = "";
+  if (!props.standalone) platform.value = "";
   page.value = 1;
   offers.value = [];
   selected.value = "";
   quote.value = undefined;
   void loadOptions();
+  if (props.standalone) void loadOffers();
 });
 watch(platform, () => {
   page.value = 1;
@@ -348,7 +353,14 @@ async function buy() {
     intent.channel = wallet.code;
     savePending(intent);
   }
-  const r = await createPayment(intent.order_no, intent.channel);
+  const paymentQuote = await quotePayment({ order_no: intent.order_no, channel: intent.channel });
+  if (!sameSession(member)) return;
+  if (!paymentQuote.data || Number(paymentQuote.data.fee_cents ?? 0) !== 0 || Number(paymentQuote.data.base_cents) !== intent.amount_cents || Number(paymentQuote.data.total_cents) !== intent.amount_cents) {
+    busy.value = false;
+    error.value = paymentQuote.error || $t("付款金额已变化，请核对订单后重试");
+    return;
+  }
+  const r = await createPayment(intent.order_no, intent.channel, undefined, paymentQuote.data.quote_key);
   if (!sameSession(member)) return;
   busy.value = false;
   if (r.error) {
@@ -521,37 +533,48 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="sms-product">
+  <div class="sms-product" :class="{ standalone }">
     <nav class="sms-crumb">
       <router-link to="/">{{ $t('首页') }}</router-link><span>/</span><span>{{ product.name }}</span>
     </nav>
     <header>
-      <h1>{{ product.name }}</h1>
+      <h1>{{ pageTitle || product.name }}</h1>
       <p class="muted">{{ $t('选择国家与服务，确认价格后获取号码。购买、收码与取消都在这里完成。') }}</p>
     </header>
     <div class="sms-layout">
       <section class="sms-panel" aria-labelledby="sms-select-title">
-        <h2 id="sms-select-title">{{ $t('选择号码') }}</h2>
+        <h2 id="sms-select-title">{{ standalone ? $t('选择服务') : $t('选择号码') }}</h2>
         <p v-if="!loggedIn" class="sms-empty"> {{ $t('可直接筛选国家、服务并查看价格，购买时需要登录。') }} </p>
           <p v-if="loggedIn" class="sms-wallet"> {{ $t('可用余额：') }}<strong>{{ balance === undefined ? $t('加载中') : formatMoney(balance) }}</strong
             ><router-link to="/member">{{ $t('充值') }}</router-link>
           </p>
           <p v-if="!product.sms_sales_enabled" class="sms-message"> {{ $t('暂未开放新购，已购买号码仍可收码和查看。') }} </p>
           <fieldset :disabled="busy || !!pending">
+            <template v-if="standalone">
+              <label for="sms-service-search">{{ $t("搜索服务") }}</label>
+              <input id="sms-service-search" v-model="keyword" type="search" :placeholder="$t('平台名称或服务 ID')" />
+              <div class="sms-service-grid" role="group" :aria-label="$t('平台 / 服务')">
+                <button v-for="p in platforms" :key="p.id" type="button" :class="{ active: platform === p.id }" :aria-pressed="platform === p.id" @click="platform = p.id"><span class="sms-service-mark" aria-hidden="true">{{ p.name.slice(0, 1) }}</span><span>{{ p.name }}</span></button>
+              </div>
+              <p v-if="!optionsLoading && !platforms.length" class="sms-empty">{{ $t("暂无匹配的服务，请调整搜索内容。") }}</p>
+              <label for="sms-country-search">{{ $t("搜索国家 / 地区") }}</label>
+              <input id="sms-country-search" v-model="countrySearch" type="search" :placeholder="$t('国家 / 地区名称')" />
+            </template>
             <label for="sms-country">{{ $t('国家 / 地区') }}</label>
             <select id="sms-country" v-model="country">
               <option value="">{{ $t('请选择国家或地区') }}</option>
-              <option v-for="c in countries" :key="c.id" :value="c.id">{{ c.name }}</option>
+              <option v-for="c in visibleCountries" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
-            <label for="sms-search">{{ $t('搜索平台 / 服务') }}</label
+            <label v-if="!standalone" for="sms-search">{{ $t('搜索平台 / 服务') }}</label
             ><input
               id="sms-search"
+              v-if="!standalone"
               v-model="keyword"
               type="search"
               :placeholder="$t('平台名称或服务 ID')"
             />
-            <label for="sms-platform">{{ $t('平台 / 服务') }}</label
-            ><select id="sms-platform" v-model="platform" :disabled="!country">
+            <label v-if="!standalone" for="sms-platform">{{ $t('平台 / 服务') }}</label
+            ><select v-if="!standalone" id="sms-platform" v-model="platform" :disabled="!country">
               <option value="">{{ $t('请选择平台 / 服务') }}</option>
               <option v-for="p in platforms" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
@@ -615,7 +638,7 @@ onBeforeUnmount(() => {
           <router-link
             v-if="!loggedIn"
             class="btn btn-primary sms-submit"
-            :to="{ path: '/login', query: { redirect: `/product/${product.id}` } }"
+            :to="{ path: '/login', query: { redirect: returnPath || `/product/${product.id}` } }"
           >{{ $t('登录后购买') }}</router-link>
           <button
             v-else-if="pending"
@@ -658,13 +681,17 @@ onBeforeUnmount(() => {
           <h2 id="sms-receive-title">{{ $t('接收短信 / 我的号码') }}</h2>
           <button v-if="loggedIn" type="button" class="btn" @click="loadHistory">{{ $t('刷新') }}</button>
         </div>
+        <div v-if="standalone" class="sms-session-tabs" role="group" :aria-label="$t('我的号码')">
+          <button type="button" :class="{ active: sessionTab === 'current' }" :aria-pressed="sessionTab === 'current'" @click="sessionTab = 'current'">{{ $t("当前激活") }}</button>
+          <button type="button" :class="{ active: sessionTab === 'history' }" :aria-pressed="sessionTab === 'history'" @click="sessionTab = 'history'">{{ $t("全部记录") }}</button>
+        </div>
         <p v-if="historyError" role="alert" class="sms-error">{{ uiText(historyError) }}</p>
-        <div v-if="!orders.length" class="sms-empty sms-receive-empty">
+        <div v-if="!visibleOrders.length" class="sms-empty sms-receive-empty">
           <span class="sms-message-icon" aria-hidden="true">✉</span>
-          <p>{{ $t('购买成功后，号码与短信将显示在这里。') }}</p>
+          <p>{{ standalone && sessionTab === 'current' ? $t('当前没有进行中的接码。') : $t('购买成功后，号码与短信将显示在这里。') }}</p>
           <p>{{ $t('已购买的号码可在这里继续查看。') }}</p>
         </div>
-        <article v-for="o in orders" :key="o.supply_order_id" class="sms-session">
+        <article v-for="o in visibleOrders" :key="o.supply_order_id" class="sms-session">
           <div class="sms-section-heading">
             <strong>{{ o.offer_name || $t('订单 {0}', [o.supply_order_id]) }}</strong
             ><span class="sms-state">{{
@@ -985,4 +1012,22 @@ button:disabled {
     overflow-wrap: anywhere;
   }
 }
+</style>
+
+<style scoped>
+.standalone { padding: 24px 20px 48px; max-width: 1240px; --zc-primary: #f97316; --zc-primary-soft: #fff7ed; }
+.standalone .sms-layout { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr); }
+.standalone .sms-panel { box-shadow: 0 3px 10px #172c4308; border-radius: 16px; }
+.sms-service-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 12px 0 24px; max-height: 320px; overflow-y: auto; }
+.sms-service-grid button { display: flex; align-items: center; gap: 8px; padding: 10px; min-height: 48px; text-align: left; background: #f8fafc; overflow-wrap: anywhere; }
+.sms-service-grid button.active { border-color: #f97316; background: #fff7ed; }
+.sms-service-mark { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; background: #ffedd5; color: #c2410c; font-weight: 700; }
+.sms-session-tabs { display: flex; gap: 16px; margin: 4px 0 20px; border-bottom: 1px solid #e5e7eb; }
+.sms-session-tabs button { border: 0; border-radius: 0; padding: 12px 2px; background: transparent; }
+.sms-session-tabs button.active { color: #c2410c; border-bottom: 2px solid #f97316; font-weight: 600; }
+.standalone .sms-offers { max-height: 420px; overflow-y: auto; }
+.standalone .sms-offer input[type="radio"] { width: 18px; height: 18px; min-height: 18px; flex: 0 0 18px; padding: 0; appearance: auto; accent-color: #f97316; }
+.standalone .sms-offer > span { min-width: 0; }
+.standalone .sms-offer strong { color: #c2410c; white-space: nowrap; }
+@media(max-width: 760px) { .standalone { padding: 20px 12px 36px; } .standalone .sms-layout { grid-template-columns: minmax(0,1fr); } .standalone .sms-panel { padding: 18px; } .sms-service-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 </style>
