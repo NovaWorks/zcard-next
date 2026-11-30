@@ -29,8 +29,16 @@ func TestStandaloneSocialPageOverridesThemeAndKeepsDynamicAlias(t *testing.T) {
 		return w
 	}
 	index := check("GET", "/custom-service", 200, "standalone-service")
-	check("GET", "/service-page/login?redirect=/custom-service", 200, "standalone-service")
-	check("GET", "/service-page/register?redirect=/custom-service", 200, "standalone-service")
+	for _, auth := range []string{"login", "register", "forgot-password"} {
+		query := "?redirect=%2Fcustom-service%3Ftab%3Dhistory&ref=fixture"
+		for _, method := range []string{"GET", "HEAD"} {
+			redirect := check(method, "/service-page/"+auth+query, http.StatusFound, "")
+			if redirect.Header().Get("Location") != "/"+auth+query || redirect.Header().Get("Cache-Control") != "no-store" {
+				t.Fatalf("legacy auth lost main-store destination: %v", redirect.Header())
+			}
+		}
+		check("GET", "/"+auth+query, 200, "shop-theme")
+	}
 	if index.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("dynamic entry cached")
 	}

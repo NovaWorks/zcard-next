@@ -110,7 +110,7 @@ const canPay = computed(
         balance.value >= total.value),
 );
 const loginURL = computed(
-  () => "/service-page/login?redirect=" + encodeURIComponent("/" + slug),
+  () => "/login?redirect=" + encodeURIComponent("/" + slug),
 );
 const storageKey = computed(
   () =>

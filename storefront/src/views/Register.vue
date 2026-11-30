@@ -5,7 +5,7 @@
     <!-- 注册关闭 -->
     <template v-if="cfg && !cfg.enabled">
       <div class="muted" style="text-align: center; padding: 24px 0;">{{ $t('站点暂未开放注册') }}</div>
-      <div class="muted" style="text-align: center;"> {{ $t('已有账号？') }}<router-link to="/login">{{ $t('登录') }}</router-link>
+      <div class="muted" style="text-align: center;"> {{ $t('已有账号？') }}<router-link :to="{ path: '/login', query: { redirect: authRedirect($route.query.redirect) } }">{{ $t('登录') }}</router-link>
       </div>
     </template>
 
@@ -84,7 +84,7 @@
       <button class="btn" style="width: 100%; margin-top: 8px;" :disabled="loading" @click="submit">
         {{ loading ? $t('注册中…') : $t('注册') }}
       </button>
-      <div class="muted" style="margin-top: 12px; text-align: center;"> {{ $t('已有账号？') }}<router-link to="/login">{{ $t('登录') }}</router-link>
+      <div class="muted" style="margin-top: 12px; text-align: center;"> {{ $t('已有账号？') }}<router-link :to="{ path: '/login', query: { redirect: authRedirect($route.query.redirect) } }">{{ $t('登录') }}</router-link>
       </div>
     </template>
   </div>
@@ -94,16 +94,16 @@
 import { uiText, t as $t } from '@/i18n';
 
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { register, sendRegisterCode, fetchRegisterConfig, fetchCaptchaConfig, type RegisterConfig, type CaptchaConfig, getInviteBenefit, type InviteBenefit } from '@/api';
 import CaptchaInput from '@/components/CaptchaInput.vue';
 import { setToken } from '@/api/client';
 import { refreshAuth } from '@/auth';
+import { authRedirect } from '@/auth-redirect';
 import { levelDiscount } from '@/composables/member-level';
 import { getRefCode } from '@/ref';
 
 const route = useRoute();
-const router = useRouter();
 const username = ref('');
 const password = ref('');
 const email = ref('');
@@ -249,7 +249,7 @@ async function submit() {
   }
   setToken(data.token);
   await refreshAuth();
-  router.push(typeof route.query.redirect === 'string' ? route.query.redirect : '/member');
+  window.location.replace(authRedirect(route.query.redirect));
 }
 </script>
 

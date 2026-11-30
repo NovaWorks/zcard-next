@@ -84,13 +84,8 @@ async function request<T>(method: string, path: string, body?: unknown, params?:
       if (res.status === 401 && token) {
         clearToken();
         if (!silent) {
-          const standalone = typeof document !== 'undefined' && document.documentElement.hasAttribute('data-zcard-service-page');
-          const requested = new URLSearchParams(location.search).get('redirect') || '';
-          const target = standalone && location.pathname.startsWith('/service-page/')
-            ? (/^\/[a-z][a-z0-9-]{0,47}$/.test(requested) ? requested : '/member')
-            : location.pathname + location.search;
-          const redirect = encodeURIComponent(target);
-          location.href = `${standalone ? '/service-page/login' : '/login'}?redirect=${redirect}`;
+          const redirect = encodeURIComponent(location.pathname + location.search);
+          location.href = `/login?redirect=${redirect}`;
         }
       }
       return { data: null, status: res.status, reason: typeof json?.reason === "string" ? json.reason : undefined, error: apiError(json, res.status) };

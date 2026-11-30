@@ -44,7 +44,7 @@
       </button>
     </template>
 
-    <div class="muted" style="margin-top: 12px; text-align: center;"> {{ $t('想起密码了？') }}<router-link to="/login">{{ $t('返回登录') }}</router-link>
+    <div class="muted" style="margin-top: 12px; text-align: center;"> {{ $t('想起密码了？') }}<router-link :to="{ path: '/login', query: { redirect: authRedirect($route.query.redirect) } }">{{ $t('返回登录') }}</router-link>
     </div>
   </div>
 </template>
@@ -53,13 +53,14 @@
 import { uiText, t as $t } from '@/i18n';
 
 import { ref, onMounted, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import CaptchaInput from '@/components/CaptchaInput.vue';
 import { forgotPassword, resetPassword, fetchCaptchaConfig, type CaptchaConfig } from '@/api';
 import { setToken } from '@/api/client';
 import { refreshAuth } from '@/auth';
+import { authRedirect } from '@/auth-redirect';
 
-const router = useRouter();
+const route = useRoute();
 const step = ref<1 | 2>(1);
 const email = ref('');
 const code = ref('');
@@ -134,6 +135,6 @@ async function doReset() {
   }
   setToken(data.token); // 重置即登录
   await refreshAuth();
-  router.push('/member');
+  window.location.replace(authRedirect(route.query.redirect));
 }
 </script>

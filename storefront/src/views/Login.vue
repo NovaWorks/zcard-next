@@ -17,8 +17,8 @@
     <button class="btn" style="width: 100%; margin-top: 8px;" :disabled="loading" @click="submit">
       {{ loading ? $t('登录中…') : $t('登录') }}
     </button>
-    <div class="muted" style="margin-top: 12px; text-align: center;"> {{ $t('没有账号？') }}<router-link :to="{ path: '/register', query: $route.query.redirect ? { redirect: String($route.query.redirect) } : {} }">{{ $t('注册') }}</router-link>
-      ｜ <router-link to="/forgot-password">{{ $t('忘记密码？') }}</router-link>
+    <div class="muted" style="margin-top: 12px; text-align: center;"> {{ $t('没有账号？') }}<router-link :to="{ path: '/register', query: { redirect: authRedirect($route.query.redirect) } }">{{ $t('注册') }}</router-link>
+      ｜ <router-link :to="{ path: '/forgot-password', query: { redirect: authRedirect($route.query.redirect) } }">{{ $t('忘记密码？') }}</router-link>
     </div>
   </div>
 </template>
@@ -27,14 +27,14 @@
 import { uiText, t as $t } from '@/i18n';
 
 import { ref, onMounted } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { login, fetchCaptchaConfig, type CaptchaConfig } from '@/api';
 import CaptchaInput from '@/components/CaptchaInput.vue';
 import { setToken } from '@/api/client';
 import { refreshAuth } from '@/auth';
+import { authRedirect } from '@/auth-redirect';
 
 const route = useRoute();
-const router = useRouter();
 const username = ref('');
 const password = ref('');
 const error = ref('');
@@ -72,7 +72,7 @@ async function submit() {
     return;
   }
   setToken(data.access_token);
-  await refreshAuth(); // 顶栏登录态即时更新（SPA 内不整页刷新）
-  router.push(typeof route.query.redirect === 'string' ? route.query.redirect : '/member');
+  await refreshAuth();
+  window.location.replace(authRedirect(route.query.redirect));
 }
 </script>

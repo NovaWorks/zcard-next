@@ -22,7 +22,14 @@ func NewSocialPageHandler(next http.Handler, resolve func(context.Context, strin
 		}
 		name := ""
 		if r.URL.Path == "/service-page/login" || r.URL.Path == "/service-page/register" || r.URL.Path == "/service-page/forgot-password" {
-			name = "service-page/service.html"
+			// Old service-page links share the active storefront's authentication UI.
+			target := strings.TrimPrefix(r.URL.Path, "/service-page")
+			if r.URL.RawQuery != "" {
+				target += "?" + r.URL.RawQuery
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			http.Redirect(w, r, target, http.StatusFound)
+			return
 		} else if strings.HasPrefix(r.URL.Path, "/service-page/") {
 			name = strings.TrimPrefix(path.Clean(r.URL.Path), "/")
 			if !strings.HasPrefix(name, "service-page/assets/") && !strings.HasPrefix(name, "service-page/icons/") {
