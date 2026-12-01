@@ -103,7 +103,7 @@ func TestSocialPageRouteOwnership(t *testing.T) {
 	}
 }
 
-func TestSocialPageCatalogIsolationAndGuestGate(t *testing.T) {
+func TestSocialPageCatalogIsolationAndGuestValidation(t *testing.T) {
 	repo, d := newTestRepo(t)
 	svc := NewAdminSupplyService(repo, nil)
 	ctx := context.Background()
@@ -127,7 +127,7 @@ func TestSocialPageCatalogIsolationAndGuestGate(t *testing.T) {
 	other := makeProduct("other-connection", b.Id, visible.ID, 1)
 	makeProduct("hidden-child", a.Id, child.ID, 1)
 	makeProduct("disabled", a.Id, visible.ID, 0)
-	store := order.NewStoreSocialProductService(&order.OrderUsecase{Data: d})
+	store := order.NewStoreSocialProductService(&order.OrderUsecase{Data: d}, nil)
 	result, err := store.Page(ctx, &storefrontv1.SocialPageRequest{Slug: "catalog-test"})
 	if err != nil || len(result.Items) != 2 || result.Total != 2 {
 		t.Fatal("catalog scope", result, err)
@@ -152,14 +152,14 @@ func TestSocialPageCatalogIsolationAndGuestGate(t *testing.T) {
 	if err != nil || len(filtered.Items) != 1 || filtered.Items[0].Id != uncategorized.ID {
 		t.Fatal("local service ID lookup", filtered, err)
 	}
-	if _, err = store.Schema(ctx, &storefrontv1.SocialProductRequest{ProductId: wanted.ID}); kerrors.Reason(err) != "social.LOGIN_REQUIRED" {
-		t.Fatal("guest schema allowed purchase rules", err)
+	if _, err = store.Schema(ctx, &storefrontv1.SocialProductRequest{ProductId: wanted.ID}); kerrors.Reason(err) != "social.UNAVAILABLE" {
+		t.Fatal("guest schema must still require a usable service gateway", err)
 	}
-	if _, err = store.Quote(ctx, &storefrontv1.SocialRetailQuoteRequest{ProductId: wanted.ID}); kerrors.Reason(err) != "social.LOGIN_REQUIRED" {
-		t.Fatal("guest quote accepted", err)
+	if _, err = store.Quote(ctx, &storefrontv1.SocialRetailQuoteRequest{ProductId: wanted.ID}); kerrors.Reason(err) != "social.UNAVAILABLE" {
+		t.Fatal("guest quote must still require a usable service gateway", err)
 	}
-	if _, err = store.Buy(ctx, &storefrontv1.SocialRetailBuyRequest{ProductId: wanted.ID, RequestId: "fixture"}); kerrors.Reason(err) != "social.LOGIN_REQUIRED" {
-		t.Fatal("guest order accepted", err)
+	if _, err = store.Buy(ctx, &storefrontv1.SocialRetailBuyRequest{ProductId: wanted.ID, RequestId: "fixture"}); kerrors.Reason(err) != "social.REQUEST_ID" {
+		t.Fatal("guest order accepted an invalid request ID", err)
 	}
 
 	member := identity.WithClaims(ctx, &authn.Claims{Subject: 7, Realm: authn.RealmUser})

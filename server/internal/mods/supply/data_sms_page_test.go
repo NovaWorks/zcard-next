@@ -26,7 +26,7 @@ func TestSMSPageSharesRouteRegistryAndScopesProducts(t *testing.T) {
 	}
 	p := d.Client.Product.Create().SetName("SMS channel").SetSlug("sms-page-product").SetProductKind("sms_channel").SetDeliveryKind("sms_activation").SetUpstreamSourceID(conn.Id).SetUpstreamProductCode("17").SetStatus(1).SaveX(ctx)
 	d.Client.Product.Create().SetName("Other channel").SetSlug("sms-other").SetProductKind("sms_channel").SetDeliveryKind("sms_activation").SetUpstreamSourceID(999).SetStatus(1).SaveX(ctx)
-	pageSvc := order.NewStoreSocialProductService(&order.OrderUsecase{Data: d})
+	pageSvc := order.NewStoreSocialProductService(&order.OrderUsecase{Data: d}, nil)
 	page, e := pageSvc.Page(ctx, &storefrontv1.SocialPageRequest{Slug: "custom-sms-page"})
 	if e != nil || page.Kind != "sms" || len(page.Items) != 1 || page.Items[0].Id != p.ID {
 		t.Fatal(page, e)

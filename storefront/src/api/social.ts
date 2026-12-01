@@ -1,4 +1,5 @@
 import { api } from './client';
+import { getOrderAccessToken, rememberOrderAccessToken } from './index';
 export interface SocialField {
  key:string;label:string;type:'text'|'url'|'username'|'integer'|'lines'|'date'|'enum';required:boolean;
  min?:number;max?:number;max_length?:number;min_items?:number;max_items?:number;options?:string[];placeholder?:string;disallow_blank_lines?:boolean;
@@ -17,9 +18,14 @@ export interface SocialOrder {
 const productPath=(id:number|string,pageSlug?:string)=>`${pageSlug?'/social-pages/'+encodeURIComponent(pageSlug):''}/products/${encodeURIComponent(String(id))}/social`;
 export const socialSchema=(id:number|string,pageSlug?:string)=>api.get<SocialSchema>(productPath(id,pageSlug)+'/schema');
 export const socialQuote=(id:number|string,schema_revision:string,parameters:Record<string,string>,pageSlug?:string)=>api.post<SocialQuote>(productPath(id,pageSlug)+'/quotes',{schema_revision,parameters});
-export const buySocial=(id:number|string,quote_id:string,request_id:string,pageSlug?:string)=>api.post<{order_no:string;total_cents:number}>(productPath(id,pageSlug)+'/orders',{quote_id,request_id});
-export const getSocial=(no:string)=>api.get<SocialOrder>(`/orders/${encodeURIComponent(no)}/social`);
-export const actSocial=(no:string,action:'cancel'|'refill',request_id:string)=>api.post<SocialOrder>(`/orders/${encodeURIComponent(no)}/social/${action}`,{request_id});
+export async function buySocial(id:number|string,quote_id:string,request_id:string,pageSlug?:string,extra?:{quote_ids?:string[];guest_contact?:string;captcha_id?:string;captcha_code?:string}) {
+ const result = await api.post<{order_no:string;total_cents:number;order_access_token?:string}>(productPath(id,pageSlug)+'/orders',{quote_id,request_id,...extra});
+ if(result.data?.order_access_token) rememberOrderAccessToken(result.data.order_no,result.data.order_access_token);
+ return result;
+}
+const accessHeaders=(no:string)=>{const token=getOrderAccessToken(no);return token?{'X-Order-Access-Token':token}:undefined};
+export const getSocial=(no:string,item_id?:number)=>api.getSilent<SocialOrder>(`/orders/${encodeURIComponent(no)}/social`,{item_id},accessHeaders(no));
+export const actSocial=(no:string,action:'cancel'|'refill',request_id:string,item_id?:number)=>api.post<SocialOrder>(`/orders/${encodeURIComponent(no)}/social/${action}`,{request_id,item_id},accessHeaders(no));
 export function socialLineCount(value:string,policy:'all'|'nonempty'='nonempty'):number{return policy==='all'?value.split('\n').length:value.split('\n').filter(line=>line.trim()!=='').length}
 export function socialSchemaSupported(schema:SocialSchema):boolean{
  const types=['text','url','username','integer','lines','date','enum'];

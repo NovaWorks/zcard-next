@@ -15,16 +15,27 @@ import (
 	auditport "github.com/NovaWorks/zcard-next/server/internal/mods/audit/port"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/id"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/orderaccess"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	"github.com/google/uuid"
 	"time"
 )
 
+type SocialCipher interface {
+	ContentHash(string) string
+	SealOrderAccess(string, string, uint64) ([]byte, error)
+	OpenOrderAccess([]byte, string, uint64) (string, error)
+	Seal(string, uint64, uint64) ([]byte, error)
+	Open([]byte, uint64, uint64) (string, error)
+}
+
 type frozenSocial struct {
-	ConnectionID uint64                    `json:"connection_id"`
-	Identity     string                    `json:"identity"`
-	Request      supplyport.SocialPurchase `json:"request"`
-	Hash         string                    `json:"hash"`
+	RetailQuoteID string                    `json:"retail_quote_id,omitempty"`
+	ConnectionID  uint64                    `json:"connection_id"`
+	Identity      string                    `json:"identity"`
+	Request       supplyport.SocialPurchase `json:"request"`
+	Hash          string                    `json:"hash"`
 }
 
 func schemaObject(schema supplyport.SocialSchema) map[string]any {
@@ -41,7 +52,7 @@ func (uc *OrderUsecase) socialQuote(ctx context.Context, p *ent.Product, in Crea
 	c := data.Client(ctx, uc.Data)
 	q, e := c.SocialQuote.Query().Where(socialquote.ID(in.SocialQuoteID), socialquote.Role("retail"), socialquote.ProductID(p.ID), socialquote.UserID(in.UserID), socialquote.SubsiteID(in.SubsiteID)).Only(ctx)
 	if e != nil {
-		return nil, fmt.Errorf("order.FORM_INVALID: 服务报价不存在或不属于当前会员")
+		return nil, fmt.Errorf("order.FORM_INVALID: 服务报价不存在或不属于当前买家")
 	}
 	if p.Status != 1 || p.DeliveryKind != supplyport.SocialDelivery || q.ConsumedBy != "" || q.ExpiresAt <= time.Now().Unix() || q.ProductRevision != p.LockVersion || q.ConnectionID != p.UpstreamSourceID || q.UpstreamProductID != p.UpstreamProductCode || q.CostCents <= 0 || q.AmountCents < q.CostCents || q.Currency != "CNY" {
 		return nil, fmt.Errorf("order.FORM_INVALID: 服务报价已变化，请重新获取")
@@ -66,8 +77,31 @@ func (uc *OrderUsecase) createSocialOrder(ctx context.Context, in CreateOrderInp
 	if in.SubsiteID == 0 {
 		in.SubsiteID = tenancy.FromContext(ctx).SubsiteID
 	}
-	if in.UserID == 0 || in.SubsiteID != 0 || len(in.Items) != 1 || in.Items[0].Quantity != 1 || in.Items[0].SkuID != 0 || in.SMSQuoteID != "" || in.UsePoints || in.CouponCode != "" || in.QuoteOnly || in.IdempotencyKey == "" || len(in.ControlAnswers) > 0 || len(in.Items[0].ControlAnswers) > 0 {
-		return nil, fmt.Errorf("order.FORM_INVALID: 服务须由登录会员使用独立报价购买")
+	if in.SubsiteID != 0 || len(in.Items) != 1 || in.Items[0].Quantity != 1 || in.Items[0].SkuID != 0 || in.SMSQuoteID != "" || in.UsePoints || in.CouponCode != "" || in.QuoteOnly || in.IdempotencyKey == "" || len(in.ControlAnswers) > 0 || len(in.Items[0].ControlAnswers) > 0 {
+		return nil, fmt.Errorf("order.FORM_INVALID: 服务须使用独立报价购买")
+	}
+	quoteIDs := in.SocialQuoteIDs
+	if len(quoteIDs) == 0 {
+		quoteIDs = []string{in.SocialQuoteID}
+	}
+	if len(in.SocialQuoteIDs) > 0 && quoteIDs[0] != in.SocialQuoteID {
+		return nil, fmt.Errorf("order.FORM_INVALID: 报价列表不一致")
+	}
+	if len(quoteIDs) > 20 {
+		return nil, fmt.Errorf("order.FORM_INVALID: 每批最多 20 单")
+	}
+	seenQuotes := map[string]bool{}
+	for _, q := range quoteIDs {
+		if q == "" || seenQuotes[q] {
+			return nil, fmt.Errorf("order.FORM_INVALID: 报价无效或重复")
+		}
+		seenQuotes[q] = true
+	}
+	if in.UserID == 0 {
+		email, err := orderaccess.EmailAddress(in.Contact)
+		if err != nil || email != in.Contact || !orderaccess.SecureRequestKey(in.IdempotencyKey) {
+			return nil, fmt.Errorf("order.FORM_INVALID: 请填写有效下单邮箱")
+		}
 	}
 	if old, e := uc.ReplayOrder(ctx, in); e != nil || old != nil {
 		return old, e
@@ -117,71 +151,97 @@ func (uc *OrderUsecase) createSocialOrder(ctx context.Context, in CreateOrderInp
 		if currency != "CNY" {
 			return fmt.Errorf("order.FORM_INVALID: 服务购买仅支持人民币基础币种")
 		}
-		q, e := uc.socialQuote(ctx, p, in)
-		if e != nil {
-			return e
-		}
-		raw, e := uc.AccessCipher.Open(q.ParamsCipher, q.ProductID, q.SubsiteID)
-		if e != nil {
-			return e
-		}
-		var params supplyport.SocialParameters
-		if json.Unmarshal([]byte(raw), &params) != nil {
-			return fmt.Errorf("order.FORM_INVALID: 报价参数无法读取")
-		}
-		var schema supplyport.SocialSchema
-		if json.Unmarshal([]byte(q.SchemaJSON), &schema) != nil {
-			return fmt.Errorf("order.FORM_INVALID: 报价定义无法读取")
-		}
-		if _, _, e := supplyport.ValidateSocialParameters(schema, params); e != nil {
-			return e
+		quotes := make([]*ent.SocialQuote, 0, len(quoteIDs))
+		var amount, cost int64
+		expires := time.Now().Add(time.Duration(uc.ttlMinutes(ctx)) * time.Minute)
+		for _, quoteID := range quoteIDs {
+			one := in
+			one.SocialQuoteID = quoteID
+			q, err := uc.socialQuote(ctx, p, one)
+			if err != nil {
+				return err
+			}
+			if !money.ValidCents(amount+q.AmountCents) || !money.ValidCents(cost+q.CostCents) {
+				return fmt.Errorf("order.FORM_INVALID: 订单金额超限")
+			}
+			amount += q.AmountCents
+			cost += q.CostCents
+			if deadline := time.Unix(q.ExpiresAt, 0); deadline.Before(expires) {
+				expires = deadline
+			}
+			quotes = append(quotes, q)
 		}
 		snow, e := uc.Gen.Next()
 		if e != nil {
 			return e
 		}
 		no := id.FormatNo("S", snow)
-		expires := time.Unix(q.ExpiresAt, 0)
-		ttl := time.Now().Add(time.Duration(uc.ttlMinutes(ctx)) * time.Minute)
-		if ttl.Before(expires) {
-			expires = ttl
+		create := c.Order.Create().SetOrderNo(no).SetUserID(in.UserID).SetSubsiteID(0).SetStatus("pending_payment").SetTotalAmount(amount).SetCost(cost).SetBaseCurrency("CNY").SetContact(in.Contact).SetGuestContact(in.GuestContact).SetClientIP(in.ClientIP).SetRiskIP(auditport.NormalizeIP(in.ClientIP)).SetExpiredAt(expires).SetRequestHash(orderRequestHash(in)).SetIdempotencyKey(orderIdemHash(in)).SetProfitEligible(false)
+		var accessToken string
+		if in.UserID == 0 {
+			accessToken, e = orderaccess.NewToken()
+			if e != nil {
+				return e
+			}
+			secret, err := uc.AccessCipher.SealOrderAccess(accessToken, no, 0)
+			if err != nil {
+				return err
+			}
+			create.SetOrderAccessTokenHash(orderaccess.TokenHash(0, no, accessToken)).SetOrderAccessTokenSecret(secret)
 		}
-		o, e := c.Order.Create().SetOrderNo(no).SetUserID(in.UserID).SetSubsiteID(0).SetStatus("pending_payment").SetTotalAmount(q.AmountCents).SetCost(q.CostCents).SetBaseCurrency("CNY").SetContact(in.Contact).SetClientIP(in.ClientIP).SetRiskIP(auditport.NormalizeIP(in.ClientIP)).SetExpiredAt(expires).SetRequestHash(orderRequestHash(in)).SetIdempotencyKey(orderIdemHash(in)).SetProfitEligible(false).Save(ctx)
+		o, e := create.Save(ctx)
 		if e != nil {
 			return e
 		}
-		source, e := data.CaptureUpstreamSource(ctx, c, q.ConnectionID, q.UpstreamProductID, "", "order")
-		if e != nil {
-			return e
-		}
-		it, e := c.OrderItem.Create().SetUpstreamSourceSnapshot(source).SetOrderID(o.ID).SetSubsiteID(0).SetProductID(p.ID).SetProductName(p.Name).SetDeliveryKind(supplyport.SocialDelivery).SetSocialSchema(schemaObject(schema)).SetQuantity(1).SetUnitPrice(q.AmountCents).SetAmount(q.AmountCents).SetCost(q.CostCents).SetPaidAmount(q.AmountCents).SetGoodsType("virtual").SetInventoryTracked(false).SetFulfillmentType("upstream").SetFulfillmentStatus("pending").Save(ctx)
-		if e != nil {
-			return e
-		}
-		request := supplyport.SocialPurchase{QuoteID: q.SupplyQuoteID, ProductID: q.UpstreamProductID, SchemaRevision: q.SchemaRevision, Parameters: params, DownstreamOrderNo: "social_" + uuid.NewString(), RequiredCapability: supplyport.SocialCapability, MaxSupplyAmountCents: supplyport.Integer(q.CostCents), Currency: "CNY"}
-		frozen := frozenSocial{ConnectionID: q.ConnectionID, Identity: q.ConnectionIdentity, Request: request, Hash: socialHash(request)}
-		b, _ := json.Marshal(frozen)
-		sealed, e := uc.AccessCipher.Seal(string(b), it.ID, o.SubsiteID)
-		if e != nil {
-			return e
-		}
-		if e = c.OrderItem.UpdateOneID(it.ID).SetSocialPurchaseSnapshot(base64.RawStdEncoding.EncodeToString(sealed)).Exec(ctx); e != nil {
-			return e
-		}
-		n, e := c.SocialQuote.Update().Where(socialquote.ID(q.ID), socialquote.ConsumedBy(""), socialquote.ExpiresAtGT(time.Now().Unix())).SetConsumedBy(no).Save(ctx)
-		if e != nil {
-			return e
-		}
-		if n != 1 {
-			return fmt.Errorf("order.FORM_INVALID: 报价已使用")
-		}
-		if e = c.OrderAmountLine.Create().SetOrderID(o.ID).SetItemID(it.ID).SetType("base_price").SetAmount(q.AmountCents).SetSourceType("social_quote").SetSeq(1).Exec(ctx); e != nil {
-			return e
+		for index, q := range quotes {
+			raw, e := uc.AccessCipher.Open(q.ParamsCipher, q.ProductID, q.SubsiteID)
+			if e != nil {
+				return e
+			}
+			var params supplyport.SocialParameters
+			if json.Unmarshal([]byte(raw), &params) != nil {
+				return fmt.Errorf("order.FORM_INVALID: 报价参数无法读取")
+			}
+			var schema supplyport.SocialSchema
+			if json.Unmarshal([]byte(q.SchemaJSON), &schema) != nil {
+				return fmt.Errorf("order.FORM_INVALID: 报价定义无法读取")
+			}
+			if _, _, e := supplyport.ValidateSocialParameters(schema, params); e != nil {
+				return e
+			}
+			source, e := data.CaptureUpstreamSource(ctx, c, q.ConnectionID, q.UpstreamProductID, "", "order")
+			if e != nil {
+				return e
+			}
+			it, e := c.OrderItem.Create().SetUpstreamSourceSnapshot(source).SetOrderID(o.ID).SetSubsiteID(0).SetProductID(p.ID).SetProductName(p.Name).SetDeliveryKind(supplyport.SocialDelivery).SetSocialSchema(schemaObject(schema)).SetQuantity(1).SetUnitPrice(q.AmountCents).SetAmount(q.AmountCents).SetCost(q.CostCents).SetPaidAmount(q.AmountCents).SetGoodsType("virtual").SetFulfillmentType("upstream").SetFulfillmentStatus("pending").Save(ctx)
+			if e != nil {
+				return e
+			}
+			request := supplyport.SocialPurchase{QuoteID: q.SupplyQuoteID, ProductID: q.UpstreamProductID, SchemaRevision: q.SchemaRevision, Parameters: params, DownstreamOrderNo: "social_" + uuid.NewString(), RequiredCapability: supplyport.SocialCapability, MaxSupplyAmountCents: supplyport.Integer(q.CostCents), Currency: "CNY"}
+			frozen := frozenSocial{RetailQuoteID: q.ID, ConnectionID: q.ConnectionID, Identity: q.ConnectionIdentity, Request: request, Hash: socialHash(request)}
+			b, _ := json.Marshal(frozen)
+			sealed, e := uc.AccessCipher.Seal(string(b), it.ID, o.SubsiteID)
+			if e != nil {
+				return e
+			}
+			if e = c.OrderItem.UpdateOneID(it.ID).SetSocialPurchaseSnapshot(base64.RawStdEncoding.EncodeToString(sealed)).Exec(ctx); e != nil {
+				return e
+			}
+			n, e := c.SocialQuote.Update().Where(socialquote.ID(q.ID), socialquote.ConsumedBy(""), socialquote.ExpiresAtGT(time.Now().Unix())).SetConsumedBy(no).Save(ctx)
+			if e != nil {
+				return e
+			}
+			if n != 1 {
+				return fmt.Errorf("order.FORM_INVALID: 报价已使用")
+			}
+			if e = c.OrderAmountLine.Create().SetOrderID(o.ID).SetItemID(it.ID).SetType("base_price").SetAmount(q.AmountCents).SetSourceType("social_quote").SetSeq(int32(index + 1)).Exec(ctx); e != nil {
+				return e
+			}
 		}
 		if e = c.OrderStatusEvent.Create().SetOrderID(o.ID).SetFromStatus("").SetToStatus("pending_payment").SetEvent("created").SetOperator("system").Exec(ctx); e != nil {
 			return e
 		}
-		out = &CreateOrderResult{OrderNo: no, TotalCents: q.AmountCents, ExpiresAt: expires}
+		out = &CreateOrderResult{OrderNo: no, TotalCents: amount, ExpiresAt: expires, OrderAccessToken: accessToken}
 		return nil
 	})
 	if e != nil && ent.IsConstraintError(e) {
@@ -258,13 +318,17 @@ func (uc *OrderUsecase) validateSocialPayment(ctx context.Context, oid uint64) e
 		if e != nil {
 			return e
 		}
-		q, e := c.SocialQuote.Query().Where(socialquote.Role("retail"), socialquote.ConsumedBy(o.OrderNo), socialquote.UserID(o.UserID), socialquote.ProductID(it.ProductID)).Only(ctx)
-		if e != nil || q.ExpiresAt <= time.Now().Unix() {
-			return fmt.Errorf("服务报价已过期，请重新下单")
-		}
 		f, e := uc.readFrozenSocial(it)
 		if e != nil {
 			return e
+		}
+		query := c.SocialQuote.Query().Where(socialquote.Role("retail"), socialquote.ConsumedBy(o.OrderNo), socialquote.UserID(o.UserID), socialquote.ProductID(it.ProductID))
+		if f.RetailQuoteID != "" {
+			query = query.Where(socialquote.ID(f.RetailQuoteID))
+		}
+		q, e := query.Only(ctx)
+		if e != nil || q.ExpiresAt <= time.Now().Unix() {
+			return fmt.Errorf("服务报价已过期，请重新下单")
 		}
 		conn, e := c.SupplyConnection.Get(ctx, f.ConnectionID)
 		if e != nil {
@@ -281,7 +345,7 @@ func (uc *OrderUsecase) validateSocialPayment(ctx context.Context, oid uint64) e
 		if e != nil {
 			return e
 		}
-		if p.LockVersion != q.ProductRevision || p.Status != 1 || p.UpstreamSourceID != conn.ID || p.UpstreamProductCode != f.Request.ProductID || data.SocialRetailPricingRevision(conn, m) != q.PricingRevision || q.AmountCents != o.TotalAmount || q.CostCents != int64(f.Request.MaxSupplyAmountCents) || q.SupplyQuoteID != f.Request.QuoteID {
+		if p.LockVersion != q.ProductRevision || p.Status != 1 || p.UpstreamSourceID != conn.ID || p.UpstreamProductCode != f.Request.ProductID || data.SocialRetailPricingRevision(conn, m) != q.PricingRevision || q.AmountCents != it.Amount || q.CostCents != int64(f.Request.MaxSupplyAmountCents) || q.SupplyQuoteID != f.Request.QuoteID {
 			return fmt.Errorf("服务商品或定价已变化，请重新下单")
 		}
 
@@ -302,7 +366,7 @@ func (uc *OrderUsecase) createSocialTasks(ctx context.Context, o *ent.Order) err
 		if exists {
 			continue
 		}
-		if o.UserID == 0 || o.BaseCurrency != "CNY" || o.TotalAmount <= 0 || len(items) != 1 {
+		if o.BaseCurrency != "CNY" || o.TotalAmount <= 0 || len(items) > 20 {
 			return fmt.Errorf("invalid social retail order")
 		}
 		f, e := uc.readFrozenSocial(it)
@@ -321,7 +385,7 @@ func (uc *OrderUsecase) createSocialTasks(ctx context.Context, o *ent.Order) err
 		if e != nil {
 			return e
 		}
-		e = c.SocialTask.Create().SetID(uuid.NewString()).SetRole("retail").SetSubsiteID(o.SubsiteID).SetOrderID(o.ID).SetOrderItemID(it.ID).SetProductID(it.ProductID).SetUserID(o.UserID).SetConnectionID(f.ConnectionID).SetConnectionIdentity(f.Identity).SetQuoteID(f.Request.QuoteID).SetSchemaRevision(f.Request.SchemaRevision).SetRequestNo(f.Request.DownstreamOrderNo).SetRequestHash(f.Hash).SetRequestCipher(sealed).SetUpstreamProductID(f.Request.ProductID).SetRetailPaidAmount(o.TotalAmount).SetCostCents(int64(f.Request.MaxSupplyAmountCents)).Exec(ctx)
+		e = c.SocialTask.Create().SetID(uuid.NewString()).SetRole("retail").SetSubsiteID(o.SubsiteID).SetOrderID(o.ID).SetOrderItemID(it.ID).SetProductID(it.ProductID).SetUserID(o.UserID).SetConnectionID(f.ConnectionID).SetConnectionIdentity(f.Identity).SetQuoteID(f.Request.QuoteID).SetSchemaRevision(f.Request.SchemaRevision).SetRequestNo(f.Request.DownstreamOrderNo).SetRequestHash(f.Hash).SetRequestCipher(sealed).SetUpstreamProductID(f.Request.ProductID).SetRetailPaidAmount(it.PaidAmount).SetCostCents(int64(f.Request.MaxSupplyAmountCents)).Exec(ctx)
 		if e != nil {
 			return e
 		}

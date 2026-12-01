@@ -10,6 +10,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/orderitem"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/socialoperation"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/socialtask"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
@@ -267,12 +268,26 @@ func (s *ProcureService) socialDelivered(ctx context.Context, row *ent.SocialTas
 	if o.UserID != row.UserID || o.SubsiteID != row.SubsiteID {
 		return fmt.Errorf("social order ownership mismatch")
 	}
-	if o.Status == order.StatusRefunded || o.Status == order.StatusDelivered || o.Status == order.StatusCompleted {
+	if o.Status == order.StatusRefunded || o.Status == order.StatusCompleted {
 		return nil
 	}
-	target := order.StatusDelivered
+	status := "delivered"
 	if state == "partial" {
-		target = order.StatusPartiallyDelivered
+		status = "partial"
+	}
+	if e = c.OrderItem.UpdateOneID(row.OrderItemID).SetFulfillmentStatus(status).Exec(ctx); e != nil {
+		return e
+	}
+	items, e := c.OrderItem.Query().Where(orderitem.OrderID(o.ID)).All(ctx)
+	if e != nil {
+		return e
+	}
+	target := order.StatusDelivered
+	for _, item := range items {
+		if item.FulfillmentStatus != "delivered" {
+			target = order.StatusPartiallyDelivered
+			break
+		}
 	}
 	if o.Status == target {
 		return nil
@@ -286,13 +301,6 @@ func (s *ProcureService) socialDelivered(ctx context.Context, row *ent.SocialTas
 	}
 	if n != 1 {
 		return fmt.Errorf("social order raced")
-	}
-	status := "delivered"
-	if state == "partial" {
-		status = "partial"
-	}
-	if e = c.OrderItem.UpdateOneID(row.OrderItemID).SetFulfillmentStatus(status).Exec(ctx); e != nil {
-		return e
 	}
 	if e := c.OrderStatusEvent.Create().SetOrderID(o.ID).SetFromStatus(string(o.Status)).SetToStatus(string(target)).SetEvent("social_" + state).SetOperator("system").Exec(ctx); e != nil {
 		return e

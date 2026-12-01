@@ -124,7 +124,7 @@ func wireApp(serverConf *conf.Server, dataConf *conf.Data, securityConf *conf.Se
 	adminProcurementService := procurement.NewAdminProcurementService(procureRepo, procureService)
 	storeSMSService := procurement.NewStoreSMSService(procureService)
 	storeSMSChannelService := supply.NewStoreSMSChannelService(gateway)
-	storeSocialProductService := order.NewStoreSocialProductService(orderUsecase)
+	storeSocialProductService := order.NewStoreSocialProductService(orderUsecase, service)
 	storeSocialOrderService := procurement.NewStoreSocialOrderService(procureService)
 	supplyAPIService := supplier.NewSupplyAPIService(supplierRepoImpl, productRepoImpl, cardRepoImpl, cardRepoImpl, enqueuer, generator, logger)
 	adminSupplierService := supplier.NewAdminSupplierService(supplierRepoImpl, supplyAPIService)

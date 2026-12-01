@@ -12,6 +12,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/orderaccess"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	"github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/transport"
@@ -29,27 +30,36 @@ type StoreSocialOrderService struct {
 func NewStoreSocialOrderService(svc *ProcureService) *StoreSocialOrderService {
 	return &StoreSocialOrderService{svc: svc}
 }
-func (s *StoreSocialOrderService) owned(ctx context.Context, no string) (*ent.SocialTask, error) {
+func (s *StoreSocialOrderService) owned(ctx context.Context, no string, itemID ...uint64) (*ent.SocialTask, error) {
 	if tr, ok := transport.FromServerContext(ctx); ok {
 		tr.ReplyHeader().Set("Cache-Control", "no-store, private")
 	}
 	claims := identity.ClaimsFromContext(ctx)
-	if claims == nil || claims.Subject == 0 || claims.Realm != authn.RealmUser {
-		return nil, errors.Unauthorized("social.LOGIN_REQUIRED", "请登录查看服务订单")
-	}
 	c := data.Client(ctx, s.svc.repo.data)
-	o, e := c.Order.Query().Where(order.OrderNo(no), order.UserID(claims.Subject), order.SubsiteID(tenancy.FromContext(ctx).SubsiteID)).Only(ctx)
+	o, e := c.Order.Query().Where(order.OrderNo(no), order.SubsiteID(tenancy.FromContext(ctx).SubsiteID)).Only(ctx)
 	if e != nil {
-		return nil, errors.NotFound("social.NOT_FOUND", "服务订单不存在")
+		return nil, orderaccess.Required(ctx)
 	}
-	row, e := c.SocialTask.Query().Where(socialtask.Role("retail"), socialtask.OrderID(o.ID), socialtask.UserID(claims.Subject), socialtask.SubsiteID(o.SubsiteID)).Only(ctx)
+	isOwner := claims != nil && claims.Realm == authn.RealmUser && claims.Subject != 0 && claims.Subject == o.UserID
+	token := ""
+	if tr, ok := transport.FromServerContext(ctx); ok {
+		token = tr.RequestHeader().Get("X-Order-Access-Token")
+	}
+	if !isOwner && (o.UserID != 0 || !orderaccess.VerifyToken(o.OrderAccessTokenHash, o.SubsiteID, o.OrderNo, token)) {
+		return nil, orderaccess.Required(ctx)
+	}
+	query := c.SocialTask.Query().Where(socialtask.Role("retail"), socialtask.OrderID(o.ID), socialtask.UserID(o.UserID), socialtask.SubsiteID(o.SubsiteID))
+	if len(itemID) > 0 && itemID[0] > 0 {
+		query = query.Where(socialtask.OrderItemID(itemID[0]))
+	}
+	row, e := query.Only(ctx)
 	if e != nil {
 		return nil, errors.NotFound("social.NOT_FOUND", "服务订单尚未付款或不存在")
 	}
 	return row, nil
 }
 func (s *StoreSocialOrderService) Get(ctx context.Context, req *storefrontv1.SocialRetailOrderRequest) (*storefrontv1.SocialRetailOrderReply, error) {
-	row, e := s.owned(ctx, req.OrderNo)
+	row, e := s.owned(ctx, req.OrderNo, req.ItemId)
 	if e != nil {
 		return nil, e
 	}
@@ -103,11 +113,15 @@ func (s *StoreSocialOrderService) reply(ctx context.Context, row *ent.SocialTask
 	if row.RetailRefundState == "pending" {
 		out.Message = "供货退款已确认，正在退回本次实际支付金额"
 		out.Active = true
+		if row.UserID == 0 {
+			out.Message = "退款已确认，请凭订单号联系客服办理原支付渠道退款"
+			out.Active = false
+		}
 	}
 	return out, nil
 }
 func (s *StoreSocialOrderService) Act(ctx context.Context, req *storefrontv1.SocialRetailActionRequest) (*storefrontv1.SocialRetailOrderReply, error) {
-	row, e := s.owned(ctx, req.OrderNo)
+	row, e := s.owned(ctx, req.OrderNo, req.ItemId)
 	if e != nil {
 		return nil, e
 	}

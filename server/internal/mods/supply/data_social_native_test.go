@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -31,10 +32,10 @@ func (f *nativeSocialFixture) CreateProviderSocial(context.Context, supplyport.S
 	if f.purchaseErr != nil {
 		return nil, f.purchaseErr
 	}
-	return &supplyport.SocialProviderOrder{UpstreamOrderID: "23501"}, nil
+	return &supplyport.SocialProviderOrder{UpstreamOrderID: fmt.Sprint(23500 + f.purchases)}, nil
 }
-func (f *nativeSocialFixture) QueryProviderSocial(context.Context, string) (*supplyport.SocialProviderOrder, error) {
-	return &supplyport.SocialProviderOrder{UpstreamOrderID: "23501", Currency: "USD", Charge: "0.015", Snapshot: supplyport.SocialSnapshot{State: f.state, CanRefill: true, CanCancel: true}}, nil
+func (f *nativeSocialFixture) QueryProviderSocial(_ context.Context, no string) (*supplyport.SocialProviderOrder, error) {
+	return &supplyport.SocialProviderOrder{UpstreamOrderID: no, Currency: "USD", Charge: "0.015", Snapshot: supplyport.SocialSnapshot{State: f.state, CanRefill: true, CanCancel: true}}, nil
 }
 func (f *nativeSocialFixture) ActProviderSocial(context.Context, string, string, string) (*supplyport.SocialOperation, error) {
 	f.operations++

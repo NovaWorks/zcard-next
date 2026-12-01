@@ -115,6 +115,7 @@ func (uc *OrderUsecase) SetStockGate(g orderport.UpstreamStockGate) {
 // CreateOrderInput 下单输入。
 type CreateOrderInput struct {
 	SocialQuoteID   string
+	SocialQuoteIDs  []string
 	SMSQuoteID      string
 	ShippingAddress map[string]string
 	QuoteKey        string

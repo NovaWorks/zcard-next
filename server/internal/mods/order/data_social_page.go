@@ -55,6 +55,13 @@ func (s *StoreSocialProductService) Page(ctx context.Context, req *storefrontv1.
 		return nil, err
 	}
 	base := []predicate.Product{product.SubsiteID(0), product.Status(1), product.ProductKind(supplyport.SocialProductKind), product.DeliveryKind(supplyport.SocialDelivery), product.UpstreamSourceID(conn.ID), data.VisibleProductCategory(hidden)}
+	allowed, scoped, err := data.SocialPageCategories(ctx, c, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if scoped {
+		base = append(base, product.CategoryIDIn(allowed...))
+	}
 	// Categories are derived from this connection's visible products, not from
 	// the requested page of search results.
 	grouped, err := c.Product.Query().Where(base...).Select(product.FieldCategoryID).Unique(true).All(ctx)
@@ -87,7 +94,11 @@ func (s *StoreSocialProductService) Page(ctx context.Context, req *storefrontv1.
 		}
 	}
 	if req.CategoryId > 0 {
-		filters = append(filters, product.CategoryID(req.CategoryId))
+		descendants, e := data.CategoryDescendants(ctx, c, []uint64{req.CategoryId})
+		if e != nil {
+			return nil, e
+		}
+		filters = append(filters, product.CategoryIDIn(descendants...))
 	}
 	platforms := map[string][]string{"telegram": {"telegram", "电报"}, "tiktok": {"tiktok", "抖音"}, "twitter": {"twitter", "推特", "x-twitter"}, "facebook": {"facebook", "脸书"}, "instagram": {"instagram", "ins "}, "youtube": {"youtube", "油管"}, "whatsapp": {"whatsapp"}, "threads": {"threads"}, "shopee": {"shopee", "虾皮"}}
 	if req.Platform != "" && req.Platform != "all" {
@@ -130,9 +141,9 @@ func (s *StoreSocialProductService) Page(ctx context.Context, req *storefrontv1.
 	if err != nil {
 		return nil, err
 	}
-	out := &storefrontv1.SocialPageReply{Kind: "social", Slug: cfg.Slug, Title: cfg.Title, PageKey: socialHash([]any{conn.ID, data.SocialConnectionIdentity(conn)}), Total: int64(total), Page: page, PageSize: size, Items: []*storefrontv1.Product{}, Categories: []*storefrontv1.CategoryItem{}}
+	out := &storefrontv1.SocialPageReply{Kind: "social", Slug: cfg.Slug, Title: cfg.Title, PageKey: socialHash([]any{conn.ID, data.SocialConnectionIdentity(conn), cfg.CategoryIDs}), Total: int64(total), Page: page, PageSize: size, Items: []*storefrontv1.Product{}, Categories: []*storefrontv1.CategoryItem{}}
 	for _, cat := range cats {
-		out.Categories = append(out.Categories, &storefrontv1.CategoryItem{Id: cat.ID, Name: cat.Name, ParentId: cat.ParentID})
+		out.Categories = append(out.Categories, &storefrontv1.CategoryItem{Id: cat.ID, Name: cat.Name, Icon: cat.Icon, ParentId: cat.ParentID})
 	}
 	display := map[uint64]catalogport.SocialDisplayPrice{}
 	if reader, ok := s.uc.StockGate.(catalogport.SocialDisplayPriceReader); ok {

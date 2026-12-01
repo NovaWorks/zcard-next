@@ -28,7 +28,9 @@
         <button class="btn secondary" @click="loadOrder">{{ $t('刷新订单状态') }}</button>
       </div>
       <SMSOrder v-if="order.items.some(i=>i.delivery_kind==='sms_activation') && !['pending_payment','canceled','expired'].includes(order.status)" :order-no="order.order_no" :metadata="order.items.find(i=>i.delivery_kind==='sms_activation')?.sms_product" />
-      <SocialOrder v-if="order.items.some(i=>i.delivery_kind==='social_service') && !['pending_payment','canceled','expired'].includes(order.status)" :order-no="order.order_no" @refresh="loadOrder" />
+      <template v-if="!['pending_payment','canceled','expired'].includes(order.status)">
+        <SocialOrder v-for="(item, index) in order.items.filter(i=>i.delivery_kind==='social_service')" :key="item.id" :order-no="order.order_no" :item-id="Number(item.id)" :item-label="$t('第 {0} 条服务进度', [index + 1])" :target-link="answers(item.form_answers_json).find(a=>a.type==='url')?.value" @refresh="loadOrder" />
+      </template>
       <ShippingDetails v-if="Number(order.commerce_version)===1" :order="order" :password="password" @refresh="loadOrder" />
       <div class="od-body" :class="{'od-social-body':order.items.some(i=>i.delivery_kind==='social_service')}">
         <!-- 左列：商品清单（grid 行式：PC 四列对齐表头；移动端每行两行块状——大厂订单详情同构） -->

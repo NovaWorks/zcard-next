@@ -66,6 +66,9 @@ func orderRequestHash(in CreateOrderInput) string {
 	}
 	if in.SocialQuoteID != "" {
 		values = append(values, "social_service", in.SocialQuoteID)
+		if len(in.SocialQuoteIDs) > 0 {
+			values = append(values, in.SocialQuoteIDs)
+		}
 	}
 	b, _ := json.Marshal(values)
 	return fmt.Sprintf("%x", sha256.Sum256(b))

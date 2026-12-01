@@ -6879,6 +6879,10 @@ paths:
                   required: true
                   schema:
                     type: string
+                - name: itemId
+                  in: query
+                  schema:
+                    type: string
             responses:
                 "200":
                     description: OK
@@ -16044,6 +16048,8 @@ components:
                     type: string
                 requestId:
                     type: string
+                itemId:
+                    type: string
         zcard.api.storefront.v1.SocialRetailBuyRequest:
             type: object
             properties:
@@ -16055,6 +16061,16 @@ components:
                     type: string
                 pageSlug:
                     type: string
+                guestContact:
+                    type: string
+                captchaId:
+                    type: string
+                captchaCode:
+                    type: string
+                quoteIds:
+                    type: array
+                    items:
+                        type: string
         zcard.api.storefront.v1.SocialRetailOrderReply:
             type: object
             properties:
@@ -16675,7 +16691,7 @@ tags:
     - name: StoreSMSService
     - name: StoreSocialOrderService
     - name: StoreSocialProductService
-      description: Retail endpoints always derive the buyer from the authenticated user realm.
+      description: Retail buyers are authenticated members or guests with order-scoped access tokens.
     - name: StoreSupplierService
       description: |-
         StoreSupplierService 前台对接申请（个人中心）：申请成为供货商户 →

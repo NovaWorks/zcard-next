@@ -2,6 +2,7 @@ import { createApp, h } from "vue";
 import { createRouter, createWebHistory, RouterView } from "vue-router";
 import SocialPage from "./ChannelPage.vue";
 import "./style.css";
+import "./workspace.css";
 import { loadPublicConfig } from "../config";
 import { applyLocaleConfig } from "../i18n";
 

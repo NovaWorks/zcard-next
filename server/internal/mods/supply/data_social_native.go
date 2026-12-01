@@ -85,8 +85,12 @@ func nativeSocialCost(s supplyport.SocialSchema, params supplyport.SocialParamet
 }
 func (n *nativeSocialClient) QuoteSocial(ctx context.Context, id string, params supplyport.SocialParameters, revision string) (*supplyport.SocialQuote, error) {
 	claims := identity.ClaimsFromContext(ctx)
-	if claims == nil || claims.Subject == 0 || n.g.repo.box == nil {
-		return nil, fmt.Errorf("服务报价须登录")
+	if n.g.repo.box == nil {
+		return nil, fmt.Errorf("服务报价暂不可用")
+	}
+	var buyer uint64
+	if claims != nil {
+		buyer = claims.Subject
 	}
 	s, e := n.schema(ctx, id)
 	if e != nil {
@@ -112,7 +116,7 @@ func (n *nativeSocialClient) QuoteSocial(ctx context.Context, id string, params 
 	}
 	schemaJSON, _ := json.Marshal(s)
 	expires := time.Now().Add(5 * time.Minute).Unix()
-	e = data.Client(ctx, n.g.repo.data).SocialQuote.Create().SetID(qid).SetRole("provider").SetUserID(claims.Subject).SetProductID(0).SetConnectionID(n.conn.ID).SetConnectionIdentity(data.SocialConnectionIdentity(n.conn)).SetConnectionRevision(nativeSocialRevision(n.conn)).SetSchemaRevision(revision).SetUpstreamProductID(id).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetCurrency("CNY").SetAmountCents(cost).SetCostCents(cost).SetExpiresAt(expires).Exec(ctx)
+	e = data.Client(ctx, n.g.repo.data).SocialQuote.Create().SetID(qid).SetRole("provider").SetUserID(buyer).SetProductID(0).SetConnectionID(n.conn.ID).SetConnectionIdentity(data.SocialConnectionIdentity(n.conn)).SetConnectionRevision(nativeSocialRevision(n.conn)).SetSchemaRevision(revision).SetUpstreamProductID(id).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetCurrency("CNY").SetAmountCents(cost).SetCostCents(cost).SetExpiresAt(expires).Exec(ctx)
 	if e != nil {
 		return nil, e
 	}

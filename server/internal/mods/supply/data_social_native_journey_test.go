@@ -34,7 +34,7 @@ func TestOpenSourceSocialRequiresZCardSupply(t *testing.T) {
 	if _, err := svc.UpdateConnection(ctx, &adminv1.UpdateConnectionRequest{Id: n.conn.ID, Settings: pageSettings("legacy-page")}); kerrors.Reason(err) != "supply.INVALID_SOCIAL_PAGE" {
 		t.Fatalf("legacy provider page enabled: %v", err)
 	}
-	store := order.NewStoreSocialProductService(&order.OrderUsecase{Data: d, StockGate: n.g})
+	store := order.NewStoreSocialProductService(&order.OrderUsecase{Data: d, StockGate: n.g}, nil)
 	if _, err := store.Schema(ctx, &storefrontv1.SocialProductRequest{ProductId: p.ID}); kerrors.Reason(err) != "social.CONNECTION_UNAVAILABLE" {
 		t.Fatalf("legacy product schema accepted: %v", err)
 	}

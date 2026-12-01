@@ -16,6 +16,9 @@ const ts = require("typescript");
   }).outputText;
   const {
     parseBatch,
+    supportsProductBatch,
+    randomQuantity,
+    importProductLinks,
     batchParameters,
     validateParameters,
     quoteTotal,
@@ -61,6 +64,14 @@ const ts = require("typescript");
       { key: "quantity", type: "integer", required: true },
     ],
   };
+  assert.equal(supportsProductBatch(schema), true);
+  assert.equal(randomQuantity(schema, '100', '300', () => 0), '100');
+  assert.equal(randomQuantity(schema, '100', '300', () => 0.999999), '300');
+  assert.equal(randomQuantity({...schema, quantity:{...schema.quantity, step_base:25}}, '125', '325', () => 0.5), '225');
+  for(const bounds of [['50','100'],['300','100'],['100','1100'],['120','150'],['1.5','300'],['NaN','300']]) assert.throws(() => randomQuantity(schema,...bounds));
+  assert.equal(supportsProductBatch({...schema, fields:[...schema.fields,{key:'comments',type:'lines',required:true}]}),false);
+  assert.deepEqual(importProductLinks('https://example.test/a | 100\nhttps://example.test/b\t200'),[{link:'https://example.test/a',quantity:'100'},{link:'https://example.test/b',quantity:'200'}]);
+  for(const text of ['', 'javascript:alert(1)', Array(21).fill('https://example.test').join('\n')]) assert.throws(()=>importProductLinks(text));
   const input = "S12 | https://example.com/a | 100";
   assert.deepEqual(parseBatch(input), [
     { line: 1, productId: 12, link: "https://example.com/a", quantity: "100" },

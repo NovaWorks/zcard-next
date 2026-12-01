@@ -7,10 +7,12 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplymapping"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/captcha"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/orderaccess"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	"github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/transport"
@@ -21,27 +23,31 @@ import (
 
 type StoreSocialProductService struct {
 	storefrontv1.UnimplementedStoreSocialProductServiceServer
-	uc *OrderUsecase
+	uc      *OrderUsecase
+	captcha *captcha.Service
 }
 
-func NewStoreSocialProductService(uc *OrderUsecase) *StoreSocialProductService {
-	return &StoreSocialProductService{uc: uc}
+func NewStoreSocialProductService(uc *OrderUsecase, cap *captcha.Service) *StoreSocialProductService {
+	return &StoreSocialProductService{uc: uc, captcha: cap}
 }
-func socialUser(ctx context.Context) (uint64, error) {
+func socialBuyer(ctx context.Context) (uint64, error) {
 	if tr, ok := transport.FromServerContext(ctx); ok {
 		tr.ReplyHeader().Set("Cache-Control", "no-store, private")
 	}
 	claims := identity.ClaimsFromContext(ctx)
-	if claims == nil || claims.Subject == 0 || claims.Realm != authn.RealmUser {
-		return 0, errors.Unauthorized("social.LOGIN_REQUIRED", "请登录购买服务")
+	if claims != nil && (claims.Subject == 0 || claims.Realm != authn.RealmUser) {
+		return 0, errors.Unauthorized("social.LOGIN_REQUIRED", "登录状态无效，请重新打开页面")
 	}
 	if tenancy.FromContext(ctx).SubsiteID != 0 {
 		return 0, errors.BadRequest("social.MAIN_SITE_ONLY", "服务目前仅支持主站")
 	}
+	if claims == nil {
+		return 0, nil
+	}
 	return claims.Subject, nil
 }
 func (s *StoreSocialProductService) product(ctx context.Context, id uint64, pageSlug ...string) (*ent.Product, supplyport.SocialClient, error) {
-	if _, e := socialUser(ctx); e != nil {
+	if _, e := socialBuyer(ctx); e != nil {
 		return nil, nil, e
 	}
 	currency, e := data.BaseCurrency(ctx, s.uc.Data)
@@ -70,6 +76,22 @@ func (s *StoreSocialProductService) product(ctx context.Context, id uint64, page
 		}
 		if pageCfg.Kind == "sms" || pageConn == nil || pageConn.ID != p.UpstreamSourceID {
 			return nil, nil, errors.NotFound("social.PRODUCT_UNAVAILABLE", "服务不属于当前页面或页面已关闭")
+		}
+		allowed, scoped, err := data.SocialPageCategories(ctx, c, pageCfg)
+		if err != nil {
+			return nil, nil, err
+		}
+		if scoped {
+			found := false
+			for _, id := range allowed {
+				if id == p.CategoryID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return nil, nil, errors.NotFound("social.PRODUCT_UNAVAILABLE", "服务未在当前页面开放")
+			}
 		}
 	}
 	conn, e := c.SupplyConnection.Get(ctx, p.UpstreamSourceID)
@@ -103,7 +125,7 @@ func (s *StoreSocialProductService) Schema(ctx context.Context, req *storefrontv
 	return structpb.NewStruct(obj)
 }
 func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1.SocialRetailQuoteRequest) (*storefrontv1.SocialRetailQuoteReply, error) {
-	uid, e := socialUser(ctx)
+	uid, e := socialBuyer(ctx)
 	if e != nil {
 		return nil, e
 	}
@@ -193,28 +215,57 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 	return &storefrontv1.SocialRetailQuoteReply{QuoteId: id, AmountCents: amount, Currency: "CNY", ExpiresAt: expires, Quantity: quantity}, nil
 }
 func (s *StoreSocialProductService) Buy(ctx context.Context, req *storefrontv1.SocialRetailBuyRequest) (*storefrontv1.CreateOrderReply, error) {
-	uid, e := socialUser(ctx)
+	uid, e := socialBuyer(ctx)
 	if e != nil {
 		return nil, e
 	}
 	if _, e := uuid.Parse(req.RequestId); e != nil {
 		return nil, errors.BadRequest("social.REQUEST_ID", "购买请求标识无效")
 	}
-	input := CreateOrderInput{SocialQuoteID: req.QuoteId, UserID: uid, SubsiteID: 0, ClientIP: orderClientIP(ctx), IdempotencyKey: "social_" + req.RequestId, Items: []OrderItemInput{{ProductID: req.ProductId, Quantity: 1}}}
-	if req.PageSlug != "" {
-		previous, err := s.uc.ReplayOrder(ctx, input)
-		if err != nil {
-			return nil, mapOrderErr(err)
+	input := CreateOrderInput{SocialQuoteID: req.QuoteId, SocialQuoteIDs: req.QuoteIds, UserID: uid, SubsiteID: 0, ClientIP: orderClientIP(ctx), IdempotencyKey: "social_" + req.RequestId, Items: []OrderItemInput{{ProductID: req.ProductId, Quantity: 1}}}
+	if len(req.QuoteIds) > 0 {
+		if req.QuoteId != "" || len(req.QuoteIds) > 20 {
+			return nil, errors.BadRequest("social.INVALID_QUOTES", "每次最多购买 20 条链接，请重新报价")
 		}
-		if previous == nil {
-			if _, _, err = s.product(ctx, req.ProductId, req.PageSlug); err != nil {
-				return nil, err
-			}
+		input.SocialQuoteID = req.QuoteIds[0]
+	}
+	if input.SocialQuoteID == "" {
+		return nil, errors.BadRequest("social.INVALID_QUOTES", "请先获取服务报价")
+	}
+	for _, quoteID := range req.QuoteIds {
+		if quoteID == "" || len(quoteID) > 64 {
+			return nil, errors.BadRequest("social.INVALID_QUOTES", "服务报价无效")
+		}
+	}
+	if uid == 0 {
+		email, err := orderaccess.EmailAddress(req.GuestContact)
+		if err != nil || !orderaccess.SecureRequestKey(req.RequestId) {
+			return nil, errors.BadRequest("social.GUEST_CONTACT", "请填写有效邮箱以便查询订单")
+		}
+		input.Contact = email
+		input.GuestContact = email
+		input.IdempotencyKey = req.RequestId
+	}
+	previous, err := s.uc.ReplayOrder(ctx, input)
+	if err != nil {
+		return nil, mapOrderErr(err)
+	}
+	if previous != nil {
+		return &storefrontv1.CreateOrderReply{OrderNo: previous.OrderNo, TotalCents: previous.TotalCents, ExpiresAt: previous.ExpiresAt.Unix(), OrderAccessToken: previous.OrderAccessToken}, nil
+	}
+	if uid == 0 && s.captcha != nil {
+		if err := s.captcha.VerifyScene(ctx, captcha.SceneOrder, req.CaptchaId, req.CaptchaCode); err != nil {
+			return nil, err
+		}
+	}
+	if req.PageSlug != "" {
+		if _, _, err := s.product(ctx, req.ProductId, req.PageSlug); err != nil {
+			return nil, err
 		}
 	}
 	result, e := s.uc.CreateOrder(ctx, input)
 	if e != nil {
 		return nil, mapOrderErr(e)
 	}
-	return &storefrontv1.CreateOrderReply{OrderNo: result.OrderNo, TotalCents: result.TotalCents, ExpiresAt: result.ExpiresAt.Unix()}, nil
+	return &storefrontv1.CreateOrderReply{OrderNo: result.OrderNo, TotalCents: result.TotalCents, ExpiresAt: result.ExpiresAt.Unix(), OrderAccessToken: result.OrderAccessToken}, nil
 }

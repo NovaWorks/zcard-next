@@ -46,22 +46,54 @@ func SocialRetailRefundLimit(ctx context.Context, c *ent.Client, orderID uint64)
 	if e != nil {
 		return 0, true, e
 	}
-	if len(rows) != 1 {
+	items, err := c.OrderItem.Query().Where(orderitem.OrderID(orderID)).All(ctx)
+	if err != nil {
+		return 0, true, err
+	}
+	if len(rows) != len(items) || len(rows) == 0 {
 		return 0, true, fmt.Errorf("服务采购凭证缺失")
 	}
-	row := rows[0]
-	if row.UpstreamOrderID == "" || row.RefundReference == "" || row.RetailPaidAmount <= 0 {
-		return 0, true, fmt.Errorf("服务供货退款凭证尚未确认")
+	byID := map[uint64]*ent.OrderItem{}
+	for _, item := range items {
+		byID[item.ID] = item
 	}
-	if row.ChargedAmount == 0 && row.State == "rejected" && row.SettlementState == "refunded" && row.RefundReference == "rejected:"+row.UpstreamOrderID {
-		return row.RetailPaidAmount, true, nil
+	var total int64
+	confirmed := false
+	for _, row := range rows {
+		item := byID[row.OrderItemID]
+		if item == nil || item.DeliveryKind != "social_service" || item.PaidAmount != row.RetailPaidAmount {
+			return 0, true, fmt.Errorf("服务采购凭证异常")
+		}
+		delete(byID, row.OrderItemID)
+		target, e := SocialTaskRefundTarget(row)
+		if e != nil {
+			if len(rows) == 1 {
+				return 0, true, e
+			}
+			continue
+		}
+		confirmed = true
+		total += target
 	}
-	if row.SettlementState != "refunded" && row.SettlementState != "partially_refunded" {
+	if !confirmed {
 		return 0, true, fmt.Errorf("服务供货退款尚未确认")
 	}
-	target, e := SocialRetailRefundTarget(row.RetailPaidAmount, row.ChargedAmount, row.RefundedAmount)
-	return target, true, e
+	return total, true, nil
 }
+
+func SocialTaskRefundTarget(row *ent.SocialTask) (int64, error) {
+	if row.UpstreamOrderID == "" || row.RefundReference == "" || row.RetailPaidAmount <= 0 {
+		return 0, fmt.Errorf("服务供货退款凭证尚未确认")
+	}
+	if row.ChargedAmount == 0 && row.State == "rejected" && row.SettlementState == "refunded" && row.RefundReference == "rejected:"+row.UpstreamOrderID {
+		return row.RetailPaidAmount, nil
+	}
+	if row.SettlementState != "refunded" && row.SettlementState != "partially_refunded" {
+		return 0, fmt.Errorf("服务供货退款尚未确认")
+	}
+	return SocialRetailRefundTarget(row.RetailPaidAmount, row.ChargedAmount, row.RefundedAmount)
+}
+
 func GuardSocialRefund(ctx context.Context, c *ent.Client, orderID uint64) error {
 	_, _, e := SocialRetailRefundLimit(ctx, c, orderID)
 	return e

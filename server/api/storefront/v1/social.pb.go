@@ -225,6 +225,10 @@ type SocialRetailBuyRequest struct {
 	QuoteId       string                 `protobuf:"bytes,2,opt,name=quote_id,json=quoteId,proto3" json:"quote_id,omitempty"`
 	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	PageSlug      string                 `protobuf:"bytes,4,opt,name=page_slug,json=pageSlug,proto3" json:"page_slug,omitempty"`
+	GuestContact  string                 `protobuf:"bytes,5,opt,name=guest_contact,json=guestContact,proto3" json:"guest_contact,omitempty"`
+	CaptchaId     string                 `protobuf:"bytes,6,opt,name=captcha_id,json=captchaId,proto3" json:"captcha_id,omitempty"`
+	CaptchaCode   string                 `protobuf:"bytes,7,opt,name=captcha_code,json=captchaCode,proto3" json:"captcha_code,omitempty"`
+	QuoteIds      []string               `protobuf:"bytes,8,rep,name=quote_ids,json=quoteIds,proto3" json:"quote_ids,omitempty"` // Same product, one quoted obligation per link; at most 20.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -287,9 +291,38 @@ func (x *SocialRetailBuyRequest) GetPageSlug() string {
 	return ""
 }
 
+func (x *SocialRetailBuyRequest) GetGuestContact() string {
+	if x != nil {
+		return x.GuestContact
+	}
+	return ""
+}
+
+func (x *SocialRetailBuyRequest) GetCaptchaId() string {
+	if x != nil {
+		return x.CaptchaId
+	}
+	return ""
+}
+
+func (x *SocialRetailBuyRequest) GetCaptchaCode() string {
+	if x != nil {
+		return x.CaptchaCode
+	}
+	return ""
+}
+
+func (x *SocialRetailBuyRequest) GetQuoteIds() []string {
+	if x != nil {
+		return x.QuoteIds
+	}
+	return nil
+}
+
 type SocialRetailOrderRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
+	ItemId        uint64                 `protobuf:"varint,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -331,11 +364,19 @@ func (x *SocialRetailOrderRequest) GetOrderNo() string {
 	return ""
 }
 
+func (x *SocialRetailOrderRequest) GetItemId() uint64 {
+	if x != nil {
+		return x.ItemId
+	}
+	return 0
+}
+
 type SocialRetailActionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OrderNo       string                 `protobuf:"bytes,1,opt,name=order_no,json=orderNo,proto3" json:"order_no,omitempty"`
 	Action        string                 `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
 	RequestId     string                 `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ItemId        uint64                 `protobuf:"varint,4,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -389,6 +430,13 @@ func (x *SocialRetailActionRequest) GetRequestId() string {
 		return x.RequestId
 	}
 	return ""
+}
+
+func (x *SocialRetailActionRequest) GetItemId() uint64 {
+	if x != nil {
+		return x.ItemId
+	}
+	return 0
 }
 
 type SocialRetailOrderReply struct {
@@ -750,21 +798,28 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x04 \x01(\x03R\texpiresAt\x12\x1f\n" +
 	"\bquantity\x18\x05 \x01(\x03H\x00R\bquantity\x88\x01\x01B\v\n" +
-	"\t_quantity\"\x8e\x01\n" +
+	"\t_quantity\"\x92\x02\n" +
 	"\x16SocialRetailBuyRequest\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x04R\tproductId\x12\x19\n" +
 	"\bquote_id\x18\x02 \x01(\tR\aquoteId\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tR\trequestId\x12\x1b\n" +
-	"\tpage_slug\x18\x04 \x01(\tR\bpageSlug\"5\n" +
+	"\tpage_slug\x18\x04 \x01(\tR\bpageSlug\x12#\n" +
+	"\rguest_contact\x18\x05 \x01(\tR\fguestContact\x12\x1d\n" +
+	"\n" +
+	"captcha_id\x18\x06 \x01(\tR\tcaptchaId\x12!\n" +
+	"\fcaptcha_code\x18\a \x01(\tR\vcaptchaCode\x12\x1b\n" +
+	"\tquote_ids\x18\b \x03(\tR\bquoteIds\"N\n" +
 	"\x18SocialRetailOrderRequest\x12\x19\n" +
-	"\border_no\x18\x01 \x01(\tR\aorderNo\"m\n" +
+	"\border_no\x18\x01 \x01(\tR\aorderNo\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\x04R\x06itemId\"\x86\x01\n" +
 	"\x19SocialRetailActionRequest\x12\x19\n" +
 	"\border_no\x18\x01 \x01(\tR\aorderNo\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1d\n" +
 	"\n" +
-	"request_id\x18\x03 \x01(\tR\trequestId\"\xf6\x03\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\x12\x17\n" +
+	"\aitem_id\x18\x04 \x01(\x04R\x06itemId\"\xf6\x03\n" +
 	"\x16SocialRetailOrderReply\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x14\n" +
 	"\x05phase\x18\x02 \x01(\tR\x05phase\x123\n" +

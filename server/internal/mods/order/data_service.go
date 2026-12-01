@@ -197,7 +197,7 @@ func (s *StoreOrderService) GetOrder(ctx context.Context, req *storefrontv1.GetO
 			name += " / " + it.SkuName
 		}
 		formAnswers := it.FormAnswers
-		if it.DeliveryKind == "social_service" && isOwner {
+		if it.DeliveryKind == "social_service" && (isOwner || o.UserID == 0) {
 			formAnswers, err = s.uc.socialOrderAnswers(it)
 			if err != nil {
 				return nil, errors.InternalServer("order.GET_FAILED", "读取下单资料失败")

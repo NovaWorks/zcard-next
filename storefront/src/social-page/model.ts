@@ -1,6 +1,43 @@
 import type { SocialSchema } from "../api/social";
 
 export const MAX_BATCH_ROWS = 20;
+export interface ProductBatchRow { id: string; link: string; quantity: string }
+
+export function supportsProductBatch(schema: SocialSchema): boolean {
+  const key = schema.quantity.field || "quantity";
+  return schema.purchasable && schema.quantity.mode === "explicit" &&
+    schema.fields.some(field => field.key === "link" && field.type === "url") &&
+    schema.fields.every(field => !field.required || ["link", key].includes(field.key));
+}
+
+// Choose only service-valid quantities, including providers with a nonzero step base.
+export function randomQuantity(schema: SocialSchema, minimum: string, maximum: string, random = Math.random): string {
+  const min = Number(minimum), max = Number(maximum), q = schema.quantity;
+  const field = schema.fields.find(f => f.key === (q.field || "quantity"));
+  const lower = Math.max(1, Number(q.min ?? 1), Number(field?.min ?? 1));
+  const upper = Math.min(Number(q.max ?? Number.MAX_SAFE_INTEGER), Number(field?.max ?? Number.MAX_SAFE_INTEGER));
+  const step = Number(q.step ?? 1), base = Number(q.step_base ?? 0);
+  if (!/^\d+$/.test(minimum) || !/^\d+$/.test(maximum) || !Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < lower || max > upper || min > max || !Number.isSafeInteger(step) || step <= 0)
+    throw new Error("请填写服务允许范围内的最小值和最大值");
+  const first = base + Math.ceil((min - base) / step) * step;
+  const last = base + Math.floor((max - base) / step) * step;
+  if (first > last) throw new Error("该数量范围内没有符合步长的数量");
+  return String(first + Math.floor(random() * (Math.floor((last - first) / step) + 1)) * step);
+}
+
+export function importProductLinks(text: string): { link: string; quantity: string }[] {
+  if (text.length > 100_000) throw new Error("批量内容过长");
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!lines.length) throw new Error("请填写订单内容");
+  if (lines.length > MAX_BATCH_ROWS) throw new Error("每批最多 20 单，请分批提交");
+  return lines.map((line, index) => {
+    const parts = line.split(/[|\t]/).map(value => value.trim());
+    if (parts.length > 2 || !parts[0]) throw new Error(`第 ${index + 1} 行：请填写链接，可在链接后用 | 分隔数量`);
+    try { const url = new URL(parts[0]); if (!["http:", "https:"].includes(url.protocol)) throw new Error(); }
+    catch { throw new Error(`第 ${index + 1} 行：请填写有效的 HTTP/HTTPS 链接`); }
+    return { link: parts[0], quantity: parts[1] || "" };
+  });
+}
 export interface BatchInput {
   line: number;
   productId: number;

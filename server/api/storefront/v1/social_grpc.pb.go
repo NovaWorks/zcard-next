@@ -30,7 +30,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// Retail endpoints always derive the buyer from the authenticated user realm.
+// Retail buyers are authenticated members or guests with order-scoped access tokens.
 type StoreSocialProductServiceClient interface {
 	Page(ctx context.Context, in *SocialPageRequest, opts ...grpc.CallOption) (*SocialPageReply, error)
 	Schema(ctx context.Context, in *SocialProductRequest, opts ...grpc.CallOption) (*structpb.Struct, error)
@@ -90,7 +90,7 @@ func (c *storeSocialProductServiceClient) Buy(ctx context.Context, in *SocialRet
 // All implementations must embed UnimplementedStoreSocialProductServiceServer
 // for forward compatibility.
 //
-// Retail endpoints always derive the buyer from the authenticated user realm.
+// Retail buyers are authenticated members or guests with order-scoped access tokens.
 type StoreSocialProductServiceServer interface {
 	Page(context.Context, *SocialPageRequest) (*SocialPageReply, error)
 	Schema(context.Context, *SocialProductRequest) (*structpb.Struct, error)

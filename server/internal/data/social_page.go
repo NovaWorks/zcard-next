@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/category"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/setting"
 )
 
@@ -21,6 +22,8 @@ type SocialPageConfig struct {
 	Enabled bool   `json:"enabled"`
 	Slug    string `json:"slug"`
 	Title   string `json:"title"`
+	// nil keeps legacy pages unrestricted; an explicit [] displays no categories.
+	CategoryIDs *[]uint64 `json:"category_ids,omitempty"`
 }
 
 var socialPageSlug = regexp.MustCompile(`^[a-z][a-z0-9-]{0,47}$`)
@@ -40,6 +43,18 @@ func ParseSocialPage(settings map[string]any) (SocialPageConfig, error) {
 	}
 	if cfg.Kind != "social" && cfg.Kind != "sms" {
 		return cfg, fmt.Errorf("独立页面类型无效")
+	}
+	if cfg.CategoryIDs != nil {
+		seen := map[uint64]bool{}
+		if len(*cfg.CategoryIDs) > 500 {
+			return cfg, fmt.Errorf("展示分类最多 500 个")
+		}
+		for _, id := range *cfg.CategoryIDs {
+			if id == 0 || seen[id] {
+				return cfg, fmt.Errorf("展示分类编号无效或重复")
+			}
+			seen[id] = true
+		}
 	}
 	cfg.Slug = strings.TrimSpace(cfg.Slug)
 	cfg.Title = strings.TrimSpace(cfg.Title)
@@ -77,6 +92,15 @@ func BindSocialPageRoute(ctx context.Context, c *ent.Client, previous, current *
 			return err
 		}
 		if after.Enabled {
+			if after.CategoryIDs != nil && len(*after.CategoryIDs) > 0 {
+				n, e := c.Category.Query().Where(category.SubsiteID(0), category.IDIn((*after.CategoryIDs)...)).Count(ctx)
+				if e != nil {
+					return e
+				}
+				if n != len(*after.CategoryIDs) {
+					return fmt.Errorf("展示分类不存在或不属于主站")
+				}
+			}
 			// Private admin entries may also be customized; do not shadow their root.
 			admin, readErr := c.Setting.Query().Where(setting.Group("site"), setting.Key("admin_path")).Only(ctx)
 			if readErr != nil && !ent.IsNotFound(readErr) {
@@ -122,6 +146,46 @@ func BindSocialPageRoute(ctx context.Context, c *ent.Client, previous, current *
 		}
 	}
 	return nil
+}
+
+// SocialPageCategories includes descendants of explicitly selected categories.
+// The boolean distinguishes all legacy categories from an empty explicit scope.
+func SocialPageCategories(ctx context.Context, c *ent.Client, cfg SocialPageConfig) ([]uint64, bool, error) {
+	if cfg.CategoryIDs == nil {
+		return nil, false, nil
+	}
+	ids, err := CategoryDescendants(ctx, c, *cfg.CategoryIDs)
+	return ids, true, err
+}
+
+func CategoryDescendants(ctx context.Context, c *ent.Client, roots []uint64) ([]uint64, error) {
+	rows, err := c.Category.Query().Where(category.SubsiteID(0)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	children := map[uint64][]uint64{}
+	exists := map[uint64]bool{}
+	for _, row := range rows {
+		children[row.ParentID] = append(children[row.ParentID], row.ID)
+		exists[row.ID] = true
+	}
+	ids := []uint64{}
+	seen := map[uint64]bool{}
+	for _, id := range roots {
+		if exists[id] && !seen[id] {
+			ids = append(ids, id)
+			seen[id] = true
+		}
+	}
+	for i := 0; i < len(ids); i++ {
+		for _, id := range children[ids[i]] {
+			if !seen[id] {
+				ids = append(ids, id)
+				seen[id] = true
+			}
+		}
+	}
+	return ids, nil
 }
 
 func FindSocialPage(ctx context.Context, c *ent.Client, slug string) (*ent.SupplyConnection, SocialPageConfig, error) {
