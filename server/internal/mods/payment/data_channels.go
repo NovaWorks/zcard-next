@@ -549,8 +549,11 @@ func (r *PaymentRepoImpl) CreatePayment(ctx context.Context, orderID uint64, cha
 		if socialErr != nil {
 			return socialErr
 		}
-		if hasSocial && (ch.Driver != "wallet" || o.UserID == 0 || o.BaseCurrency != "CNY" || ch.Fee != 0) {
-			return fmt.Errorf("payment.SOCIAL_WALLET_ONLY: 服务仅支持会员余额付款")
+		if hasSocial && o.BaseCurrency != "CNY" {
+			return fmt.Errorf("payment.SOCIAL_CURRENCY_UNSUPPORTED: 服务购买仅支持人民币基础币种")
+		}
+		if hasSocial && ch.Driver == "wallet" && (o.UserID == 0 || ch.Fee != 0) {
+			return fmt.Errorf("payment.SOCIAL_WALLET_ONLY: 服务余额支付需登录，且通道须免手续费")
 		}
 		if !ch.Enabled {
 			return fmt.Errorf("payment.CHANNEL_DISABLED")

@@ -3,7 +3,11 @@ package payment
 import (
 	"context"
 	"fmt"
+	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/paymentchannel"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/orderaccess"
 	"testing"
+	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
@@ -90,5 +94,61 @@ func TestSocialGuestRefundQueuesReviewWithoutInventingWalletCredit(t *testing.T)
 	task := d.Client.SocialTask.GetX(ctx, rows[0].ID)
 	if receipt.Status != "created" || receipt.Channel != "gateway" || receipt.Amount != 999 || task.RetailRefundedAmount != 0 || task.Phase != "review" || task.RetailRefundState != "pending" {
 		t.Fatal("guest refund must await real channel receipt", receipt, task)
+	}
+}
+
+// Exercise the real storefront quote/create service; the guest must reach an
+// online provider rather than merely being able to create a retail order.
+func TestSocialGuestOnlinePaymentUsesOrderCredentialAndConfirmedFee(t *testing.T) {
+	d, r, _, _, _, _ := newCallbackEnv(t)
+	ctx := context.Background()
+	no := "social-online-guest"
+	token, e := orderaccess.NewToken()
+	if e != nil {
+		t.Fatal(e)
+	}
+	o := d.Client.Order.Create().SetOrderNo(no).SetUserID(0).SetStatus("pending_payment").SetBaseCurrency("CNY").SetTotalAmount(1500).SetExpiredAt(time.Now().Add(5 * time.Minute)).SetOrderAccessTokenHash(orderaccess.TokenHash(0, no, token)).SaveX(ctx)
+	for _, amount := range []int64{500, 1000} {
+		d.Client.OrderItem.Create().SetOrderID(o.ID).SetProductID(1).SetQuantity(1).SetUnitPrice(amount).SetAmount(amount).SetPaidAmount(amount).SetDeliveryKind("social_service").SetFulfillmentType("upstream").SaveX(ctx)
+	}
+	ch := d.Client.PaymentChannel.Query().Where(paymentchannel.Code("epay")).OnlyX(ctx)
+	d.Client.PaymentChannel.UpdateOneID(ch.ID).SetFee(30).SetFeeType(paymentchannel.FeeTypeFixed).SetFeeBearer(paymentchannel.FeeBearerUser).ExecX(ctx)
+	svc := NewStorePaymentService(r, d)
+	qr := &storefrontv1.PaymentQuoteRequest{OrderNo: no, Channel: "epay", OrderAccessToken: token}
+	noProof := *qr
+	noProof.OrderAccessToken = ""
+	if _, e = svc.QuotePayment(ctx, &noProof); e == nil {
+		t.Fatal("guest payment quote missing credential")
+	}
+	quote, e := svc.QuotePayment(ctx, qr)
+	if e != nil || quote.GetBaseCents() != 1500 || quote.GetTotalCents() != 1530 || quote.GetFeeCents() != 30 {
+		t.Fatal("online quote", quote, e)
+	}
+	req := &storefrontv1.CreatePaymentRequest{OrderNo: no, Channel: "epay", QuoteKey: quote.QuoteKey, OrderAccessToken: token}
+	wrong := *req
+	wrong.OrderAccessToken = "wrong"
+	if _, e = svc.CreatePayment(ctx, &wrong); e == nil {
+		t.Fatal("guest payment accepted a foreign credential")
+	}
+	created, e := svc.CreatePayment(ctx, req)
+	if e != nil || created.GetPaymentId() == 0 || created.GetType() == "success" {
+		t.Fatal("online payment initiation", created, e)
+	}
+	again, e := svc.CreatePayment(ctx, req)
+	if e != nil || again.PaymentId != created.PaymentId || d.Client.Payment.Query().CountX(ctx) != 1 {
+		t.Fatal("duplicate payment attempt", again, e)
+	}
+	pay := d.Client.Payment.Query().OnlyX(ctx)
+	if pay.Amount != 1530 || pay.Fee != 30 || pay.Status != "pending" || pay.OrderID != o.ID {
+		t.Fatal("wrong online payment principal/fee", pay)
+	}
+	if _, e = svc.QuotePayment(ctx, &storefrontv1.PaymentQuoteRequest{OrderNo: no, Channel: "wallet", OrderAccessToken: token}); e == nil {
+		t.Fatal("guest wallet quote accepted")
+	}
+	if _, e = r.CreatePayment(ctx, o.ID, "wallet", 1500, ""); e == nil {
+		t.Fatal("guest wallet payment accepted")
+	}
+	if d.Client.WalletTransaction.Query().CountX(ctx) != 0 {
+		t.Fatal("guest created a wallet debit")
 	}
 }
