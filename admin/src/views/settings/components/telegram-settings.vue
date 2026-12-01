@@ -30,6 +30,8 @@ const failed = ref(false);
 const saving = ref(false);
 const enabled = ref(false);
 const orderEnabled = ref(false);
+const registerEnabled = ref(false);
+const rechargeEnabled = ref(false);
 const lowStockEnabled = ref(false);
 const ticketEnabled = ref(false);
 const ticketEvents = ref<string[]>(["ticket.created", "ticket.replied", "ticket.urgent"]);
@@ -54,6 +56,8 @@ const state = () =>
   JSON.stringify({
     enabled: enabled.value,
     orderEnabled: orderEnabled.value,
+    registerEnabled: registerEnabled.value,
+    rechargeEnabled: rechargeEnabled.value,
     lowStockEnabled: lowStockEnabled.value,
     ticketEnabled: ticketEnabled.value,
     ticketEvents: ticketEvents.value,
@@ -106,6 +110,8 @@ const tokenError = computed(() =>
     : "",
 );
 const validation = computed(() => {
+  if (enabled.value && (registerEnabled.value || rechargeEnabled.value) && (!targets.value.length || (!savedToken.value && !token.value)))
+    return "启用会员注册或充值通知需要 Token 和至少一个接收位置";
   if (enabled.value && lowStockEnabled.value && (!targets.value.length || (!savedToken.value && !token.value)))
     return "启用低库存通知需要 Token 和至少一个接收位置";
   if (enabled.value && ticketEnabled.value && (!targets.value.length || (!savedToken.value && !token.value) || !ticketEvents.value.length))
@@ -140,6 +146,8 @@ async function load() {
       values[item.key] = JSON.parse(item.value_json);
     enabled.value = values.telegram_enabled === true;
     orderEnabled.value = values.telegram_order_enabled === true;
+    registerEnabled.value = values.telegram_register_enabled === true;
+    rechargeEnabled.value = values.telegram_recharge_enabled === true;
     lowStockEnabled.value = values.telegram_low_stock_enabled === true;
     ticketEnabled.value = values.telegram_ticket_enabled === true;
     ticketEvents.value = values.telegram_ticket_events || ["ticket.created", "ticket.replied", "ticket.urgent"];
@@ -180,6 +188,8 @@ async function save() {
     const values: Record<string, unknown> = {
       telegram_enabled: enabled.value,
       telegram_order_enabled: orderEnabled.value,
+      telegram_register_enabled: registerEnabled.value,
+      telegram_recharge_enabled: rechargeEnabled.value,
       telegram_low_stock_enabled: lowStockEnabled.value,
       telegram_ticket_enabled: ticketEnabled.value,
       telegram_ticket_events: ticketEvents.value,
@@ -218,7 +228,7 @@ onMounted(load);
     </NAlert>
     <template v-else>
       <p class="mb-16px">
-        向商家个人、管理群或指定话题发送主站订单、工单与低库存提醒，分别开启后生效。
+        向商家个人、管理群或指定话题发送主站订单、工单、低库存、会员注册与充值到账提醒，分别开启后生效。
       </p>
       <NForm
         label-placement="top"
@@ -234,9 +244,15 @@ onMounted(load);
               v-model:value="orderEnabled"
               aria-label="主站订单通知"
             /><span class="ml-8px"
-              >关闭只停止订单通知，工单和库存通知使用各自开关</span
+              >各类通知使用独立开关</span
             ></NFormItem
           >
+          <NFormItem label="新会员注册通知">
+            <NSwitch v-model:value="registerEnabled" aria-label="新会员注册通知" />
+          </NFormItem>
+          <NFormItem label="会员充值到账通知">
+            <NSwitch v-model:value="rechargeEnabled" aria-label="会员充值到账通知" />
+          </NFormItem>
           <NFormItem label="主站工单通知">
             <NSwitch v-model:value="ticketEnabled" aria-label="主站工单通知" />
           </NFormItem>
@@ -244,6 +260,9 @@ onMounted(load);
             <NSwitch v-model:value="lowStockEnabled" aria-label="主站低库存通知" />
           </NFormItem>
         </div>
+        <NAlert v-if="registerEnabled || rechargeEnabled" type="info" :show-icon="false" class="mb-16px">
+          仅提醒主站注册成功与会员余额充值到账，未付款、失败及供货账户充值不推送。使用下方相同的 Bot 和接收位置；通知不包含密码、验证码或联系方式。
+        </NAlert>
         <NAlert v-if="lowStockEnabled" type="info" :show-icon="false" class="mb-16px">
           请在「系统设置 → 货源」开启库存预警并设置“库存低于此数量时提醒”。首次跌破阈值合并通知，持续低库存不重复发送，降至零可追加一次。恢复后再次跌破受 30 分钟冷却限制；查询失败不会当作缺货。
         </NAlert>
@@ -366,7 +385,7 @@ onMounted(load);
       <TelegramDelivery
         :unsaved="dirty || saving"
         :targets="savedTargets"
-        :enabled="enabled && (orderEnabled || lowStockEnabled || ticketEnabled) && savedToken"
+        :enabled="enabled && (orderEnabled || lowStockEnabled || ticketEnabled || registerEnabled || rechargeEnabled) && savedToken"
       />
     </template>
   </NCard>

@@ -5,7 +5,9 @@ package identity
 
 import (
 	"context"
+	"encoding/json"
 	stdErrors "errors"
+	"fmt"
 	"strings"
 
 	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
@@ -18,6 +20,8 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/crypto"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/db"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/events"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 
 	"github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -153,6 +157,14 @@ func (r *UserRepo) Register(ctx context.Context, in RegisterInput) (*ent.User, e
 				if e != nil {
 					return e
 				}
+			}
+			payload, _ := json.Marshal(map[string]any{
+				"user_id": u.ID, "username": u.Username, "email": u.Email,
+				"subsite_id": tenancy.FromContext(ctx).SubsiteID,
+			})
+			if e := data.NewOutboxWriter(r.data).Write(ctx, "identity", events.UserRegistered,
+				fmt.Sprint(u.ID), fmt.Sprintf("user:%d:registered", u.ID), payload); e != nil {
+				return e
 			}
 			result = u
 			return nil

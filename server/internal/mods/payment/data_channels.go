@@ -1010,9 +1010,9 @@ func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, fa
 	if r.outbox != nil {
 		payload, _ := json.Marshal(map[string]any{
 			"recharge_id": ro.ID, "payment_id": p.ID, "user_id": ro.UserID,
-			"amount": ro.Amount, "gift_amount": ro.GiftAmount, "total": total,
+			"amount": ro.Amount, "gift_amount": ro.GiftAmount, "total": total, "subsite_id": p.SubsiteID,
 		})
-		_ = r.outbox.Write(ctx, "payment", events.RechargeSucceeded,
+		return r.outbox.Write(ctx, "payment", events.RechargeSucceeded,
 			fmt.Sprintf("recharge:%d", ro.ID), fmt.Sprintf("recharge:%d:succeeded", ro.ID), payload)
 	}
 	return nil

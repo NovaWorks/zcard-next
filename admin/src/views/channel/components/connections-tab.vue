@@ -258,7 +258,7 @@ async function submitForm() {
     if (form.socialPageEnabled && (form.driver === 'zcard')) {
       const slug=form.socialPageSlug.trim();
       if (!/^[a-z][a-z0-9-]{0,47}$/.test(slug)) { window.$message?.error("路由须以小写字母开头，仅含小写字母、数字或短横线，最长 48 位"); return; }
-      baseSettings.social_page={enabled:true,kind:form.driver === "grizzly" ? "sms" : form.socialPageKind,slug,title:form.socialPageTitle.trim() || "在线服务"};
+      baseSettings.social_page={enabled:true,kind:form.socialPageKind,slug,title:form.socialPageTitle.trim() || "在线服务"};
     } else delete baseSettings.social_page;
     payload.settings = JSON.stringify(baseSettings);
     if (editingId.value) {
@@ -871,7 +871,7 @@ onMounted(load);
             <NSwitch v-model:value="form.socialPageEnabled" aria-label="启用独立服务页面" />
             <template v-if="form.socialPageEnabled">
               <NSelect v-if="form.driver === 'zcard'" v-model:value="form.socialPageKind" class="mt-8px" :options="[{label:'社交服务页面',value:'social'},{label:'短信接码页面',value:'sms'}]" aria-label="独立页面类型" />
-              <NInput v-model:value="form.socialPageSlug" class="mt-8px" maxlength="48" :placeholder="form.socialPageKind === 'sms' || form.driver === 'grizzly' ? '路由后缀，例如 jiema' : '路由后缀，例如 haoma'" aria-label="服务页面路由后缀"><template #prefix>/</template></NInput>
+              <NInput v-model:value="form.socialPageSlug" class="mt-8px" maxlength="48" :placeholder="form.socialPageKind === 'sms' ? '路由后缀，例如 jiema' : '路由后缀，例如 haoma'" aria-label="服务页面路由后缀"><template #prefix>/</template></NInput>
               <NInput v-model:value="form.socialPageTitle" class="mt-8px" maxlength="80" placeholder="页面标题，例如 在线服务" aria-label="服务页面标题" />
               <p class="mt-4px text-12px text-gray-500">展示当前连接已采集且上架的对应服务；接码页面可选择服务、国家及价格档位。每个路由只能绑定一个渠道，购买须登录。</p>
               <a v-if="editingId && form.socialPageSlug" :href="'/' + encodeURIComponent(form.socialPageSlug.trim())" target="_blank" rel="noopener noreferrer">打开 /{{ form.socialPageSlug.trim() }}（保存后生效）</a>

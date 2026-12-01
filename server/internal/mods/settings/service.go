@@ -159,7 +159,7 @@ func (s *AdminSettingsService) validateSettingValue(ctx context.Context, group, 
 			return errors.BadRequest("settings.INVALID_VALUE", "Telegram 配置格式错误，请检查 Token、Chat ID 或事件选项")
 		}
 		switch key {
-		case "telegram_enabled", "telegram_order_enabled", "telegram_low_stock_enabled", "telegram_ticket_enabled":
+		case "telegram_enabled", "telegram_order_enabled", "telegram_low_stock_enabled", "telegram_ticket_enabled", "telegram_register_enabled", "telegram_recharge_enabled":
 			var v *bool
 			if json.Unmarshal(value, &v) != nil || v == nil {
 				return invalid()

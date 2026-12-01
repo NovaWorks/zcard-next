@@ -55,3 +55,31 @@ func TestTelegramTicketSettingsValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestTelegramMemberSettings(t *testing.T) {
+	s := NewAdminSettingsService(nil)
+	for _, key := range []string{"telegram_register_enabled", "telegram_recharge_enabled"} {
+		for _, raw := range []string{"true", "false"} {
+			if err := s.validateSettingValue(context.Background(), "notify", key, json.RawMessage(raw)); err != nil {
+				t.Fatal(key, raw, err)
+			}
+		}
+		for _, raw := range []string{"null", `"true"`, "1", "{}"} {
+			if err := s.validateSettingValue(context.Background(), "notify", key, json.RawMessage(raw)); err == nil {
+				t.Fatal("accepted invalid flag", key, raw)
+			}
+		}
+		found := false
+		for _, item := range withDefaults("notify", nil) {
+			if item.Key == key {
+				found = true
+				if string(item.Value) != "false" {
+					t.Fatal("new flag must default off", key)
+				}
+			}
+		}
+		if !found {
+			t.Fatal("missing default", key)
+		}
+	}
+}

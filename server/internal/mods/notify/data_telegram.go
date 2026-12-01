@@ -49,7 +49,13 @@ func telegramEnabled(cfg *TelegramConfig, event string) bool {
 		return false
 	}
 	if event == "telegram.test" {
-		return cfg.OrderEnabled || cfg.LowStockEnabled || cfg.TicketEnabled
+		return cfg.OrderEnabled || cfg.LowStockEnabled || cfg.TicketEnabled || cfg.RegisterEnabled || cfg.RechargeEnabled
+	}
+	if event == events.UserRegistered {
+		return cfg.RegisterEnabled
+	}
+	if event == events.RechargeSucceeded {
+		return cfg.RechargeEnabled
 	}
 	if event == "stock.low" {
 		return cfg.LowStockEnabled
