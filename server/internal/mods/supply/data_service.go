@@ -642,7 +642,8 @@ func (s *AdminSupplyService) SetSocialPageAdminPath(read func(context.Context) (
 }
 
 // External SMS/social providers are available only through the signed ZCard
-// boundary. Keep the existing ordinary card protocols for legacy catalogs.
+// boundary. Ordinary card protocols, including MCY OpenApi, remain available
+// for both existing and new card catalogs.
 func publicSupplyDriver(driver string) bool {
-	return driver == "zcard" || driver == "dujiao_next" || driver == "acg_faka"
+	return driver == "zcard" || driver == "dujiao_next" || driver == "acg_faka" || driver == "mcy_shop"
 }
