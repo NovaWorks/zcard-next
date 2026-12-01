@@ -263,6 +263,10 @@ async function checkout() {
 const checkoutCountries=ref<string[]|null>(null);
 async function doCheckout() {
   if (checkingOut.value) return;
+  if (isGuestCart.value && captchaCfg.value.order && !captchaCode.value) {
+    alert($t('请先完成安全验证'));
+    return;
+  }
   checkingOut.value = true;
   try {
     if (!(await refreshCartSetting(true))) return;
@@ -283,8 +287,9 @@ async function doCheckout() {
     const { data, error } = checkoutCountries.value !== null || checkoutNeedsQuote.value
       ? { data: await shippingCheckout.value!.open(input, checkoutCountries.value === null ? undefined : checkoutCountries.value), error: null }
       : await createOrder(input);
-    if (!data && !error) return;
+    if (!data && !error) { captchaRef.value?.refresh(); return; }
     if (error || !data) {
+      captchaRef.value?.refresh();
       alert(error || $t("下单失败"));
       await load();
       return;

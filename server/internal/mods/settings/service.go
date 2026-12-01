@@ -96,6 +96,30 @@ func (s *AdminSettingsService) validateSettingValue(ctx context.Context, group, 
 			if json.Unmarshal(value, &v) != nil || g.Options[key][v] == "" {
 				return errors.BadRequest("settings.INVALID_VALUE", "验证码字符类型须为纯数字、纯字母或数字字母混合")
 			}
+		case "captcha_provider":
+			var v string
+			if json.Unmarshal(value, &v) != nil || (v != "image" && v != "turnstile" && v != "geetest") {
+				return errors.BadRequest("settings.INVALID_VALUE", "请选择有效的前台验证方式")
+			}
+		case "turnstile_site_key", "turnstile_secret_key", "geetest_captcha_id", "geetest_captcha_key":
+			var v string
+			if string(value) == "null" || json.Unmarshal(value, &v) != nil || len(v) > 256 || strings.TrimSpace(v) != v || strings.ContainsAny(v, "\r\n\t ") {
+				return errors.BadRequest("settings.INVALID_VALUE", "人机验证密钥格式错误")
+			}
+		}
+	}
+	if group == "template" {
+		switch key {
+		case "login_template":
+			var v string
+			if json.Unmarshal(value, &v) != nil || (v != "classic" && v != "brand") {
+				return errors.BadRequest("settings.INVALID_VALUE", "请选择有效的登录页模板")
+			}
+		case "login_title", "login_description":
+			var v string
+			if string(value) == "null" || json.Unmarshal(value, &v) != nil || len([]rune(v)) > 500 {
+				return errors.BadRequest("settings.INVALID_VALUE", "登录页文案须为不超过 500 字的文本")
+			}
 		}
 	}
 	if group == "supply" && key == "low_stock_alert_enabled" {

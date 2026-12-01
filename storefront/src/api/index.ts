@@ -1,7 +1,7 @@
 import type { SocialSchema } from "./social";
 import { locale as activeLocale } from '@/i18n';
 import { t as $t } from '@/i18n';
-import { loadPublicConfig } from '@/config';
+import { loadPublicConfig, publicConfig } from '@/config';
 import { api } from './client';
 
 // ── 类型（字段名 snake_case，与 proto 一致）──
@@ -269,7 +269,9 @@ export interface CaptchaConfig {
 export async function fetchCaptchaConfig(): Promise<CaptchaConfig> {
   const def: CaptchaConfig = { login: false, register: true, order: false, reset: true };
   try {
-    const json = await loadPublicConfig(true);
+    // A transient refresh failure must not hide verification already enabled in
+    // the request-time snapshot; the server will still require its credential.
+    const json = await loadPublicConfig(true).catch(() => publicConfig.value);
     const find = (k: string) => json?.entries?.find((e: any) => e.key === k)?.value_json;
     const parse = (k: string, dflt: boolean): boolean => {
       const raw = find(k);

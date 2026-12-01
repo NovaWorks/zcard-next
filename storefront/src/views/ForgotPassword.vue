@@ -10,7 +10,7 @@
         <div class="muted">{{ $t('若该邮箱已注册，验证码将发送至邮箱（15 分钟内有效）') }}</div>
       </div>
       <div v-if="captchaCfg.reset" class="field">
-        <label>{{ $t('图形验证码 *') }}</label>
+        <label>{{ $t('安全验证') }}</label>
         <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
       </div>
       <div v-if="error" class="error" style="margin-bottom: 8px;">{{ uiText(error) }}</div>
@@ -25,6 +25,10 @@
         <button class="btn secondary" style="margin-left: 8px; padding: 2px 10px;" :disabled="cooldown > 0 || sending" @click="sendCode">
           {{ cooldown > 0 ? $t('{0}s 后可重发', [cooldown]) : $t('重新发送') }}
         </button>
+      </div>
+      <div v-if="captchaCfg.reset" class="field">
+        <label>{{ $t('安全验证') }}</label>
+        <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
       </div>
       <div class="field">
         <label>{{ $t('验证码 *') }}</label>
@@ -95,10 +99,16 @@ async function sendCode() {
     error.value = $t("请输入有效邮箱");
     return;
   }
+  if (sending.value) return;
+  if (captchaCfg.value.reset && !captchaCode.value) {
+    error.value = $t('请先完成安全验证');
+    return;
+  }
   sending.value = true;
   error.value = '';
   const { error: err } = await forgotPassword(email.value.trim(), captchaCfg.value.reset ? { captcha_id: captchaId.value, captcha_code: captchaCode.value } : undefined);
   sending.value = false;
+  captchaRef.value?.refresh();
   // 防枚举：任何输入都成功——不区分"邮箱不存在"
   if (err) {
     error.value = err; // 仅冷却等业务错误到达这里

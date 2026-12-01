@@ -1,5 +1,7 @@
 <template>
-  <div class="captcha-input">
+  <TurnstileInput v-if="isTurnstile" ref="turnstileRef" :site-key="siteKey" @update:code="emit('update:code', $event)" @update:captcha-id="emit('update:captchaId', $event)" />
+  <GeetestInput v-else-if="isGeetest" ref="geetestRef" :captcha-id="geetestID" @update:code="emit('update:code', $event)" @update:captcha-id="emit('update:captchaId', $event)" />
+  <div v-else class="captcha-input">
     <input
       class="input captcha-code-input"
       :value="code"
@@ -28,11 +30,27 @@
 import { t as $t } from '@/i18n';
 
 /**
- * 图形验证码输入（长度和字符格式随图片下发）：图片自动加载 + 点击刷新 + 提交 payload 同步。
- * 验证失败后父组件调 refresh() 自动换图。
+ * 统一安全验证输入：按公开配置选择图形验证码、Turnstile 或极验 4。
+ * 凭证沿用 captcha_id/captcha_code，父组件调 refresh() 后重新验证。
  */
-import { computed, ref, onMounted, onUnmounted } from 'vue';
+import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue';
 import { fetchCaptcha } from '@/api';
+import { publicConfig } from '@/config';
+import TurnstileInput from './TurnstileInput.vue';
+import GeetestInput from './GeetestInput.vue';
+
+function setting(key: string) {
+  try { return JSON.parse(publicConfig.value?.entries.find(e => e.key === `security.${key}`)?.value_json || 'null'); }
+  catch { return null; }
+}
+const provider = computed(() => setting('captcha_provider') || 'image');
+const isTurnstile = computed(() => provider.value === 'turnstile');
+const isGeetest = computed(() => provider.value === 'geetest');
+const isHuman = computed(() => isTurnstile.value || isGeetest.value);
+const siteKey = computed(() => { const value = setting('turnstile_site_key'); return typeof value === 'string' ? value : ''; });
+const turnstileRef = ref<InstanceType<typeof TurnstileInput> | null>(null);
+const geetestID = computed(() => { const value = setting('geetest_captcha_id'); return typeof value === 'string' ? value : ''; });
+const geetestRef = ref<InstanceType<typeof GeetestInput> | null>(null);
 
 const props = defineProps<{
   /** 初始是否自动加载（默认 true） */
@@ -57,15 +75,27 @@ let loaded = false;
 let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
 onMounted(() => {
-  if (props.autoLoad !== false) refresh();
+  if (!isHuman.value && props.autoLoad !== false) refresh();
   // 兜底：500ms 后仍未加载（时序/瞬态网络）自动补拉一次
-  fallbackTimer = setTimeout(() => { if (!loaded) refresh(); }, 500);
+  fallbackTimer = setTimeout(() => { if (!isHuman.value && !loaded) refresh(); }, 500);
 });
-onUnmounted(() => { if (fallbackTimer) clearTimeout(fallbackTimer); });
+let requestVersion = 0;
+onUnmounted(() => { requestVersion++; if (fallbackTimer) clearTimeout(fallbackTimer); });
+watch(provider, async () => {
+  requestVersion++;
+  code.value = ''; emit('update:code', ''); emit('update:captchaId', '');
+  await nextTick();
+  if (!isHuman.value) void refresh();
+});
 
 async function refresh() {
+  if (isTurnstile.value) { turnstileRef.value?.refresh(); return; }
+  if (isGeetest.value) { geetestRef.value?.refresh(); return; }
+  const current = ++requestVersion;
+  code.value = ''; emit('update:code', ''); emit('update:captchaId', '');
   try {
     const { data } = await fetchCaptcha();
+    if (current !== requestVersion || isHuman.value) return;
     if (data?.captcha_id) {
       loaded = true;
       captchaId.value = data.captcha_id;

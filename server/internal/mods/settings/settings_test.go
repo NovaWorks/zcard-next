@@ -22,13 +22,15 @@ func TestPublicKeysLeakSnapshot(t *testing.T) {
 // TestSecretKeyCatalog SECRET 清单快照（notify 三键 + license 签发私钥；新增需同步更新测试）。
 func TestSecretKeyCatalog(t *testing.T) {
 	want := map[string]bool{
-		"notify.telegram":           true,
-		"notify.telegram_bot_token": true,
-		"notify.smtp":               true,
-		"notify.smtp_password":      true,
-		"notify.sms_key":            true,
-		"notify.sms_secret":         true,
-		"license.purchase_privkey":  true,
+		"notify.telegram":               true,
+		"notify.telegram_bot_token":     true,
+		"notify.smtp":                   true,
+		"notify.smtp_password":          true,
+		"notify.sms_key":                true,
+		"notify.sms_secret":             true,
+		"license.purchase_privkey":      true,
+		"security.turnstile_secret_key": true,
+		"security.geetest_captcha_key":  true,
 	}
 	got := map[string]bool{}
 	for _, gname := range GroupsSorted() {

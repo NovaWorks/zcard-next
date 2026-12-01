@@ -139,6 +139,16 @@ const MULTI_KEYS: Record<string, string[]> = {
 
 // ── 输入框占位提示（大厂模式：标签保持简短，填写说明放进框内 placeholder）──
 const INPUT_PLACEHOLDERS: Record<string, Record<string, string>> = {
+  security: {
+    turnstile_site_key: "Cloudflare Turnstile 小组件的 Site Key（公开）",
+    turnstile_secret_key: "Cloudflare Turnstile 小组件的 Secret Key（仅服务端）",
+    geetest_captcha_id: "极验控制台的第四代验证 ID（公开）",
+    geetest_captcha_key: "极验控制台的第四代验证密钥（仅服务端）",
+  },
+  template: {
+    login_title: "留空使用默认宣传标题",
+    login_description: "留空使用默认宣传说明",
+  },
   notify: {
     sms_sign: "阿里云/腾讯云填签名名称；七牛填签名 ID",
     sms_sdk_app_id: "腾讯云必填，其余通道忽略",
@@ -467,10 +477,13 @@ onMounted(() => {
             </div>
 
             <div v-if="activeGroup === 'template'" class="mt-12px text-13px text-gray-500">
-              PC 和手机共用一个响应式主题。背景图、分类样式、商品布局和库存/销量显示统一在「主题自定义」中设置，修改或删除后点击「发布生效」。切换主题请点击「管理主题」；评价等业务开关仍在系统设置中管理。
+              PC 和手机共用一个响应式主题。背景图、分类样式、商品布局和库存/销量显示统一在「主题自定义」中设置，修改或删除后点击「发布生效」。切换主题请点击「管理主题」；评价等业务开关仍在系统设置中管理。下方登录页模板和宣传文案适用于内置 Classic 主题。
             </div>
 
             <h3 v-if="activeGroup === 'ticket'" class="mt-16px font-600">工单设置</h3>
+            <div v-if="activeGroup === 'security'" class="mt-12px text-13px text-gray-500">
+              前台可选择图形验证码、Turnstile 或极验 4，后台登录仍使用图形验证码。Turnstile 需填写 Site Key 和 Secret Key；极验 4 需填写验证 ID 和验证密钥，滑块、点选等交互在极验控制台配置。选择方式后开启需要保护的场景。第三方主题需先适配对应验证方式。密钥缺失或验证服务异常时将拒绝提交。
+            </div>
             <NForm label-placement="left" label-width="172" class="mt-16px max-w-760px settings-form" :class="{ 'settings-form-wide': ['ops', 'recharge', 'supplier_recharge'].includes(activeGroup), 'settings-form-stock': activeGroup === 'supply', 'settings-form-smtp': activeGroup === 'notify', 'settings-form-i18n': activeGroup === 'i18n' }">
               <NFormItem v-for="item in items" :key="item.key" :label="labelOf(item)">
                 <div class="flex w-full items-center gap-8px">

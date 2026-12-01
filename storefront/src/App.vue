@@ -1,7 +1,7 @@
 <template>
   <div class="app" :style="appBgStyle">
     <!-- 安装页：无商城布局（头部/尾部/客服/公告全隐藏，仅渲染向导自身） -->
-    <template v-if="!isInstall && shellReady">
+    <template v-if="!isInstall && !isBrandLogin && shellReady">
     <!-- 顶部品牌条：主题自定义可独立关闭，不影响首页轮播。 -->
     <div v-if="brandBarEnabled" class="brand-bar">
       <span class="brand-slogan">🎁 {{ siteName }} {{ $t('· 在线下单 按商品交付') }}</span>
@@ -79,7 +79,7 @@
     </header>
     </template>
 
-    <main class="main" :class="{ 'install-main': isInstall, 'home-main': route.path === '/' }">
+    <main class="main" :class="{ 'install-main': isInstall || isBrandLogin, 'home-main': route.path === '/' }">
       <!-- Suspense：路由组件 async setup（SSG 预取）在客户端水合时也能正常等待 -->
       <router-view v-if="shellReady || isInstall" v-slot="{ Component, route: viewRoute }">
         <!-- 保留目录浏览状态；会员页内切换复用表单，其余详情和支付页按导航重新创建。 -->
@@ -99,7 +99,7 @@
     </main>
 
     <!-- 页脚（安装页隐藏；页脚配置 footer.* 可覆盖关于/导航/联系/社交/备案） -->
-    <template v-if="!isInstall && shellReady">
+    <template v-if="!isInstall && !isBrandLogin && shellReady">
     <footer class="footer">
       <div class="footer-trust">
         <div v-for="(item, index) in footerTrust" :key="index" class="trust-item">
@@ -211,6 +211,7 @@ import ServiceWidget from '@/components/ServiceWidget.vue';
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue';
 import { locale } from '@/i18n';
 import CurrencySwitcher from '@/components/CurrencySwitcher.vue';
+import { loginAppearance } from '@/login-appearance';
 
 const lotteryVisible = ref(false);
 onMounted(async () => { const { data } = await listLotteryActivities(); lotteryVisible.value = !!data?.items?.length; });
@@ -219,6 +220,7 @@ const route = useRoute();
 
 // 安装页：无商城布局（头部/尾部/客服/公告等全部不渲染，见模板 v-if）
 const isInstall = computed(() => route.path === '/install');
+const isBrandLogin = computed(() => route.path === '/login' && loginAppearance.value.brand);
 
 const { siteName, siteLogo, brandReady } = useBranding();
 watch([siteLogo, brandReady], () => {
@@ -297,7 +299,7 @@ onUnmounted(() => backgroundMedia?.removeEventListener('change', updateBackgroun
 // 背景属于商城外壳，导航到商品详情时保持不变。
 const appBgStyle = computed(() => {
   const image = mobileBackground.value ? bgImageMobile.value || bgImage.value : bgImage.value;
-  if (!image || isInstall.value) return undefined;
+  if (!image || isInstall.value || isBrandLogin.value) return undefined;
   return { backgroundImage: `url(${JSON.stringify(image)})`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundAttachment: 'fixed' };
 });
 

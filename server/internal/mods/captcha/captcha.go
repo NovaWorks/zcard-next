@@ -1,4 +1,4 @@
-// Package captcha 图形验证码（位数/字符类型可配置；base64Captcha 生成 + 内存 store 一次性消费）。
+// Package captcha 图形验证码、Cloudflare Turnstile 及极验 4 场景验证。
 //
 // 场景开关收敛（dujiao 同款纪律）：VerifyScene 读 settings.security.captcha_*，
 // 未启用场景直接放行——业务 handler 无条件调用，零侵入。
@@ -8,7 +8,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
+	"time"
 
 	notifyport "github.com/NovaWorks/zcard-next/server/internal/mods/notify/port"
 	"github.com/mojocn/base64Captcha"
@@ -40,8 +42,9 @@ var (
 
 // Service 验证码服务（生成 + 场景校验）。
 type Service struct {
-	store base64Captcha.Store
-	read  notifyport.SettingsReader // settings.security 读取（nil=全关）
+	store       base64Captcha.Store
+	read        notifyport.SettingsReader // settings.security 读取（nil=全关）
+	humanClient *http.Client
 }
 
 // Image 图片及其输入格式；格式与本次生成的答案一致。
@@ -55,8 +58,9 @@ type Image struct {
 // New 构造（默认 4 位纯数字；内存 store 300s 过期——单副本口径）。
 func New(read notifyport.SettingsReader) *Service {
 	return &Service{
-		store: newMemoryStore(),
-		read:  read,
+		store:       newMemoryStore(),
+		read:        read,
+		humanClient: &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
@@ -125,8 +129,28 @@ func (s *Service) VerifyScene(ctx context.Context, scene, captchaID, captchaCode
 	if !ok {
 		return errors.New("captcha.SCENE_INVALID")
 	}
-	if !s.sceneEnabled(ctx, key) {
+	enabled, err := s.sceneEnabled(ctx, key)
+	if err != nil {
+		return errHumanUnavailable
+	}
+	if !enabled {
 		return nil // 场景未启用：放行（零侵入）
+	}
+	// 后台保留独立的图形验证码；前台沿用 captcha_id/captcha_code 传递验证凭证。
+	if scene != SceneAdminLogin && s.read != nil {
+		provider, err := s.settingString(ctx, "captcha_provider")
+		if err != nil {
+			return errHumanUnavailable
+		}
+		if provider == "turnstile" {
+			return s.verifyTurnstile(ctx, captchaID, captchaCode)
+		}
+		if provider == "geetest" {
+			return s.verifyGeetest(ctx, captchaID, captchaCode)
+		}
+		if provider != "" && provider != "image" {
+			return errHumanUnavailable
+		}
 	}
 	if captchaID == "" || captchaCode == "" {
 		return ErrCaptchaRequired
@@ -140,19 +164,22 @@ func (s *Service) VerifyScene(ctx context.Context, scene, captchaID, captchaCode
 // sceneEnabled 场景开关（settings.security.captcha_*）。
 // 未入库时回退目录默认值（captcha_register/reset=true、login/order=false）——
 // 与后台表单展示一致（ListSettings 的 withDefaults 同源）。
-func (s *Service) sceneEnabled(ctx context.Context, key string) bool {
+func (s *Service) sceneEnabled(ctx context.Context, key string) (bool, error) {
 	if s.read == nil {
-		return false
+		return false, nil
 	}
 	raw, err := s.read.GetJSON(ctx, "security", key)
-	if err != nil || len(raw) == 0 || string(raw) == "null" {
-		return sceneDefault[key]
+	if err != nil {
+		return false, err
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		return sceneDefault[key], nil
 	}
 	var v bool
 	if json.Unmarshal(raw, &v) != nil {
-		return sceneDefault[key]
+		return false, errors.New("captcha.SETTINGS_INVALID")
 	}
-	return v
+	return v, nil
 }
 
 // sceneDefault 目录默认值（settings.directory security 组 Defaults 同源快照）。
@@ -170,5 +197,6 @@ func (s *Service) SceneEnabledFor(ctx context.Context, scene string) bool {
 	if !ok {
 		return false
 	}
-	return s.sceneEnabled(ctx, key)
+	enabled, _ := s.sceneEnabled(ctx, key)
+	return enabled
 }

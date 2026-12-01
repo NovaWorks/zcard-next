@@ -14,6 +14,7 @@ import {
   type RegionData,
 } from "../../../packages/shipping";
 import { newRequestId } from "../../../packages/request-id";
+import CaptchaInput from './CaptchaInput.vue';
 const dialog = ref<HTMLDialogElement>();
 const address = reactive(emptyAddress());
 const regions = ref<RegionData>({});
@@ -24,6 +25,11 @@ const uncertain = ref(false);
 const busy = ref(false);
 const error = ref("");
 const quote = ref<CreateOrderReply>();
+const verificationOpen = ref(false);
+const verificationNeeded = ref(false);
+const verificationId = ref('');
+const verificationCode = ref('');
+const captchaRef = ref<InstanceType<typeof CaptchaInput> | null>(null);
 const countries = computed(() => countryOptions(regions.value, allowed.value, localeTag.value));
 const states = computed(() => regionOptions(regions.value, address.country, localeTag.value));
 const locationFields = computed(() => addressFields(regions.value, address.country));
@@ -58,6 +64,10 @@ async function open(
   deliveryCountries?: string[],
 ): Promise<CreateOrderReply | null> {
   body.value = JSON.parse(JSON.stringify(input));
+  verificationNeeded.value = !!input.captcha_id;
+  verificationId.value = '';
+  verificationCode.value = '';
+  verificationOpen.value = true;
   needsShipping.value = deliveryCountries !== undefined;
   uncertain.value = false;
   allowed.value = deliveryCountries || [];
@@ -93,6 +103,7 @@ async function open(
 function close(result: CreateOrderReply | null = null) {
   if (busy.value || uncertain.value) return;
   dialog.value?.close();
+  verificationOpen.value = false;
   finish?.(result);
   finish = undefined;
 }
@@ -108,7 +119,8 @@ async function submit() {
   busy.value = true;
   error.value = "";
   try {
-    const input = { ...body.value, ...(needsShipping.value ? { shipping_address: { ...address } } : {}) };
+    const input = { ...body.value, ...(needsShipping.value ? { shipping_address: { ...address } } : {}),
+      ...(verificationNeeded.value ? { captcha_id: verificationId.value, captcha_code: verificationCode.value } : {}) };
     if (!quote.value) {
       const r = await quoteOrder(input);
       busy.value = false;
@@ -139,6 +151,10 @@ async function submit() {
       error.value = $t('报价已过期，请重新核算金额');
       return;
     }
+    if (!uncertain.value && verificationNeeded.value && !verificationCode.value) {
+      error.value = $t('请先完成安全验证');
+      return;
+    }
     const signature = JSON.stringify(input);
     let storageKey = "";
     let key = "";
@@ -163,9 +179,10 @@ async function submit() {
     busy.value = false;
     if (r.error) {
       error.value = r.error;
-      if (r.status === undefined || r.status >= 500) uncertain.value = true;
+      if (!/^captcha\.(REQUIRED|INVALID|UNAVAILABLE)$/.test(r.reason || '') && (r.status === undefined || r.status >= 500)) uncertain.value = true;
       else {
         uncertain.value = false;
+        captchaRef.value?.refresh();
         if (/QUOTE_(CHANGED|EXPIRED|REQUIRED)/.test(r.reason || '')) quote.value = undefined;
       }
       return;
@@ -263,6 +280,10 @@ defineExpose({ open });
         :disabled="busy || uncertain"
         @click="quote = undefined"
       > {{ $t('重新核算金额') }} </button>
+      <div v-if="verificationOpen && verificationNeeded && !uncertain" class="field">
+        <label>{{ $t('安全验证') }}</label>
+        <CaptchaInput ref="captchaRef" @update:code="verificationCode = $event" @update:captcha-id="verificationId = $event" />
+      </div>
       <button class="btn btn-primary shipping-submit" :disabled="busy || (needsShipping && !countries.length)">
         {{ busy ? $t('正在处理…') : uncertain ? $t('确认原下单结果') : quote ? (needsShipping ? $t('确认地址及金额，创建订单') : $t('确认金额，创建订单')) : (needsShipping ? $t('核算商品金额及运费') : $t('核算实际总价')) }}
       </button>

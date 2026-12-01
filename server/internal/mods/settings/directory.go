@@ -59,8 +59,10 @@ var groups = map[string]*GroupDef{
 			"category_nav_style": "分类导航样式", "default_view": "商品默认视图",
 			"per_row": "每行商品数", "per_page": "每页商品数", "sort_by": "默认排序方式",
 			"show_stock": "显示库存", "show_sales": "显示销量", "show_reviews": "显示评价",
+			"login_template": "登录页模板", "login_title": "登录页宣传标题", "login_description": "登录页宣传说明",
 		},
 		Options: map[string]map[string]string{
+			"login_template":     {"classic": "经典表单", "brand": "黑金分栏"},
 			"category_nav_style": {"list": "列表", "grid": "网格"},
 			"default_view":       {"list": "列表", "grid": "网格", "big": "大图"},
 			"sort_by": {
@@ -75,6 +77,9 @@ var groups = map[string]*GroupDef{
 			"active_theme":       nil, // Internal atomic key + revision snapshot; never editable/public.
 			"pc_template":        "classic",
 			"mobile_template":    "classic",
+			"login_template":     "classic",
+			"login_title":        "",
+			"login_description":  "",
 			"bg_image":           "",
 			"bg_image_mobile":    "",
 			"category_nav_style": "list", // list | grid
@@ -86,7 +91,7 @@ var groups = map[string]*GroupDef{
 			"show_sales":         true,
 			"show_reviews":       true,
 		},
-		PublicKeys: map[string]bool{"pc_template": true, "mobile_template": true, "bg_image": true, "bg_image_mobile": true, "category_nav_style": true, "default_view": true, "per_row": true, "per_page": true, "sort_by": true, "show_stock": true, "show_sales": true, "show_reviews": true},
+		PublicKeys: map[string]bool{"pc_template": true, "mobile_template": true, "login_template": true, "login_title": true, "login_description": true, "bg_image": true, "bg_image_mobile": true, "category_nav_style": true, "default_view": true, "per_row": true, "per_page": true, "sort_by": true, "show_stock": true, "show_sales": true, "show_reviews": true},
 	},
 	"footer": {
 		Name: "footer", Desc: "页脚",
@@ -155,28 +160,37 @@ var groups = map[string]*GroupDef{
 			"captcha_register": "注册验证码", "captcha_login": "登录验证码", "captcha_order": "下单验证码（仅游客）",
 			"captcha_reset": "重置密码验证码", "captcha_admin_login": "后台登录验证码",
 			"captcha_length": "验证码位数", "captcha_charset": "验证码字符类型",
+			"captcha_provider": "前台验证方式", "turnstile_site_key": "Turnstile Site Key", "turnstile_secret_key": "Turnstile Secret Key",
+			"geetest_captcha_id": "极验 4 验证 ID", "geetest_captcha_key": "极验 4 验证密钥",
 			"username_min_len":   "用户名最小长度",
 			"max_pending_per_ip": "单 IP 待付款订单上限", "risk_enabled": "风控拦截",
 		},
 		Options: map[string]map[string]string{
 			// 多选（数组）：勾选的通道全部可用；至少含 username 才能免验证注册
-			"register_method": {"username": "用户名", "email": "邮箱验证", "phone": "手机验证"},
-			"captcha_charset": {"digit": "纯数字", "letter": "纯字母", "mixed": "数字字母混合"},
+			"register_method":  {"username": "用户名", "email": "邮箱验证", "phone": "手机验证"},
+			"captcha_charset":  {"digit": "纯数字", "letter": "纯字母", "mixed": "数字字母混合"},
+			"captcha_provider": {"image": "图形验证码", "turnstile": "Cloudflare Turnstile 人机验证", "geetest": "极验 4（滑块 / 点选等）"},
 		},
 		Defaults: map[string]any{
-			"register_enabled":    true,
-			"register_method":     []string{"username"},
-			"captcha_register":    true,
-			"captcha_login":       false,
-			"captcha_order":       false,
-			"captcha_reset":       true,
-			"captcha_admin_login": false,
-			"captcha_length":      4,
-			"captcha_charset":     "digit",
-			"username_min_len":    3,
-			"max_pending_per_ip":  3,
-			"risk_enabled":        true,
+			"register_enabled":     true,
+			"register_method":      []string{"username"},
+			"captcha_register":     true,
+			"captcha_login":        false,
+			"captcha_order":        false,
+			"captcha_reset":        true,
+			"captcha_admin_login":  false,
+			"captcha_length":       4,
+			"captcha_charset":      "digit",
+			"captcha_provider":     "image",
+			"turnstile_site_key":   "",
+			"turnstile_secret_key": "",
+			"geetest_captcha_id":   "",
+			"geetest_captcha_key":  "",
+			"username_min_len":     3,
+			"max_pending_per_ip":   3,
+			"risk_enabled":         true,
 		},
+		SecretKeys: map[string]bool{"turnstile_secret_key": true, "geetest_captcha_key": true},
 	},
 	"ops": {
 		Name: "ops", Desc: "运维",
@@ -419,6 +433,8 @@ func init() {
 	groups["security"].PublicKeys = map[string]bool{
 		"register_enabled": true, "register_method": true,
 		"captcha_register": true, "captcha_login": true, "captcha_order": true, "captcha_reset": true,
+		"captcha_provider": true, "turnstile_site_key": true,
+		"geetest_captcha_id": true,
 	}
 }
 

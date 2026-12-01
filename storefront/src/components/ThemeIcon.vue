@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ name: 'announcement' | 'cart' | 'book' | 'grid' | 'folder' | 'trash' }>();
+defineProps<{ name: 'announcement' | 'cart' | 'book' | 'grid' | 'folder' | 'trash' | 'receipt' | 'shield' | 'eye' | 'eye-off' }>();
 </script>
 
 <template>
@@ -23,6 +23,14 @@ defineProps<{ name: 'announcement' | 'cart' | 'book' | 'grid' | 'folder' | 'tras
     <path v-else-if="name === 'folder'" d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Zm0 3h18" />
     <template v-else-if="name === 'trash'">
       <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+    </template>
+    <template v-else-if="name === 'receipt'">
+      <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 4h6m-6 4h6m-6 4h4" />
+    </template>
+    <path v-else-if="name === 'shield'" d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Zm-4 9 3 3 5-6" />
+    <template v-else-if="name === 'eye' || name === 'eye-off'">
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />
+      <path v-if="name === 'eye-off'" d="m3 3 18 18" />
     </template>
   </svg>
 </template>

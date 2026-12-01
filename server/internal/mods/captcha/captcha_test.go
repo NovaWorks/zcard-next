@@ -20,6 +20,9 @@ import (
 type fakeSettings map[string]bool
 
 func (f fakeSettings) GetJSON(_ context.Context, group, key string) ([]byte, error) {
+	if !strings.HasPrefix(key, "captcha_") || key == "captcha_provider" {
+		return nil, nil
+	}
 	if group == "security" && f[key] {
 		return []byte("true"), nil
 	}

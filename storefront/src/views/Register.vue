@@ -66,7 +66,7 @@
 
       <!-- 图形验证码（captcha_register 开启时） -->
       <div v-if="captchaCfg.register" class="field">
-        <label>{{ $t('图形验证码 *') }}</label>
+        <label>{{ $t('安全验证') }}</label>
         <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
       </div>
       <div class="field">
@@ -178,16 +178,16 @@ async function doSendCode(channel: 'email' | 'phone') {
     return;
   }
   if (captchaCfg.value.register && !captchaCode.value) {
-    error.value = $t("请先输入图形验证码");
+    error.value = $t("请先完成安全验证");
     return;
   }
   sending.value = true;
   error.value = '';
   const { error: err } = await sendRegisterCode(target, channel, captchaCfg.value.register ? { captcha_id: captchaId.value, captcha_code: captchaCode.value } : undefined);
   sending.value = false;
+  captchaRef.value?.refresh();
   if (err) {
     error.value = err;
-    captchaRef.value?.refresh();
     return;
   }
   window.alert($t("验证码已发送，请查收"));
@@ -226,7 +226,7 @@ async function submit() {
     return;
   }
   if (captchaCfg.value.register && !captchaCode.value) {
-    error.value = $t("请输入图形验证码");
+    error.value = $t("请先完成安全验证");
     return;
   }
   loading.value = true;

@@ -119,7 +119,7 @@
           <input v-model="contact" type="text" class="pd-input" :placeholder="$t('用于订单查询与售后（{0}）', [contactRequiredLabel(trade.contactRequired)])" />
         </div>
         <div v-if="isGuest && captchaCfg.order" class="pd-field">
-          <label class="pd-label">{{ $t('图形验证码') }} <span class="pd-req">*</span></label>
+          <label class="pd-label">{{ $t('安全验证') }} <span class="pd-req">*</span></label>
           <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
         </div>
         <div class="pd-field">
@@ -542,7 +542,12 @@ function validateTradeFields(requireContact = true): boolean {
 }
 
 async function buy() {
-  if (!p.value || soldOut.value || stockUnknown.value) return;
+  if (submitting.value || !p.value || soldOut.value || stockUnknown.value) return;
+  if (isGuest.value && captchaCfg.value.order && !captchaCode.value) {
+    error.value = $t('请先完成安全验证');
+    scrollToFormError();
+    return;
+  }
   if (!validQuantity(p.value, quantity.value) || (cardSelection.value && quantity.value !== 1)) {
     error.value = $t('购买数量不符合商品规则，请调整后重试');
     return;
@@ -572,8 +577,8 @@ async function buy() {
    ? {data:await shippingCheckout.value!.open(input,physicalProduct.value ? p.value.shipping_countries || [] : undefined),error:null}
    : await createOrder(input);
   submitting.value = false;
-  if (err) { error.value = err; return; }
-  if(!data)return;
+  if (err) { error.value = err; captchaRef.value?.refresh(); return; }
+  if(!data) { captchaRef.value?.refresh(); return; }
   rememberOrderPassword(data!.order_no, queryPassword.value); // 支付成功自动取货用
   router.push(`/payment/${data!.order_no}`);
 }
