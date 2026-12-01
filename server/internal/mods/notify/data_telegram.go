@@ -82,6 +82,9 @@ func telegramEnabled(cfg *TelegramConfig, event string) bool {
 	return false
 }
 func telegramTargets(cfg *TelegramConfig) []notifyport.TelegramTarget {
+	if cfg == nil {
+		return nil
+	}
 	if cfg.Targets != nil {
 		return cfg.Targets
 	}

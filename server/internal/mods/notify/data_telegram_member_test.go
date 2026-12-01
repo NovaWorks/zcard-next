@@ -221,3 +221,26 @@ func TestTelegramMemberIndependentSwitches(t *testing.T) {
 		t.Fatal("disabled notification marked sent")
 	}
 }
+
+// Fresh installations have no Telegram token/config, but still dispatch member events.
+func TestTelegramMemberWithoutConfiguration(t *testing.T) {
+	ctx := context.Background()
+	r := newNotifyRepo(t)
+	channel := NewTelegramChannel(fakeSettings{})
+	cfg, err := channel.tgConfig(ctx)
+	if err != nil || cfg != nil {
+		t.Fatalf("expected unconfigured Telegram, got %v, %v", cfg, err)
+	}
+	if len(telegramTargets(cfg)) != 0 {
+		t.Fatal("unconfigured Telegram has targets")
+	}
+	d := NewDispatcher(r, channel)
+	for _, typ := range []string{events.UserRegistered, events.RechargeSucceeded} {
+		if err := d.EnqueueTelegramMember(ctx, events.Envelope{Type: typ}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r.data.Client.NotificationLog.Query().CountX(ctx) != 0 {
+		t.Fatal("unconfigured Telegram created a delivery")
+	}
+}
