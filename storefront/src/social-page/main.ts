@@ -5,6 +5,7 @@ import "./style.css";
 import "./workspace.css";
 import { loadPublicConfig } from "../config";
 import { applyLocaleConfig } from "../i18n";
+import { initCurrency } from "../api/client";
 
 const router = createRouter({
   history: createWebHistory("/"),
@@ -46,6 +47,7 @@ const router = createRouter({
     { path: "/:slug", component: SocialPage },
   ],
 });
+void initCurrency();
 void loadPublicConfig()
   .then((config) => applyLocaleConfig(config.entries))
   .catch(() => {});

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, nextTick, ref, watch } from "vue";
-import { api, getToken, formatBaseMoney as money } from "@/api/client";
+import { api, getToken, formatBaseDecimalTotal, formatBaseMoney } from "@/api/client";
 import {
   quotePayment,
   createPayment,
@@ -19,6 +19,7 @@ import {
   socialSchema,
   socialSchemaSupported,
   type SocialSchema,
+  type SocialQuote,
 } from "@/api/social";
 import { applyLocaleConfig, t as $t, uiText } from "@/i18n";
 import { newRequestId } from "../../../packages/request-id";
@@ -120,6 +121,8 @@ const total = computed(() => {
     return 0;
   }
 });
+const money = (cents: number) => formatBaseMoney(cents, 2);
+const calculatedTotal = computed(() => formatBaseDecimalTotal(rows.value.map(row => row.calculatedAmount)));
 const paidTotal = computed(() => quoteTotal(rows.value.filter((row) => row.paid)));
 const allPaid = computed(() => rows.value.length > 0 && rows.value.every((row) => row.paid));
 const stale = computed(
@@ -385,7 +388,7 @@ function update(key: string, value: string) {
 function intent(
   productId: number,
   name: string,
-  quote: { quote_id: string; amount_cents: number; expires_at: number },
+  quote: SocialQuote,
 ): PurchaseIntent {
   const row = {
     productId,
@@ -393,6 +396,7 @@ function intent(
     quoteId: quote.quote_id,
     requestId: newRequestId(),
     amount: Number(quote.amount_cents),
+    calculatedAmount: quote.calculated_amount,
     expiresAt: Number(quote.expires_at),
     details: [] as { label: string; value: string }[],
   };
@@ -1205,7 +1209,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="service-cost" aria-live="polite" :aria-busy="quoting">
               <span
-                >{{ $t("费用")
+                >{{ $t("本次应付")
                 }}<small>{{
                   quoting
                     ? $t("正在获取最新价格…")
@@ -1215,6 +1219,9 @@ onBeforeUnmount(() => {
                 }}</small></span
               ><strong>{{ rows.length ? money(total) : "—" }}</strong>
             </div>
+            <p v-if="calculatedTotal && calculatedTotal !== money(total)" class="muted">
+              {{ $t("按量金额（结算取整前）：{0}", [calculatedTotal]) }}
+            </p>
 
             <div v-if="!loggedIn" class="service-field guest-checkout">
               <label for="guest-contact">{{ $t("下单邮箱") }}</label>
@@ -1308,6 +1315,9 @@ onBeforeUnmount(() => {
             <span>{{ $t("合计") }} · {{ rows.length }} {{ $t("条") }}</span
             ><strong>{{ money(total) }}</strong>
           </div>
+          <p v-if="calculatedTotal && calculatedTotal !== money(total)" class="muted">
+            {{ $t("按量金额（结算取整前）：{0}", [calculatedTotal]) }}
+          </p>
 
           <div v-if="!loggedIn" class="service-field guest-checkout">
             <label for="guest-contact">{{ $t("下单邮箱") }}</label>

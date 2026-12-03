@@ -9,7 +9,7 @@ export interface SocialSchema {
  quantity:{mode:'explicit'|'derived_lines'|'absent'|'range_per_event';field?:string;lines_field?:string;line_policy?:'all'|'nonempty';min?:number;max?:number;step?:number;step_base?:number;min_field?:string;max_field?:string};
  billing:{mode:string;currency:string;verified:boolean};cancel:boolean;refill:boolean;purchasable:boolean;unavailable_reason?:string;
 }
-export interface SocialQuote {quote_id:string;amount_cents:number;currency:string;expires_at:number;quantity?:number}
+export interface SocialQuote {quote_id:string;amount_cents:number;calculated_amount?:string;currency:string;expires_at:number;quantity?:number}
 export interface SocialOrder {
  state:string;phase:string;snapshot?:{version?:string|number;quantity?:number;start_count?:number;remains?:number;completed_quantity?:number;settlement_state?:string};
  paid_amount_cents:number;refunded_amount_cents:number;refund_status:string;can_cancel:boolean;can_refill:boolean;active:boolean;message?:string;

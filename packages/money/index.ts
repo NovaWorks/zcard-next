@@ -34,8 +34,25 @@ export function formatCents(value: number, precision: number, rate = '1'): strin
   const cents = BigInt(Number.isSafeInteger(value) ? value : 0);
   let exchange = { numerator: 1n, denominator: 1n };
   try { const parsed = decimalParts(rate); if (parsed.numerator > 0n) exchange = parsed; } catch { /* same-currency fallback */ }
-  const numerator = cents * exchange.numerator * 10n ** BigInt(digits);
-  const denominator = 100n * exchange.denominator;
+  return formatFraction(cents * exchange.numerator, 100n * exchange.denominator, digits);
+}
+
+// Add decimal prices before applying the configured display precision.
+export function formatDecimalTotal(values: string[], precision: number): string | undefined {
+  if (!values.length) return;
+  try {
+    const parts = values.map(decimalParts);
+    const denominator = parts.reduce((max, part) => part.denominator > max ? part.denominator : max, 1n);
+    const numerator = parts.reduce((sum, part) => sum + part.numerator * (denominator / part.denominator), 0n);
+    if (numerator <= 0n || parts.some(part => part.numerator <= 0n)) return;
+    return formatFraction(numerator, denominator, displayPrecision(precision));
+  } catch {
+    return;
+  }
+}
+
+function formatFraction(value: bigint, denominator: bigint, digits: number): string {
+  const numerator = value * 10n ** BigInt(digits);
   const abs = numerator < 0n ? -numerator : numerator;
   const rounded = (abs * 2n + denominator) / (denominator * 2n);
   const str = rounded.toString().padStart(digits + 1, '0');

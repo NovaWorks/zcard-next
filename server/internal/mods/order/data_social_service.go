@@ -164,12 +164,12 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 		return nil, errors.BadRequest("social.INVALID_QUOTE", "供货报价无效，请稍后重试")
 	}
 	pricer, ok := s.uc.StockGate.(interface {
-		PriceSocialRetail(context.Context, uint64, uint64, int64) (int64, string, error)
+		PriceSocialRetail(context.Context, uint64, uint64, *supplyport.SocialQuote) (int64, string, string, error)
 	})
 	if !ok {
 		return nil, errors.ServiceUnavailable("social.PRICING_UNAVAILABLE", "服务定价尚未配置")
 	}
-	amount, pricingRevision, e := pricer.PriceSocialRetail(ctx, p.UpstreamSourceID, p.ID, int64(quote.AmountCents))
+	amount, calculatedAmount, pricingRevision, e := pricer.PriceSocialRetail(ctx, p.UpstreamSourceID, p.ID, quote)
 	if e != nil {
 		return nil, e
 	}
@@ -212,7 +212,7 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 	if e != nil {
 		return nil, e
 	}
-	return &storefrontv1.SocialRetailQuoteReply{QuoteId: id, AmountCents: amount, Currency: "CNY", ExpiresAt: expires, Quantity: quantity}, nil
+	return &storefrontv1.SocialRetailQuoteReply{QuoteId: id, AmountCents: amount, CalculatedAmount: calculatedAmount, Currency: "CNY", ExpiresAt: expires, Quantity: quantity}, nil
 }
 func (s *StoreSocialProductService) Buy(ctx context.Context, req *storefrontv1.SocialRetailBuyRequest) (*storefrontv1.CreateOrderReply, error) {
 	uid, e := socialBuyer(ctx)

@@ -74,7 +74,7 @@ func nativePurchaseFixture(t *testing.T, n *nativeSocialClient, d *data.Data, ct
 	if e != nil || quote.AmountCents != 11 {
 		t.Fatal("exact total/FX rounding", quote, e)
 	}
-	sale, _, e := n.g.PriceSocialRetail(ctx, n.conn.ID, p.ID, int64(quote.AmountCents))
+	sale, _, _, e := n.g.PriceSocialRetail(ctx, n.conn.ID, p.ID, quote)
 	if e == nil || sale != 0 {
 		t.Fatal("legacy direct provider received a retail price", sale, e)
 	}

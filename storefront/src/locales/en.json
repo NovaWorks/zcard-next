@@ -1328,6 +1328,8 @@
   "本次服务数量由填写内容计算：{0}": "Service quantity calculated from your entries: {0}",
   "确认总价": "Confirm total price",
   "本次总价": "Total price",
+  "本次应付": "Amount due",
+  "按量金额（结算取整前）：{0}": "Calculated amount before settlement rounding: {0}",
   "已保存原购买请求，重试将继续同一订单": "Your original purchase request is saved. Retrying continues the same order.",
   "此总价已包含本次填写的服务配置": "This total includes the service configuration entered above.",
   "继续原订单": "Continue original order",

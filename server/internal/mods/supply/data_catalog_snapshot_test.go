@@ -281,3 +281,34 @@ func TestCatalogFailureMessagesAreSafeAndActionable(t *testing.T) {
 		})
 	}
 }
+
+func TestSocialDisplayPrecisionInCatalogPreview(t *testing.T) {
+	service, conn, adapterFixture := catalogFixture(t)
+	ctx := context.Background()
+	products := []adapter.Product{
+		{ID: "precise", DeliveryKind: "social_service", SocialSchema: map[string]any{
+			"version": 1, "purchasable": true, "recommended_display_precision": 5,
+			"billing": map[string]any{"mode": "quoted_total", "verified": true},
+		}},
+		{ID: "legacy", DeliveryKind: "social_service", SocialSchema: map[string]any{
+			"version": 1, "purchasable": true,
+			"billing": map[string]any{"mode": "quoted_total", "verified": true},
+		}},
+		{ID: "sms", DeliveryKind: "sms_activation"},
+	}
+	entry := &previewEntry{identity: previewIdentity(conn), byCode: map[string]adapter.Product{}}
+	category := &adminv1.PreviewCategory{Code: "services"}
+	for _, p := range products {
+		entry.byCode[p.ID] = p
+		category.Products = append(category.Products, &adminv1.PreviewProduct{Code: p.ID})
+	}
+	entry.categories = []*adminv1.PreviewCategory{category}
+	reply, err := service.pricePreview(ctx, conn, adapterFixture, entry, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := reply.Categories[0].Products
+	if rows[0].GetRecommendedDisplayPrecision() != 5 || rows[1].GetRecommendedDisplayPrecision() != 0 || rows[2].GetRecommendedDisplayPrecision() != 0 {
+		t.Fatalf("unexpected precision recommendations: %v", rows)
+	}
+}

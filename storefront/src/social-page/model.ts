@@ -50,6 +50,7 @@ export interface PurchaseIntent {
   quoteId: string;
   requestId: string;
   amount: number;
+  calculatedAmount?: string;
   expiresAt: number;
   orderNo?: string;
   channel?: string;

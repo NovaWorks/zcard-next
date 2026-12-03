@@ -38,7 +38,7 @@ func TestZCardSocialHTTPContract(t *testing.T) {
 			if !reflect.DeepEqual(parameters, in.Parameters) || in.SchemaRevision != schema.Revision {
 				t.Error("quote input changed")
 			}
-			_ = json.NewEncoder(w).Encode(supplyport.SocialQuote{QuoteID: "quote-A", ProductID: "17", SchemaRevision: schema.Revision, Parameters: parameters, AmountCents: 101, Currency: "CNY", ExpiresAt: supplyport.Integer(time.Now().Add(time.Minute).Unix())})
+			_ = json.NewEncoder(w).Encode(supplyport.SocialQuote{QuoteID: "quote-A", ProductID: "17", SchemaRevision: schema.Revision, Parameters: parameters, AmountCents: 101, CalculatedAmount: "1.006", Currency: "CNY", ExpiresAt: supplyport.Integer(time.Now().Add(time.Minute).Unix())})
 		case "/api/supply/social/orders":
 			var in supplyport.SocialPurchase
 			_ = json.Unmarshal(raw, &in)
@@ -70,7 +70,7 @@ func TestZCardSocialHTTPContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	quote, err := a.QuoteSocial(ctx, "17", parameters, "schema-17")
-	if err != nil || quote.AmountCents != 101 {
+	if err != nil || quote.AmountCents != 101 || quote.CalculatedAmount != "1.006" {
 		t.Fatal(quote, err)
 	}
 	purchase := supplyport.SocialPurchase{QuoteID: quote.QuoteID, ProductID: "17", SchemaRevision: quote.SchemaRevision, Parameters: parameters, DownstreamOrderNo: "B-request", RequiredCapability: supplyport.SocialCapability, MaxSupplyAmountCents: 101, Currency: "CNY"}

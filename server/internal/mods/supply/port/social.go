@@ -78,14 +78,15 @@ type SocialSchema struct {
 }
 
 type SocialQuote struct {
-	QuoteID        string           `json:"quote_id"`
-	ProductID      string           `json:"product_id"`
-	SchemaRevision string           `json:"schema_revision"`
-	Parameters     SocialParameters `json:"parameters"`
-	Quantity       *int64           `json:"quantity,omitempty"`
-	AmountCents    Integer          `json:"amount_cents"`
-	Currency       string           `json:"currency"`
-	ExpiresAt      Integer          `json:"expires_at"`
+	QuoteID          string           `json:"quote_id"`
+	ProductID        string           `json:"product_id"`
+	SchemaRevision   string           `json:"schema_revision"`
+	Parameters       SocialParameters `json:"parameters"`
+	Quantity         *int64           `json:"quantity,omitempty"`
+	AmountCents      Integer          `json:"amount_cents"`
+	CalculatedAmount string           `json:"calculated_amount,omitempty"` // Decimal major units before cent settlement.
+	Currency         string           `json:"currency"`
+	ExpiresAt        Integer          `json:"expires_at"`
 }
 
 type SocialPurchase struct {
@@ -194,6 +195,30 @@ type SocialClientGateway interface {
 
 type SocialProviderGateway interface {
 	OpenSocialProvider(context.Context, uint64) (SocialProvider, error)
+}
+
+// SocialQuoteDisplayPrecision reads the supplier's hint or recommends five places
+// for native quantity quotes. Exchange rates and markups can produce fractional
+// cents even if the imported rate itself has two decimal places.
+func SocialQuoteDisplayPrecision(raw map[string]any) int32 {
+	if len(raw) == 0 {
+		return 0
+	}
+	var schema struct {
+		SocialSchema
+		Recommended int32 `json:"recommended_display_precision"`
+	}
+	value, err := json.Marshal(raw)
+	if err != nil || json.Unmarshal(value, &schema) != nil || schema.Version != 1 || !schema.Purchasable || !schema.Billing.Verified {
+		return 0
+	}
+	if schema.Billing.Mode == "quoted_total" && schema.Recommended >= 3 && schema.Recommended <= 8 {
+		return schema.Recommended
+	}
+	if schema.Billing.Mode == "quantity" && schema.Billing.RateUnit > 0 && (schema.Quantity.Mode == "explicit" || schema.Quantity.Mode == "derived_lines") {
+		return 5
+	}
+	return 0
 }
 
 // SocialExactAmount retains all provider precision until the caller applies FX

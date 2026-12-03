@@ -96,7 +96,7 @@ func TestCSN19LiveImportAndQuoteReadOnly(t *testing.T) {
 		if err != nil || quote == nil || quote.AmountCents <= 0 || quote.Currency != "CNY" {
 			t.Fatal("local quote from live account price:", err)
 		}
-		amount, _, err := gateway.PriceSocialRetail(ctx, connection.ID, product.ID, int64(quote.AmountCents))
+		amount, _, _, err := gateway.PriceSocialRetail(ctx, connection.ID, product.ID, quote)
 		if err != nil || amount < int64(quote.AmountCents) {
 			t.Fatal("local retail pricing:", err)
 		}

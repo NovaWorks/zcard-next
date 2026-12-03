@@ -11,7 +11,7 @@ import {
 } from "naive-ui";
 import { previewSupplyProducts, importSupplyProducts } from "@/service/api";
 import { fetchCategories } from "@/service/api";
-import { currencyUnit, formatMoney, yuanToFen } from "@/utils/money";
+import { currencyUnit, formatMoney, getCurrency, yuanToFen } from "@/utils/money";
 
 // 上游分类节点（含商品）
 interface PreviewCategory {
@@ -23,6 +23,7 @@ interface PreviewCategory {
     code: string;
     name: string;
     product_kind?: string;
+    recommended_display_precision?: number;
     delivery_kind?: string;
     sms_product?: Record<string,string>;
     price_cents: number;
@@ -95,6 +96,18 @@ const counts = computed(() => new Map(categories.value.map(cat => [cat.code, cat
 const selectedCategories = computed(() => categories.value.filter(cat => (counts.value.get(cat.code) || 0) > 0));
 const visibleCategories = computed(() => filterGroups(categories.value, keyword.value));
 const allProducts = computed(() => categories.value.flatMap(c => c.products));
+const precisionReminder = computed(() => {
+  const currency = getCurrency();
+  const current = currency.code === "CNY" ? currency.precision : 0;
+  let count = 0, precision = 0;
+  for (const product of allProducts.value) {
+    const digits = product.recommended_display_precision ?? 0;
+    if (!selectedCodes.value.has(product.code) || product.is_locked || !Number.isInteger(digits) || digits < 3 || digits > 8 || digits <= current) continue;
+    count++;
+    precision = Math.max(precision, digits);
+  }
+  return { count, precision };
+});
 const visibleProducts = computed(() => visibleCategories.value.flatMap(c => c.products));
 const hiddenSelected = computed(() => checked.value.filter(code => !visibleProducts.value.some(p => p.code === code)).length);
 const lockedCount = computed(() => allProducts.value.filter(p => p.is_locked).length);
@@ -446,6 +459,9 @@ async function submit() {
           <NButton size="small" :disabled="!checked.length" @click="checked = []">清空选择</NButton>
           <NButton size="small" :disabled="loading" @click="rulesOpen = !rulesOpen">自动分类（{{ categoryRules.length }} 条规则）</NButton>
         </NSpace>
+        <NAlert v-if="precisionReminder.count && !loading && !previewError" type="warning" :bordered="false" role="status">
+          已选 {{ precisionReminder.count }} 件商品的报价可能包含多位小数。建议在「系统设置 → 货币 → CNY」将「小数位」设为至少 {{ precisionReminder.precision }} 位，以便买家看清不同数量的报价。此设置只影响展示，可以直接继续导入。
+        </NAlert>
         <div v-if="rulesOpen" class="classification-panel">
           <NAlert type="info" :bordered="false">按商品名称匹配，排在前面的规则优先。下方结果可逐件修改，手工选择优先；只影响本次选中商品。</NAlert>
           <div v-for="(rule, i) in categoryRules" :key="i" class="rule-row">

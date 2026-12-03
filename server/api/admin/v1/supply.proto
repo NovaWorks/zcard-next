@@ -301,6 +301,7 @@ message PreviewProductsRequest {
 }
 
 message PreviewProduct {
+  int32 recommended_display_precision = 31; // Optional quote display recommendation; zero means unavailable.
  string product_kind = 30;
   string delivery_kind = 16;
   map<string,string> sms_product = 17;

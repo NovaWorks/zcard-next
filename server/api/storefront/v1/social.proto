@@ -46,6 +46,8 @@ message SocialRetailQuoteReply {
   string currency = 3;
   int64 expires_at = 4;
   optional int64 quantity = 5;
+  // Retail calculation in major units before cent settlement, when available.
+  string calculated_amount = 6;
 }
 message SocialRetailBuyRequest {
  uint64 product_id = 1; string quote_id = 2; string request_id = 3; string page_slug = 4;

@@ -11946,6 +11946,9 @@ components:
         zcard.api.admin.v1.PreviewProduct:
             type: object
             properties:
+                recommendedDisplayPrecision:
+                    type: integer
+                    format: int32
                 productKind:
                     type: string
                 deliveryKind:
@@ -16113,6 +16116,9 @@ components:
                     type: string
                 quantity:
                     type: string
+                calculatedAmount:
+                    type: string
+                    description: Retail calculation in major units before cent settlement, when available.
         zcard.api.storefront.v1.SocialRetailQuoteRequest:
             type: object
             properties:

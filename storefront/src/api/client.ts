@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue';
 import { apiError, languageHeaders } from '@/i18n';
 import { t as $t } from '@/i18n';
-import { displayPrecision, formatCents, fromCents, toCents } from '../../../packages/money/index';
+import { displayPrecision, formatCents, formatDecimalTotal, fromCents, toCents } from '../../../packages/money/index';
 import { loadPublicConfig } from '../config';
 import { readJSON } from './read';
 // 前台 API 客户端：fetch 封装，金额一律「分」int64。
@@ -134,9 +134,17 @@ export function getCurrency(): CurrencyMeta {
   return { ...currencyMeta };
 }
 
-export function formatBaseMoney(cents: number): string {
+export function formatBaseMoney(cents: number, minPrecision = 0): string {
   const meta = getBaseCurrency();
-  const amount = formatCents(cents, meta.precision);
+  const amount = formatCents(cents, Math.max(meta.precision, minPrecision));
+  return meta.position === 'suffix' ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
+}
+
+export function formatBaseDecimalTotal(values: (string | undefined)[]): string | undefined {
+  if (!values.every((value): value is string => typeof value === 'string')) return;
+  const meta = getBaseCurrency();
+  const amount = formatDecimalTotal(values, meta.precision);
+  if (amount === undefined) return;
   return meta.position === 'suffix' ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
 }
 

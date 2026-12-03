@@ -144,14 +144,16 @@ func (x *SocialRetailQuoteRequest) GetPageSlug() string {
 }
 
 type SocialRetailQuoteReply struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	QuoteId       string                 `protobuf:"bytes,1,opt,name=quote_id,json=quoteId,proto3" json:"quote_id,omitempty"`
-	AmountCents   int64                  `protobuf:"varint,2,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
-	Currency      string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
-	ExpiresAt     int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	Quantity      *int64                 `protobuf:"varint,5,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	QuoteId     string                 `protobuf:"bytes,1,opt,name=quote_id,json=quoteId,proto3" json:"quote_id,omitempty"`
+	AmountCents int64                  `protobuf:"varint,2,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
+	Currency    string                 `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
+	ExpiresAt   int64                  `protobuf:"varint,4,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Quantity    *int64                 `protobuf:"varint,5,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
+	// Retail calculation in major units before cent settlement, when available.
+	CalculatedAmount string `protobuf:"bytes,6,opt,name=calculated_amount,json=calculatedAmount,proto3" json:"calculated_amount,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *SocialRetailQuoteReply) Reset() {
@@ -217,6 +219,13 @@ func (x *SocialRetailQuoteReply) GetQuantity() int64 {
 		return *x.Quantity
 	}
 	return 0
+}
+
+func (x *SocialRetailQuoteReply) GetCalculatedAmount() string {
+	if x != nil {
+		return x.CalculatedAmount
+	}
+	return ""
 }
 
 type SocialRetailBuyRequest struct {
@@ -790,14 +799,15 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	"\tpage_slug\x18\x04 \x01(\tR\bpageSlug\x1a=\n" +
 	"\x0fParametersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xbf\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xec\x01\n" +
 	"\x16SocialRetailQuoteReply\x12\x19\n" +
 	"\bquote_id\x18\x01 \x01(\tR\aquoteId\x12!\n" +
 	"\famount_cents\x18\x02 \x01(\x03R\vamountCents\x12\x1a\n" +
 	"\bcurrency\x18\x03 \x01(\tR\bcurrency\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x04 \x01(\x03R\texpiresAt\x12\x1f\n" +
-	"\bquantity\x18\x05 \x01(\x03H\x00R\bquantity\x88\x01\x01B\v\n" +
+	"\bquantity\x18\x05 \x01(\x03H\x00R\bquantity\x88\x01\x01\x12+\n" +
+	"\x11calculated_amount\x18\x06 \x01(\tR\x10calculatedAmountB\v\n" +
 	"\t_quantity\"\x92\x02\n" +
 	"\x16SocialRetailBuyRequest\x12\x1d\n" +
 	"\n" +

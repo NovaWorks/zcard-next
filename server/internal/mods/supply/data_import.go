@@ -23,6 +23,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/product"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/supply/adapter"
+	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	"google.golang.org/protobuf/proto"
 )
@@ -101,6 +102,9 @@ func (s *AdminSupplyService) pricePreview(ctx context.Context, conn *ent.SupplyC
 			p.CategoryProtected = protected[p.Code]
 			p.LocalCategoryId = localCats[p.Code]
 			source := entry.byCode[p.Code]
+			if source.DeliveryKind == supplyport.SocialDelivery && (conn.PriceRoundingMode == "" || string(conn.PriceRoundingMode) == RoundingNone) {
+				p.RecommendedDisplayPrecision = supplyport.SocialQuoteDisplayPrecision(source.SocialSchema)
+			}
 			p.QuoteStatus, p.CostPriceCents = "pending", -1
 			if needsQuote {
 				p.PriceCents, p.FactoryPriceCents = -1, -1

@@ -106,6 +106,8 @@ const money = (n) => "¥" + (n / 100).toFixed(2);
               "security.captcha_order": guest,
             }).map(([key, value]) => ({ key, value_json: key === "security.captcha_order" ? " " + JSON.stringify(value) + " " : JSON.stringify(value) })),
           };
+        if (api.endsWith("/currencies"))
+          data = { currencies: [{ code: "CNY", symbol: "¥", position: "prefix", precision: 5, rate_json: "1" }] };
         if (api.endsWith("/captcha/image"))
           data = {
             captcha_id: "fixture-captcha",
@@ -145,6 +147,7 @@ const money = (n) => "¥" + (n / 100).toFixed(2);
             quote_id: `quote-${quotes.length}`,
             amount_cents: Number(body.parameters.quantity) * 3,
             currency: "CNY",
+            ...(guest && body.parameters.quantity === "1000" ? { calculated_amount: "29.999996" } : {}),
             quantity: Number(body.parameters.quantity),
             expires_at: Math.floor(Date.now() / 1000) + (shortExpiry ? 2 : 300),
           };
@@ -291,6 +294,8 @@ const money = (n) => "¥" + (n / 100).toFixed(2);
           await expect(page.locator(".service-order-form .service-cost strong")).toHaveText(
             money(6000),
           );
+          // The two unrounded amounts sum to 59.999992. Display rounding happens after the sum.
+          await expect(page.getByText("按量金额（结算取整前）：¥59.99999", { exact: true })).toBeVisible();
           await page.getByRole("textbox", { name: "验证码", exact: true }).fill("1234");
         }
         await page.getByRole("button", { name: "立即购买", exact: true }).click();

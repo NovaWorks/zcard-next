@@ -1713,27 +1713,28 @@ func (x *PreviewProductsRequest) GetRefresh() bool {
 }
 
 type PreviewProduct struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	ProductKind       string                 `protobuf:"bytes,30,opt,name=product_kind,json=productKind,proto3" json:"product_kind,omitempty"`
-	DeliveryKind      string                 `protobuf:"bytes,16,opt,name=delivery_kind,json=deliveryKind,proto3" json:"delivery_kind,omitempty"`
-	SmsProduct        map[string]string      `protobuf:"bytes,17,rep,name=sms_product,json=smsProduct,proto3" json:"sms_product,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Code              string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
-	Name              string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	PriceCents        int64                  `protobuf:"varint,3,opt,name=price_cents,json=priceCents,proto3" json:"price_cents,omitempty"` // 上游价（分）
-	FactoryPriceCents int64                  `protobuf:"varint,4,opt,name=factory_price_cents,json=factoryPriceCents,proto3" json:"factory_price_cents,omitempty"`
-	CategoryCode      string                 `protobuf:"bytes,5,opt,name=category_code,json=categoryCode,proto3" json:"category_code,omitempty"`
-	CategoryName      string                 `protobuf:"bytes,6,opt,name=category_name,json=categoryName,proto3" json:"category_name,omitempty"`
-	IsActive          bool                   `protobuf:"varint,7,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
-	Stock             int32                  `protobuf:"varint,8,opt,name=stock,proto3" json:"stock,omitempty"`                                            // -1 = 无限/未知
-	AlreadyImported   bool                   `protobuf:"varint,9,opt,name=already_imported,json=alreadyImported,proto3" json:"already_imported,omitempty"` // 已存在映射（勾选导入 = 更新）
-	QuoteStatus       string                 `protobuf:"bytes,10,opt,name=quote_status,json=quoteStatus,proto3" json:"quote_status,omitempty"`             // pending | ready | failed；未确认时不能使用目录原价作为成本
-	CostPriceCents    int64                  `protobuf:"varint,11,opt,name=cost_price_cents,json=costPriceCents,proto3" json:"cost_price_cents,omitempty"` // 本地币种成本，账号单件报价乘汇率，不含加价；未知=-1
-	IsLocked          bool                   `protobuf:"varint,13,opt,name=is_locked,json=isLocked,proto3" json:"is_locked,omitempty"`
-	CategoryProtected bool                   `protobuf:"varint,14,opt,name=category_protected,json=categoryProtected,proto3" json:"category_protected,omitempty"`
-	LocalCategoryId   uint64                 `protobuf:"varint,15,opt,name=local_category_id,json=localCategoryId,proto3" json:"local_category_id,omitempty"`
-	CostIsMinimum     bool                   `protobuf:"varint,12,opt,name=cost_is_minimum,json=costIsMinimum,proto3" json:"cost_is_minimum,omitempty"` // 多规格商品显示最低规格成本
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state                       protoimpl.MessageState `protogen:"open.v1"`
+	RecommendedDisplayPrecision int32                  `protobuf:"varint,31,opt,name=recommended_display_precision,json=recommendedDisplayPrecision,proto3" json:"recommended_display_precision,omitempty"` // Optional quote display recommendation; zero means unavailable.
+	ProductKind                 string                 `protobuf:"bytes,30,opt,name=product_kind,json=productKind,proto3" json:"product_kind,omitempty"`
+	DeliveryKind                string                 `protobuf:"bytes,16,opt,name=delivery_kind,json=deliveryKind,proto3" json:"delivery_kind,omitempty"`
+	SmsProduct                  map[string]string      `protobuf:"bytes,17,rep,name=sms_product,json=smsProduct,proto3" json:"sms_product,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Code                        string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Name                        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	PriceCents                  int64                  `protobuf:"varint,3,opt,name=price_cents,json=priceCents,proto3" json:"price_cents,omitempty"` // 上游价（分）
+	FactoryPriceCents           int64                  `protobuf:"varint,4,opt,name=factory_price_cents,json=factoryPriceCents,proto3" json:"factory_price_cents,omitempty"`
+	CategoryCode                string                 `protobuf:"bytes,5,opt,name=category_code,json=categoryCode,proto3" json:"category_code,omitempty"`
+	CategoryName                string                 `protobuf:"bytes,6,opt,name=category_name,json=categoryName,proto3" json:"category_name,omitempty"`
+	IsActive                    bool                   `protobuf:"varint,7,opt,name=is_active,json=isActive,proto3" json:"is_active,omitempty"`
+	Stock                       int32                  `protobuf:"varint,8,opt,name=stock,proto3" json:"stock,omitempty"`                                            // -1 = 无限/未知
+	AlreadyImported             bool                   `protobuf:"varint,9,opt,name=already_imported,json=alreadyImported,proto3" json:"already_imported,omitempty"` // 已存在映射（勾选导入 = 更新）
+	QuoteStatus                 string                 `protobuf:"bytes,10,opt,name=quote_status,json=quoteStatus,proto3" json:"quote_status,omitempty"`             // pending | ready | failed；未确认时不能使用目录原价作为成本
+	CostPriceCents              int64                  `protobuf:"varint,11,opt,name=cost_price_cents,json=costPriceCents,proto3" json:"cost_price_cents,omitempty"` // 本地币种成本，账号单件报价乘汇率，不含加价；未知=-1
+	IsLocked                    bool                   `protobuf:"varint,13,opt,name=is_locked,json=isLocked,proto3" json:"is_locked,omitempty"`
+	CategoryProtected           bool                   `protobuf:"varint,14,opt,name=category_protected,json=categoryProtected,proto3" json:"category_protected,omitempty"`
+	LocalCategoryId             uint64                 `protobuf:"varint,15,opt,name=local_category_id,json=localCategoryId,proto3" json:"local_category_id,omitempty"`
+	CostIsMinimum               bool                   `protobuf:"varint,12,opt,name=cost_is_minimum,json=costIsMinimum,proto3" json:"cost_is_minimum,omitempty"` // 多规格商品显示最低规格成本
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *PreviewProduct) Reset() {
@@ -1764,6 +1765,13 @@ func (x *PreviewProduct) ProtoReflect() protoreflect.Message {
 // Deprecated: Use PreviewProduct.ProtoReflect.Descriptor instead.
 func (*PreviewProduct) Descriptor() ([]byte, []int) {
 	return file_admin_v1_supply_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PreviewProduct) GetRecommendedDisplayPrecision() int32 {
+	if x != nil {
+		return x.RecommendedDisplayPrecision
+	}
+	return 0
 }
 
 func (x *PreviewProduct) GetProductKind() string {
@@ -3354,8 +3362,9 @@ const file_admin_v1_supply_proto_rawDesc = "" +
 	"snapshotId\x12\x12\n" +
 	"\x04page\x18\x06 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\a \x01(\x05R\bpageSize\x12\x18\n" +
-	"\arefresh\x18\x05 \x01(\bR\arefresh\"\xfa\x05\n" +
-	"\x0ePreviewProduct\x12!\n" +
+	"\arefresh\x18\x05 \x01(\bR\arefresh\"\xbe\x06\n" +
+	"\x0ePreviewProduct\x12B\n" +
+	"\x1drecommended_display_precision\x18\x1f \x01(\x05R\x1brecommendedDisplayPrecision\x12!\n" +
 	"\fproduct_kind\x18\x1e \x01(\tR\vproductKind\x12#\n" +
 	"\rdelivery_kind\x18\x10 \x01(\tR\fdeliveryKind\x12S\n" +
 	"\vsms_product\x18\x11 \x03(\v22.zcard.api.admin.v1.PreviewProduct.SmsProductEntryR\n" +
