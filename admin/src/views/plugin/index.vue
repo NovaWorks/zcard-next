@@ -136,19 +136,31 @@ async function loadPluginPages() {
   const result = await fetchAdminPluginUI();
   uiPlugins.value = result.data?.plugins || [];
 }
-// 只有声明了设置字段的插件才显示“设置”。
-async function loadSettingsFlags() {
-  const flags: Record<string, boolean> = {};
-  if (canConfigure.value)
-    await Promise.all(
-      plugins.value
-        .filter((row) => !row.uninstalled)
-        .map(async (row) => {
-          const result = await fetchPluginSettings(row.plugin_id);
-          flags[row.plugin_id] = Boolean(result.data?.fields?.length);
-        }),
-    );
-  settingsPlugins.value = flags;
+// 只有声明了设置字段的插件才显示“设置”（需要 plugin:use 与 plugin:configure）。
+// 列表与界面清单都不带“是否有设置”，只能读设置接口：结果按“插件@安装包摘要”缓存（设置字段只随安装包变），
+// 逐个读、不阻塞列表刷新；分站上服务端回 MAIN_SITE_ONLY，第一次遇到就停止，本页不再请求。
+const settingsKnown = new Map<string, boolean>();
+let settingsMainSiteOnly = false;
+function loadSettingsFlags() {
+  const rows = plugins.value.filter((row) => !row.uninstalled);
+  const key = (row: PluginStatus) => `${row.plugin_id}@${row.desired_digest}`;
+  if (!canUse.value || !canConfigure.value || settingsMainSiteOnly) {
+    settingsPlugins.value = {};
+    return;
+  }
+  void (async () => {
+    for (const row of rows) {
+      if (settingsKnown.has(key(row))) continue;
+      const result = await fetchPluginSettings(row.plugin_id);
+      if (errorReason(result.error) === "plugin.MAIN_SITE_ONLY") {
+        settingsMainSiteOnly = true;
+        settingsPlugins.value = {};
+        return;
+      }
+      if (!result.error) settingsKnown.set(key(row), Boolean(result.data?.fields?.length));
+    }
+    settingsPlugins.value = Object.fromEntries(rows.map((row) => [row.plugin_id, settingsKnown.get(key(row)) === true]));
+  })();
 }
 // 删除已卸载插件的数据（设置与记录）；结果与卸载结果分开报告。
 async function purgeData(id: string) {
@@ -228,7 +240,8 @@ async function refresh() {
     plugins.value = result.data.plugins || [];
     managementAllowed.value = result.data.instance_management_allowed;
     loadError.value = false;
-    await Promise.all([loadPluginPages(), loadSettingsFlags()]);
+    loadSettingsFlags();
+    await loadPluginPages();
     impacts.value = {};
     driverImpacts.value = {};
     // 渠道驱动列表只用于补充提示，取不到时按空处理。
@@ -842,7 +855,7 @@ onBeforeUnmount(() => {
           {{ reasonText(reason) }}
         </NAlert>
         <NSpace
-          v-if="pagesOf(row).length || (canConfigure && settingsPlugins[row.plugin_id])"
+          v-if="pagesOf(row).length || (canUse && canConfigure && settingsPlugins[row.plugin_id])"
           align="center"
           class="mb-12px"
         >
@@ -855,7 +868,7 @@ onBeforeUnmount(() => {
             {{ $t("plugin.pagesEntry") }} · {{ page.title }}
           </NButton>
           <NButton
-            v-if="canConfigure && settingsPlugins[row.plugin_id]"
+            v-if="canUse && canConfigure && settingsPlugins[row.plugin_id]"
             data-action="settings"
             @click="settingsFor = row.plugin_id"
           >

@@ -401,20 +401,6 @@ export const fetchAdminPluginUI = () =>
 // 插件界面文件地址（同源，地址带安装包摘要）。
 export const pluginUIPath = (p: PluginUIPlugin, entry: string) =>
   `/plugin-ui/${segment(p.plugin_id)}/${p.digest}/${entry.replace(/^ui\//, "")}`;
-// 以当前管理员身份调用插件的后台接口；body 是已序列化的 JSON（只用于 POST）。
-// 响应按文本取回，由调用方解析：与前台宿主一样，非 JSON 响应报 bridge.BAD_RESPONSE。
-export const invokeAdminPluginRoute = (
-  id: string,
-  route: string,
-  method: "GET" | "POST",
-  body: string | null,
-  query: Record<string, string>,
-) =>
-  request<string, "text">({
-    url: `${root}/plugins/${segment(id)}/routes/${segment(route)}`,
-    method,
-    params: query,
-    data: method === "POST" ? body : undefined,
-    responseType: "text",
-    silentError: true,
-  });
+// 插件后台接口地址。调用不走共用的 request（见 components/plugin/route-call.ts）。
+export const adminPluginRoutePath = (id: string, route: string) =>
+  `${root}/plugins/${segment(id)}/routes/${segment(route)}`;

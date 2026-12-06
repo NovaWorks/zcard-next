@@ -5,6 +5,8 @@ var routes = {
     host.store.put({ collection: "log", key: "k" + host.store.incr("seq"), payload: { body: req.body } });
     return { body: { pong: req.body, method: req.method, query: req.query, kind: req.caller.kind, admin: req.caller.admin, headers: Object.keys(req.headers).sort(), chat: host.config.get("chatId") } };
   },
+  // 试图回 401（宿主登录态信号）：运行时按不合规回复拒绝（R24），后台也不得因此续期或登出。
+  deny: function () { return { status: 401, body: { denied: true } }; },
   stats: function () { return { body: { n: host.store.count("log") } }; }
 };
 function onConfigure(cfg) {

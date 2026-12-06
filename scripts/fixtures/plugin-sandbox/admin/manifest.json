@@ -13,6 +13,7 @@
   "entitlement": {"mode": "free"},
   "routes": [
     {"id": "ping", "audience": "bridge", "page": "panel"},
+    {"id": "deny", "audience": "bridge", "page": "panel"},
     {"id": "stats", "audience": "admin"}
   ],
   "uiPages": [

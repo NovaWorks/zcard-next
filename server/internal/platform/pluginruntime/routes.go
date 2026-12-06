@@ -202,7 +202,9 @@ func parseRouteReply(out []byte) (RouteReply, error) {
 	}
 	reply := RouteReply{Status: 200, Body: json.RawMessage("null"), Headers: map[string]string{}}
 	if v, ok := raw["status"]; ok {
-		if json.Unmarshal(v, &reply.Status) != nil || reply.Status < 100 || reply.Status > 599 {
+		// 401、407 是宿主自己的登录态信号（后台会据此续期、登出），插件不得返回；鉴权失败请用 403（裁定 R24）。
+		if json.Unmarshal(v, &reply.Status) != nil || reply.Status < 100 || reply.Status > 599 ||
+			reply.Status == 401 || reply.Status == 407 {
 			return RouteReply{}, invalid
 		}
 	}

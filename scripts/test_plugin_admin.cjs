@@ -82,8 +82,8 @@ function pack(name, official) {
   const roles = (await admin('/authz/roles')).roles;
   const support = roles.find(r => r.code === 'support');
   assert.ok(support.permissions.includes('plugin:use') && !support.permissions.includes('plugin:configure'), '客服种子：有 plugin:use，没有 plugin:configure');
-  // 自定义角色：客服的权限去掉 plugin:use（能看插件列表，但不能用插件页面）。
-  await admin('/authz/roles', { name: 'T7 只读', code: 't7reader', description: 'T7', permissions: support.permissions.filter(c => c !== 'plugin:use') });
+  // 自定义角色：客服的权限去掉 plugin:use、加上 plugin:configure（能看插件列表；没有 plugin:use 就既不能用插件页面，也看不到设置）。
+  await admin('/authz/roles', { name: 'T7 只读', code: 't7reader', description: 'T7', permissions: [...support.permissions.filter(c => c !== 'plugin:use'), 'plugin:configure'] });
   for (const [username, role] of [['t7-support', 'support'], ['t7-reader', 't7reader']])
     execFileSync(binary, ['admin', 'create', '--conf', path.join(fixture, 'conf'), '--username', username, '--password', login.password, '--role', role], { cwd: fixture, stdio: 'ignore' });
   const supportToken = await signIn('t7-support', login.password), readerToken = await signIn('t7-reader', login.password);
@@ -216,6 +216,11 @@ function pack(name, official) {
     assert.deepEqual(out.get.result.query, { q: '1' });
     assert.equal(out.stats.ok, false);
     assert.equal(out.stats.error.code, 'bridge.ROUTE_NOT_ALLOWED');
+    // R24(a)：插件回 401 被运行时当作不合规回复（503），后台不会收到 401。
+    assert.equal(out.deny.ok, false, JSON.stringify(out.deny));
+    assert.deepEqual([out.deny.error.code, out.deny.error.status], ['plugin.ROUTE_UNAVAILABLE', 503]);
+    const denyDirect = await http('/api/v1/admin/plugins/t7-admin/routes/deny', { method: 'POST', body: null, token: rootToken });
+    assert.equal(denyDirect.status, 503, denyDirect.text);
     const ctx = out.context.result;
     assert.deepEqual(ctx, { surface: 'admin', pluginId: 't7-admin', pageId: 'panel', locale: 'zh-CN', theme: { primaryColor: ctx.theme.primaryColor }, admin: { id: rootId, roleId: rootRoleId } });
     assert.match(ctx.theme.primaryColor, /^#[0-9a-f]{6}$/i);
@@ -246,6 +251,10 @@ function pack(name, official) {
     assert.equal((await http('/api/v1/admin/plugins/t7-admin/settings', { token: supportToken })).status, 403, '客服读设置 403');
     assert.equal((await http('/api/v1/admin/plugins/t7-admin/settings', { method: 'PUT', body: { values: {} }, token: supportToken })).status, 403, '客服存设置 403');
     const supportPage = await open(supportToken);
+    // R24(b)：即使网关本身对插件接口回 401，后台也不得续期或登出；插件只收到错误。
+    const refreshes = [];
+    supportPage.on('request', r => { if (new URL(r.url()).pathname.endsWith('/auth/refresh')) refreshes.push(r.url()); });
+    await supportPage.route('**/api/v1/admin/plugins/t7-admin/routes/deny', r => r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ code: 401, reason: 'UNAUTHORIZED', message: 'token expired' }) }));
     await supportPage.goto(base + ADMIN + '/plugin');
     const supportCard = card(supportPage, 't7-admin');
     await supportCard.getByRole('button', { name: '插件页面 · T7 面板', exact: true }).waitFor();
@@ -258,10 +267,23 @@ function pack(name, official) {
     const supportOut = JSON.parse(await supportFrame.locator('#results').innerText());
     assert.equal(supportOut.post.ok, true, JSON.stringify(supportOut.post));
     assert.equal(supportOut.post.result.admin.role, 'support');
+    assert.equal(supportOut.deny.ok, false, JSON.stringify(supportOut.deny));
+    assert.deepEqual([supportOut.deny.error.code, supportOut.deny.error.status], ['UNAUTHORIZED', 401]);
+    await supportPage.waitForTimeout(500);
+    assert.deepEqual(refreshes, [], '插件接口的 401 不得触发续期');
+    assert.match(supportPage.url(), /\/plugin-page\/t7-admin\/panel$/, '仍停留在插件页面');
+    assert.equal(await supportPage.evaluate(() => JSON.parse(localStorage.getItem('token'))), supportToken, '登录令牌未被清除或更换');
+    const nextCall = await supportPage.evaluate(async () => (await fetch('/api/v1/admin/auth/profile', { headers: { Authorization: 'Bearer ' + JSON.parse(localStorage.getItem('token')) } })).status);
+    assert.equal(nextCall, 200, '管理员的下一次请求照常成功');
+    await supportPage.goto(base + ADMIN + '/plugin');
+    await card(supportPage, 't7-admin').waitFor();
+    assert.doesNotMatch(supportPage.url(), /login/);
     await supportPage.context().close();
     pass('客服：插件页面可用（通道调用以客服身份执行），没有“设置”入口，读写设置接口 403');
+    pass('插件接口回 401：服务端按不合规回复拒绝（503）；网关回 401 时插件只收到 UNAUTHORIZED 错误，后台不续期、不登出，下一次请求照常');
 
     assert.equal((await http('/api/v1/admin/plugins/ui', { token: readerToken })).status, 403);
+    assert.equal((await http('/api/v1/admin/plugins/t7-admin/settings', { token: readerToken })).status, 200, '该角色有 plugin:configure，接口可读；界面仍按“没有 plugin:use 看不到设置”隐藏');
     assert.equal((await http('/api/v1/admin/plugins/t7-admin/routes/ping', { method: 'POST', body: null, token: readerToken })).status, 403);
     const readerPage = await open(readerToken);
     await readerPage.goto(base + ADMIN + '/plugin');
@@ -283,7 +305,7 @@ function pack(name, official) {
     assert.equal(await readerPage.locator('.t7-inject-marker').count(), 0);
     assert.deepEqual(injectRequests, []);
     await readerPage.context().close();
-    pass('没有 plugin:use 的自定义角色：看不到插件页面入口与设置，直链插件页面不可达（路由未注册），订单详情不加载注入，界面清单与后台接口 403');
+    pass('没有 plugin:use 的自定义角色（即使有 plugin:configure）：看不到插件页面入口与设置，直链插件页面不可达（路由未注册），订单详情不加载注入，界面清单与后台接口 403');
 
     // ---------- 卸载并勾选“同时删除插件数据” ----------
     assert.ok(rows('plugin_data', 't7-admin') > 0 && rows('plugin_records', 't7-admin') > 0);

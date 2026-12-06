@@ -211,11 +211,13 @@ func TestUndeclaredRouteRejected(t *testing.T) {
 	}
 }
 
-// 出参不合规（状态码越界、响应头不在白名单、响应过大、不是对象）一律按失败处理。
+// 出参不合规（状态码越界或为 401/407、响应头不在白名单、响应过大、不是对象）一律按失败处理。
 func TestRouteReplyValidation(t *testing.T) {
 	cases := map[string]string{
 		"status": `return {status:700}`,
 		"float":  `return {status:200.5}`,
+		"401":    `return {status:401}`, // 宿主登录态信号，插件不得返回（R24）
+		"407":    `return {status:407}`,
 		"header": `return {headers:{"set-cookie":"a=b"}}`,
 		"upper":  `return {headers:{"X-Demo":"1"}}`,
 		"crlf":   `return {headers:{"x-plugin-demo":"a\r\nb"}}`,

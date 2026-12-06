@@ -70,6 +70,8 @@
   后台宿主请求 `/api/v1/admin/plugins/{pluginId}/routes/{route}`，带后台登录态。
 - 访客标识失效（401 `plugin.VISITOR_INVALID`）时宿主自动重新签发并重试一次，页面无感知。
 - 2xx：`ok:true`，`result` 为响应 JSON；其余：`ok:false`，`error` 取服务端的 `reason`、`message` 与状态码。
+- 插件接口的回复 `status` 不得是 401 或 407（宿主的登录态信号，后台会据此续期、登出）：运行时把它当作不合规回复（503 `plugin.ROUTE_UNAVAILABLE`）。插件表示“无权”请用 403。
+- 后台宿主代发的请求不进入后台的会话续期与登出流程：即使网关本身回 401，页面也只收到 `bridge.HTTP_401`（或服务端 `reason`），后台登录态由管理员自己的下一次请求按正常流程处理。
 
 ### 2.2 `context`
 前台：
