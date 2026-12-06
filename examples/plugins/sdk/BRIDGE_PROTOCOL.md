@@ -115,6 +115,10 @@
 1. `event.source === iframe.contentWindow`，否则忽略（不看 `event.origin`，沙箱页面恒为 `"null"`）；
 2. 每个 iframe 在创建时绑定插件 ID 与页面 ID，消息里不带、也不接受插件 ID；
 3. `call` 的接口必须在该页面的 `bridge` 列表里；
-4. 回复只发给该 iframe 的 `contentWindow`，消息里不含任何令牌。
+4. 回复只发给该 iframe 的 `contentWindow`，消息里不含任何令牌；
+5. 页面自己跳转（`location` 改到别的地址，含同源其他页面）后，新文档仍在同一个 iframe 里、`event.source` 不变：
+   宿主在 iframe 第二次 `load` 时断开通道（不再响应请求、不再发事件），前台收起面板、下次打开时从入口重建，
+   后台提示重新加载。插件页面不要自己跳转；要换内容请在入口页面内切换。注意新文档在 `load` 之前发出的请求
+   仍可能被处理，这只是缩小窗口的纵深防御，不能把通道交给不受信任的页面。
 
 插件侧 SDK 应核对 `event.source === window.parent`，只处理 `proto`、`v` 匹配的消息。

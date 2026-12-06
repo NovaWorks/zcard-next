@@ -3,7 +3,8 @@
  *   - 只认绑定的这个 iframe（event.source === frame.contentWindow），不看 origin；
  *   - 插件与页面在创建时绑定，消息里不接受插件 ID；
  *   - call 只代发本页面 bridge 列表里的接口；
- *   - 回复只发给该 iframe，消息里从不放令牌。
+ *   - 回复只发给该 iframe，消息里从不放令牌；
+ *   - 页面自己跳转后（iframe 第二次 load，新文档的 event.source 不变）断开通道，交给使用方（navigated）重建。
  */
 import type { BridgeError } from "./route-call";
 
@@ -21,6 +22,8 @@ export interface BridgeHostOptions {
   setBadge: (count: number) => void;
   close: () => void;
   toast: (message: string, type: "info" | "success" | "error") => void;
+  /** 页面离开入口（iframe 第二次 load）、通道已断开后调用。 */
+  navigated?: () => void;
 }
 
 const PROTO = "zcard-bridge";
@@ -36,8 +39,11 @@ const plain = (v: unknown): v is Params => v !== null && typeof v === "object" &
 export function createBridgeHost(o: BridgeHostOptions) {
   const allowed = new Set(o.bridge);
   let inflight = 0;
+  let loads = 0;
+  let disposed = false;
 
   function post(msg: Params) {
+    if (disposed) return;
     // 沙箱页面是不透明来源，只能用 "*"；消息里从不放令牌。
     o.frame.contentWindow?.postMessage({ ...msg, proto: PROTO, v: 1 }, "*");
   }
@@ -100,7 +106,7 @@ export function createBridgeHost(o: BridgeHostOptions) {
 
   function onMessage(ev: MessageEvent) {
     const w = o.frame.contentWindow;
-    if (!w || ev.source !== w) return;
+    if (disposed || !w || ev.source !== w) return;
     const m = ev.data;
     if (!plain(m) || m.proto !== PROTO || m.kind !== "request") return;
     if (typeof m.id !== "string" || m.id === "" || m.id.length > 64) return;
@@ -130,9 +136,22 @@ export function createBridgeHost(o: BridgeHostOptions) {
     );
   }
 
+  function dispose() {
+    disposed = true;
+    window.removeEventListener("message", onMessage);
+    o.frame.removeEventListener("load", onLoad);
+  }
+  // 第一次 load 是入口页面；之后再 load 说明页面已离开入口：断开通道，交给使用方重建。
+  function onLoad() {
+    if (++loads < 2) return;
+    dispose();
+    o.navigated?.();
+  }
+
   window.addEventListener("message", onMessage);
+  o.frame.addEventListener("load", onLoad);
   return {
     emit: (event: string, data: unknown) => post({ kind: "event", event, data }),
-    dispose: () => window.removeEventListener("message", onMessage),
+    dispose,
   };
 }

@@ -23,6 +23,8 @@ const page = shallowRef<PluginUIPage>();
 const src = ref("");
 const height = ref(600);
 const frame = ref<HTMLIFrameElement>();
+// 页面自己跳离了入口：通道已断开，提示管理员重新加载（不自动重载，免得页面反复跳转形成循环）。
+const navigatedAway = ref(false);
 let host: ReturnType<typeof createBridgeHost> | undefined;
 
 const clampHeight = (h: number) => Math.min(Math.max(h, 240), 4000);
@@ -52,6 +54,9 @@ function attach() {
     setBadge: () => {},
     close: () => void router.push({ name: "plugin", query: { tab: "installed" } }),
     toast: (message, type) => window.$message?.[type](message),
+    navigated: () => {
+      navigatedAway.value = true;
+    },
   });
 }
 
@@ -59,6 +64,7 @@ function attach() {
 async function load() {
   host?.dispose();
   host = undefined;
+  navigatedAway.value = false;
   loading.value = true;
   page.value = undefined;
   const result = await fetchAdminPluginUI();
@@ -82,6 +88,10 @@ onBeforeUnmount(() => host?.dispose());
 
 <template>
   <NCard :title="page?.title || $t('route.plugin-page')" size="small" class="plugin-page-host">
+    <NAlert v-if="!loading && page && navigatedAway" type="warning" class="mb-12px" :show-icon="true">
+      {{ $t("plugin.pageNavigatedAway") }}
+      <NButton size="small" text type="primary" class="ml-8px" @click="load">{{ $t("plugin.pageReload") }}</NButton>
+    </NAlert>
     <NSpin v-if="loading" />
     <NEmpty v-else-if="!page" :description="$t('plugin.pageUnavailable')" />
     <!-- 不透明来源：不给 allow-same-origin，页面读不到后台的登录态、存储与 DOM。 -->

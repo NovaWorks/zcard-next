@@ -340,6 +340,8 @@ export default {
   pageUnavailable: "插件页面不可用：插件可能已停用、卸载，或你没有使用权限",
   injectOfficialRequired: "该插件需要官方签名，当前构建不注入（插件页面与接口不受影响）。",
   injectUnavailable: "当前不注入：{reason}",
+  pageNavigatedAway: "插件页面已离开入口，与后台的通道已断开。",
+  pageReload: "重新加载",
   settingsAction: "设置",
   settingsTitle: "{id} · 设置",
   settingsSecretSet: "已设置，留空不修改",

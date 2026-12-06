@@ -7,13 +7,18 @@
  *   o.call(route, body, method, query)  代发接口，返回 Promise：成功给响应 JSON，失败 reject {code, message, status?}
  *   o.context() 返回 context 结果（可为 Promise）
  *   o.resize(width, height) 返回实际尺寸 {width, height}；o.setBadge(count)；o.close()；o.toast(message, type)
+ *   o.navigated()  可选：页面离开入口（iframe 第二次 load）、通道已断开后调用，由使用方重建页面
+ *
+ * 页面自己跳转（location = 别的地址，含同源其他页面）后，新文档仍在同一个 iframe 里、event.source 不变：
+ * 第二次 load 时断开通道（不再响应、不再发事件），新文档用不了入口页面的通道。
  */
 function zcardBridgeHost(o) {
-  var PROTO = 'zcard-bridge', MAX_BODY = 256 * 1024, MAX_INFLIGHT = 16, inflight = 0;
+  var PROTO = 'zcard-bridge', MAX_BODY = 256 * 1024, MAX_INFLIGHT = 16, inflight = 0, loads = 0, disposed = false;
   var allowed = {};
   for (var i = 0; i < o.bridge.length; i++) allowed[o.bridge[i]] = true;
 
   function post(msg) {
+    if (disposed) return;
     var w = o.frame.contentWindow;
     msg.proto = PROTO;
     msg.v = 1;
@@ -78,7 +83,7 @@ function zcardBridgeHost(o) {
 
   function onMessage(ev) {
     // 只认绑定的这个 iframe；不看 origin（沙箱页面恒为 "null"）。
-    if (!o.frame.contentWindow || ev.source !== o.frame.contentWindow) return;
+    if (disposed || !o.frame.contentWindow || ev.source !== o.frame.contentWindow) return;
     var m = ev.data;
     if (!plain(m) || m.proto !== PROTO || m.kind !== 'request') return;
     if (typeof m.id !== 'string' || m.id === '' || m.id.length > 64) return;
@@ -101,9 +106,22 @@ function zcardBridgeHost(o) {
     Promise.resolve(result).then(function (r) { reply(true, r); }, function (e) { reply(false, e); });
   }
 
+  function dispose() {
+    disposed = true;
+    window.removeEventListener('message', onMessage);
+    o.frame.removeEventListener('load', onLoad);
+  }
+  // 第一次 load 是入口页面；之后再 load 说明页面已离开入口：断开通道，交给使用方重建。
+  function onLoad() {
+    if (++loads < 2) return;
+    dispose();
+    if (o.navigated) o.navigated();
+  }
+
   window.addEventListener('message', onMessage);
+  o.frame.addEventListener('load', onLoad);
   return {
     emit: function (event, data) { post({ kind: 'event', event: event, data: data }); },
-    dispose: function () { window.removeEventListener('message', onMessage); }
+    dispose: dispose
   };
 }

@@ -196,7 +196,7 @@ function floating(p, page) {
   s.root.appendChild(panel);
 
   var size = { width: page.width || 360, height: page.height || 520 };
-  var frame = null, channel = null;
+  var frame = null, channel = null, stale = false;
   var state = { panel: panel, close: close };
   s.panels.push(state);
 
@@ -210,6 +210,11 @@ function floating(p, page) {
   }
   function open() {
     for (var i = 0; i < s.panels.length; i++) if (s.panels[i] !== state) s.panels[i].close();
+    if (stale) { // 页面上次自己跳走了：通道已断开，丢掉旧页面，重新从入口加载
+      panel.removeChild(frame);
+      frame = channel = null;
+      stale = false;
+    }
     if (!frame) {
       frame = document.createElement('iframe');
       // 不透明来源：不给 allow-same-origin，读不到商城的 Cookie、存储与页面。
@@ -236,7 +241,9 @@ function floating(p, page) {
           badge.textContent = n > 99 ? '99+' : String(n);
         },
         close: close,
-        toast: toast
+        toast: toast,
+        // 页面离开了入口（自己跳转）：通道已断开，收起面板；下次打开时重新从入口加载。
+        navigated: function () { stale = true; close(); }
       });
       panel.appendChild(frame);
     } else {

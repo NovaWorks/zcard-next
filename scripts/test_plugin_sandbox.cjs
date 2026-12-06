@@ -207,6 +207,29 @@ function stripInjected(html) {
     assert.deepEqual(events, ['visibility:false', 'visibility:true']);
     pass('context、setBadge、resize（含上限）、toast（纯文本）、close 与重新打开（页面保留，收到 visibility 事件）');
 
+    // ---------- 终审 F6：插件页面自己跳转后，原通道不再响应；面板收起，重新打开时从入口重建 ----------
+    const hitsBeforeNav = routeHits().length;
+    await frame.evaluate(() => { location.href = location.pathname + '?navigated=1'; });
+    await panel.waitFor({ state: 'hidden' });
+    let navFrame;
+    for (let i = 0; i < 100 && !navFrame; i++) { navFrame = page.frames().find(f => f.url().includes('navigated=1')); if (!navFrame) await page.waitForTimeout(50); }
+    assert.ok(navFrame, '跳转后的页面没有加载');
+    await navFrame.waitForSelector('body[data-done="1"]');
+    const staleReply = await navFrame.evaluate(() => Promise.race([
+      window.t6.request('call', { route: 'echo', body: { after: 'navigate' } }).then(r => 'answered:' + JSON.stringify(r)),
+      window.t6.request('context', {}).then(r => 'answered:' + JSON.stringify(r)),
+      new Promise(r => setTimeout(() => r('silent'), 1500))]));
+    assert.equal(staleReply, 'silent', '跳转后的页面仍能用原通道');
+    assert.equal(routeHits().length, hitsBeforeNav, '跳转后的页面经原通道发出了接口请求');
+    await sandboxButton.click(); await panel.waitFor();
+    assert.equal(await panel.locator('iframe').count(), 1, '重新打开后应只有一个 iframe');
+    let fresh;
+    for (let i = 0; i < 100 && !fresh; i++) { fresh = page.frames().find(f => f.url().includes('/plugin-ui/t6-sandbox/') && !f.url().includes('navigated=1')); if (!fresh) await page.waitForTimeout(50); }
+    await fresh.waitForSelector('body[data-done="1"]');
+    r = await fresh.evaluate(() => window.t6.request('call', { route: 'echo', body: { again: 1 } }));
+    assert.equal(r.ok, true, JSON.stringify(r)); assert.deepEqual(r.result.echo, { again: 1 });
+    pass('插件页面自己跳转后：原通道不再响应（call、context 均无回复、不发请求），面板收起；重新打开从入口重建，通道正常');
+
     // 会员身份：Classic 主题读 zcard_token，通道请求带 Bearer，插件拿到会员 ID；消息里没有任何令牌。
     // 同时放一个失效的访客标识（如换了数据密钥）：宿主收到 401 plugin.VISITOR_INVALID 后应重新签发并重试一次。
     const staleVisitor = JSON.stringify({ token: 'stale-visitor-token', id: '0' });

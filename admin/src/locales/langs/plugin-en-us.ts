@@ -372,6 +372,8 @@ export default {
   pageUnavailable: "This plugin page is unavailable: the plugin may be disabled or uninstalled, or you lack permission to use it",
   injectOfficialRequired: "This plugin requires an official signature; this build does not inject it (its pages and routes still work).",
   injectUnavailable: "Not injected right now: {reason}",
+  pageNavigatedAway: "The plugin page navigated away from its entry; its channel to the admin has been closed.",
+  pageReload: "Reload",
   settingsAction: "Settings",
   settingsTitle: "{id} · Settings",
   settingsSecretSet: "Set. Leave blank to keep it",
