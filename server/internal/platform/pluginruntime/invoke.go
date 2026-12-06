@@ -302,11 +302,13 @@ func (r *Runtime) runDriver(parent context.Context, st *hostState, name, op stri
 	defer cancel()
 	st.ctx, st.cancel = ctx, cancel
 	if !st.probe {
-		select {
-		case p.queue <- struct{}{}:
-			defer func() { <-p.queue }()
-		default:
-			return nil, unavailable(p.name + " queue full")
+		if !admitted(parent, p) { // 宿主已用 AdmitRoute 占好排队名额时不重复占
+			select {
+			case p.queue <- struct{}{}:
+				defer func() { <-p.queue }()
+			default:
+				return nil, unavailable(p.name + " queue full")
+			}
 		}
 		select {
 		case p.workers <- struct{}{}:

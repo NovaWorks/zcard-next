@@ -49,7 +49,7 @@ type SettingsReader func(ctx context.Context, pluginID string, fields []pc.Setti
 
 // RouteSpec 返回插件声明的接口（HTTP 层据此取请求体上限）；未安装或未声明时返回 ErrRouteNotFound。
 func (m *Manager) RouteSpec(ctx context.Context, pluginID, routeID string) (pc.Route, error) {
-	manifest, err := m.manifestFor(ctx, pluginID, true)
+	manifest, err := m.routeManifest(ctx, pluginID)
 	if err != nil {
 		var ce *pc.Error
 		if errors.As(err, &ce) && ce.Detail == reasonNotInstalled {
@@ -84,7 +84,7 @@ func (m *Manager) InvokeRoute(ctx context.Context, pluginID, routeID string, in 
 		// 本切片插件接口只在主站生效；记录存储的分站列为以后分站各自配置留位置。
 		return none, fmt.Errorf("%w: main site only", ErrRouteCaller)
 	}
-	manifest, err := m.manifestFor(ctx, pluginID, true)
+	manifest, err := m.routeManifest(ctx, pluginID)
 	if err != nil {
 		var ce *pc.Error
 		if errors.As(err, &ce) && ce.Detail == reasonNotInstalled {
@@ -100,14 +100,14 @@ func (m *Manager) InvokeRoute(ctx context.Context, pluginID, routeID string, in 
 	if err != nil {
 		return none, err
 	}
-	l, err := m.coordinator.acquire(ctx, pluginID, route.Audience == pc.AudienceWebhook)
+	l, err := m.routeLease(ctx, pluginID, route.Audience == pc.AudienceWebhook)
 	if err != nil {
 		return none, err
 	}
 	defer l.Release()
 	svc := pluginruntime.HostServices{SubsiteID: tc.SubsiteID}
 	if m.records != nil {
-		svc.Store = recordStoreAdapter{m.records}
+		svc.Store = recordStoreAdapter{s: m.records, gate: m.routeDB}
 	}
 	if m.settingsReader != nil {
 		if svc.Config, svc.Secrets, err = m.settingsReader(ctx, pluginID, manifest.Settings); err != nil {
@@ -195,7 +195,12 @@ func (l *lease) invokeRoute(ctx context.Context, route pc.Route, req pluginrunti
 
 // recordStoreAdapter 把插件模块的记录存储接到运行时的 host.store：逐字段转换记录，
 // 参数不合法、超额分别以 %w 映射到 pluginruntime.ErrStoreInvalid、ErrStoreQuota，其余错误原样返回。
-type recordStoreAdapter struct{ s *RecordStore }
+// 每次操作先占插件接口的数据库名额（gate，连接池上限的一半）：等待计入调用的总时限（ctx），
+// 不计脚本预算（运行时等存储时已暂停预算、让出执行名额）；等不到时按存储超时交给脚本。
+type recordStoreAdapter struct {
+	s    *RecordStore
+	gate routeDBGate
+}
 
 var _ pluginruntime.RecordStore = recordStoreAdapter{}
 
@@ -211,19 +216,33 @@ func storeError(err error) error {
 func toRuntimeRecord(r Record) pluginruntime.Record {
 	return pluginruntime.Record{Collection: r.Collection, Key: r.Key, Ref: r.Ref, Seq: r.Seq, Payload: r.Payload, ExpiresAt: r.ExpiresAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
-func (a recordStoreAdapter) Get(ctx context.Context, pluginID string, subsiteID uint64, collection, key string) (pluginruntime.Record, bool, error) {
-	r, ok, err := a.s.Get(ctx, pluginID, subsiteID, collection, key)
-	return toRuntimeRecord(r), ok, storeError(err)
+func (a recordStoreAdapter) Get(ctx context.Context, pluginID string, subsiteID uint64, collection, key string) (r pluginruntime.Record, ok bool, err error) {
+	err = a.gate.do(ctx, func() error {
+		var rec Record
+		rec, ok, err = a.s.Get(ctx, pluginID, subsiteID, collection, key)
+		r = toRuntimeRecord(rec)
+		return err
+	})
+	return r, ok, storeError(err)
 }
 func (a recordStoreAdapter) Put(ctx context.Context, pluginID string, subsiteID uint64, r pluginruntime.Record) error {
-	return storeError(a.s.Put(ctx, pluginID, subsiteID, Record{Collection: r.Collection, Key: r.Key, Ref: r.Ref, Seq: r.Seq, Payload: r.Payload, ExpiresAt: r.ExpiresAt}))
+	return storeError(a.gate.do(ctx, func() error {
+		return a.s.Put(ctx, pluginID, subsiteID, Record{Collection: r.Collection, Key: r.Key, Ref: r.Ref, Seq: r.Seq, Payload: r.Payload, ExpiresAt: r.ExpiresAt})
+	}))
 }
-func (a recordStoreAdapter) Delete(ctx context.Context, pluginID string, subsiteID uint64, collection, key string) (bool, error) {
-	ok, err := a.s.Delete(ctx, pluginID, subsiteID, collection, key)
+func (a recordStoreAdapter) Delete(ctx context.Context, pluginID string, subsiteID uint64, collection, key string) (ok bool, err error) {
+	err = a.gate.do(ctx, func() error {
+		ok, err = a.s.Delete(ctx, pluginID, subsiteID, collection, key)
+		return err
+	})
 	return ok, storeError(err)
 }
 func (a recordStoreAdapter) List(ctx context.Context, pluginID string, subsiteID uint64, collection, ref string, afterSeq int64, limit int) ([]pluginruntime.Record, error) {
-	rs, err := a.s.List(ctx, pluginID, subsiteID, collection, ref, afterSeq, limit)
+	var rs []Record
+	err := a.gate.do(ctx, func() (err error) {
+		rs, err = a.s.List(ctx, pluginID, subsiteID, collection, ref, afterSeq, limit)
+		return err
+	})
 	if err != nil {
 		return nil, storeError(err)
 	}
@@ -233,12 +252,18 @@ func (a recordStoreAdapter) List(ctx context.Context, pluginID string, subsiteID
 	}
 	return out, nil
 }
-func (a recordStoreAdapter) Count(ctx context.Context, pluginID string, subsiteID uint64, collection string) (int64, error) {
-	n, err := a.s.Count(ctx, pluginID, subsiteID, collection)
+func (a recordStoreAdapter) Count(ctx context.Context, pluginID string, subsiteID uint64, collection string) (n int64, err error) {
+	err = a.gate.do(ctx, func() error {
+		n, err = a.s.Count(ctx, pluginID, subsiteID, collection)
+		return err
+	})
 	return n, storeError(err)
 }
-func (a recordStoreAdapter) Incr(ctx context.Context, pluginID string, subsiteID uint64, counter string) (int64, error) {
-	n, err := a.s.Incr(ctx, pluginID, subsiteID, counter)
+func (a recordStoreAdapter) Incr(ctx context.Context, pluginID string, subsiteID uint64, counter string) (n int64, err error) {
+	err = a.gate.do(ctx, func() error {
+		n, err = a.s.Incr(ctx, pluginID, subsiteID, counter)
+		return err
+	})
 	return n, storeError(err)
 }
 

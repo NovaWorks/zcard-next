@@ -64,6 +64,9 @@ func settingsAAD(pluginID, key string) []byte {
 // loadSettings 读设置行；代次没变时用缓存的解密结果，变了（保存过、删除后重建）才重新解密。
 // 解不开的敏感值（数据密钥换了）按未设置处理，只记日志、不报错（凭据降级为空，提示重填）。
 func (m *Manager) loadSettings(ctx context.Context, pluginID string) (decodedSettings, error) {
+	m.settingsCacheMu.Lock()
+	gen := m.settingsGen
+	m.settingsCacheMu.Unlock()
 	s, err := m.repo.readSettings(ctx, pluginID)
 	if err != nil {
 		return decodedSettings{}, err
@@ -87,7 +90,9 @@ func (m *Manager) loadSettings(ctx context.Context, pluginID string) (decodedSet
 		d.secrets[k] = string(plain)
 	}
 	m.settingsCacheMu.Lock()
-	m.settingsCache[pluginID] = d
+	if m.settingsGen == gen { // 读的期间作废过（保存、删除）：不写回可能过时的结果
+		m.settingsCache[pluginID] = d
+	}
 	m.settingsCacheMu.Unlock()
 	return d, nil
 }
@@ -116,9 +121,10 @@ func effectiveConfig(fields []pc.SettingField, d decodedSettings) (json.RawMessa
 	return raw, secrets
 }
 
-// routeSettings 是接到插件接口上的 SettingsReader：每次调用读一次设置行，代次没变时不重新解密。
+// routeSettings 是接到插件接口上的 SettingsReader：用进程内缓存的设置（见 cachedRouteSettings），
+// 正常路径不查库；缓存只在保存设置、删除数据、插件发布时作废。
 func (m *Manager) routeSettings(ctx context.Context, pluginID string, fields []pc.SettingField) (json.RawMessage, []string, error) {
-	d, err := m.loadSettings(ctx, pluginID)
+	d, err := m.cachedRouteSettings(ctx, pluginID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -199,7 +205,7 @@ func (m *Manager) SaveSettings(ctx context.Context, pluginID string, values map[
 	svc := pluginruntime.HostServices{SubsiteID: 0}
 	svc.Config, svc.Secrets = effectiveConfig(fields, next)
 	if m.records != nil {
-		svc.Store = recordStoreAdapter{m.records}
+		svc.Store = recordStoreAdapter{s: m.records, gate: m.routeDB}
 	}
 	if svc.SiteURL, err = m.repo.siteURL(ctx); err != nil {
 		return SettingsView{}, err
@@ -218,7 +224,9 @@ func (m *Manager) SaveSettings(ctx context.Context, pluginID string, values map[
 	if err = m.configure(ctx, art, svc); err != nil {
 		return SettingsView{}, err
 	}
-	if next.revision, err = m.repo.writeSettings(ctx, pluginID, old.revision, payload); err != nil {
+	next.revision, err = m.repo.writeSettings(ctx, pluginID, old.revision, payload)
+	m.invalidateSettings(pluginID) // 写失败也作废：下一次插件接口调用重新读库
+	if err != nil {
 		return SettingsView{}, err
 	}
 	if m.repo.audit != nil {
@@ -417,12 +425,11 @@ func (m *Manager) PurgeData(ctx context.Context, pluginID string, a port.Actor) 
 			return err
 		}
 	}
-	if err = m.repo.deleteSettings(ctx, pluginID); err != nil {
+	err = m.repo.deleteSettings(ctx, pluginID)
+	m.invalidateSettings(pluginID)
+	if err != nil {
 		return err
 	}
-	m.settingsCacheMu.Lock()
-	delete(m.settingsCache, pluginID)
-	m.settingsCacheMu.Unlock()
 	if m.repo.audit != nil {
 		m.repo.audit.Security(ctx, auditport.SecurityEntry{ActorType: actorType(a), ActorID: a.AdminID, Action: "plugin.data_purged",
 			Metadata: map[string]any{"plugin_id": pluginID}})

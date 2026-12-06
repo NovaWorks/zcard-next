@@ -351,7 +351,7 @@ func TestRecordStoreAdapter(t *testing.T) {
 	eachDriverDatabase(t, func(t *testing.T, d *data.Data, ctx context.Context, _ string) {
 		s := NewRecordStore(d)
 		s.MaxRecords = 2
-		a := recordStoreAdapter{s}
+		a := recordStoreAdapter{s: s}
 		id := uniqueDriverID("ad")
 		exp := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
 		if err := a.Put(ctx, id, 0, rt.Record{Collection: "c", Key: "k", Ref: "r", Seq: 5, Payload: json.RawMessage(`{"a":1}`), ExpiresAt: &exp}); err != nil {

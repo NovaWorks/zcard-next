@@ -65,14 +65,20 @@ type Manager struct {
 	// settingsCache 按（行 ID，代次）缓存解密后的设置，键是插件 ID。
 	settingsCacheMu sync.Mutex
 	settingsCache   map[string]decodedSettings
+	settingsGen     uint64 // 每次作废设置缓存加一（持有 settingsCacheMu），作废前开始的读取不写回
+	// routeDB 是插件接口占用数据库连接的名额（连接池上限的一半）；没有数据库时为 nil。
+	routeDB routeDBGate
+	// routeView 缓存插件接口路径上需要查库的判定（没有正常运行时的插件的清单与拒绝原因）。
+	routeView *routeView
 }
 
 func NewManager(repo *Repo, packages port.PackageStore, loader port.RuntimeLoader) *Manager {
 	m := &Manager{repo: repo, packages: packages, loader: loader, coordinator: repo.coordinator,
-		pkgCache: newPackageCache(), settingsCache: map[string]decodedSettings{}}
+		pkgCache: newPackageCache(), settingsCache: map[string]decodedSettings{}, routeView: newRouteView()}
 	if repo.data != nil {
 		m.records = NewRecordStore(repo.data)
 		m.settingsReader = m.routeSettings
+		m.routeDB = newRouteDBGate(repo.data.DB.Stats().MaxOpenConnections)
 	}
 	repo.coordinator.licenseCheck = m.runtimeLicenseOK
 	repo.coordinator.driverDecision = m.driverDecisionLocked
@@ -261,6 +267,7 @@ func (m *Manager) Operate(ctx context.Context, c Command) (Operation, error) {
 	}
 	cd.pending[c.PluginID] = true
 	closeOld = cd.publishLocked(c.PluginID, op.TargetGeneration, prepared)
+	m.invalidateSettings(c.PluginID)
 	op.Phase = port.PhasePublished
 	if err = m.repo.confirm(ctx, op); err != nil {
 		return op, contractError(pc.Unavailable, "target published; persistence reconciliation pending")
@@ -427,6 +434,7 @@ func (m *Manager) reconcileLocked(ctx context.Context, id string) (Operation, er
 	if old := m.coordinator.publishLocked(id, state.State.DesiredGeneration, rt); old != nil {
 		_ = old.Close()
 	}
+	m.invalidateSettings(id)
 	op.TargetGeneration = state.State.DesiredGeneration
 	op.Phase = port.PhasePublished
 	if err = m.repo.confirm(ctx, op); err != nil {

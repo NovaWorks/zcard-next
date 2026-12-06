@@ -37,6 +37,15 @@ type Coordinator struct {
 	recoveryFailures map[string]int
 	// purging 标记正在删除数据的插件：期间拒绝该插件的生命周期操作（重新安装等），免得新数据被一并删掉。
 	purging map[string]bool
+	// epoch 每次发布加一；插件接口路径上按它作废查库得来的判定缓存（Manager.routeView）。
+	epoch uint64
+}
+
+// currentEpoch 返回当前的发布代次。
+func (c *Coordinator) currentEpoch() uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.epoch
 }
 
 func NewCoordinator() *Coordinator {
@@ -219,6 +228,7 @@ func (c *Coordinator) retireLocked(slot *runtimeSlot) port.PreparedRuntime {
 // （运行时的 Close 只是置一个标志，不做慢操作），以保持返回值与现有调用方一致。
 func (c *Coordinator) publishLocked(id string, generation uint64, rt port.PreparedRuntime) port.PreparedRuntime {
 	c.observed[id] = generation
+	c.epoch++
 	if r := c.restricted[id]; r != nil {
 		delete(c.restricted, id)
 		if v := c.retireLocked(r); v != nil {

@@ -94,6 +94,10 @@ func (s *AdminPluginService) routeHTTP(entry RouteEntry) khttp.HandlerFunc {
 
 // invokeRouteHTTP 认定调用方（后台：管理员；前台：访客标识，另有用户登录态时带会员；webhook：无身份），
 // 按“插件 + 接口 + 调用方”限流，按接口声明的上限读请求体，再交给 Manager.InvokeRoute。
+//
+// 顺序保证被拒绝的请求不碰数据库（终审 F2）：限流（内存）→ 读请求体（全局上限）→ 占插件接口排队名额 →
+// 接口声明（有运行时时只读内存）→ 调用方与请求体上限 → 调用。前台调用方在限流前只验访客令牌（只算签名）：
+// 带有效访客标识的按访客计，其余（webhook、缺少或无效的访客标识）按来源 IP 计。
 func (s *AdminPluginService) invokeRouteHTTP(ctx context.Context, c khttp.Context, entry RouteEntry, pluginID, routeID string) (any, error) {
 	if s.manager.coordinator.readOnly {
 		return nil, errRouteUnavailable
@@ -101,6 +105,7 @@ func (s *AdminPluginService) invokeRouteHTTP(ctx context.Context, c khttp.Contex
 	req := c.Request()
 	var caller pluginruntime.Caller
 	var who string
+	var visitorErr error
 	if entry == RouteEntryAdmin {
 		a, err := s.authorize(ctx, permPluginUse, false, false)
 		if err != nil {
@@ -112,29 +117,37 @@ func (s *AdminPluginService) invokeRouteHTTP(ctx context.Context, c khttp.Contex
 		}
 		caller = pluginruntime.Caller{Kind: pluginruntime.CallerAdmin, Admin: &pluginruntime.Admin{ID: a.AdminID, Role: role}}
 		who = "admin:" + strconv.FormatUint(a.AdminID, 10)
-	}
-	route, err := s.manager.RouteSpec(ctx, pluginID, routeID)
-	if err != nil {
-		return nil, routeAPIError(pluginID, routeID, err)
-	}
-	webhook := route.Audience == pc.AudienceWebhook
-	if entry == RouteEntryPublic {
-		if webhook {
-			who = "ip:" + routeClientIP(req)
-		} else {
-			if caller, err = s.storefrontCaller(ctx, req); err != nil {
-				return nil, err
-			}
-			who = "visitor:" + caller.VisitorID
-		}
+	} else if caller, visitorErr = s.storefrontCaller(ctx, req); visitorErr == nil {
+		who = "visitor:" + caller.VisitorID
+	} else {
+		who = "ip:" + routeClientIP(req)
 	}
 	if !s.routeLimit.allow(pluginID + "\n" + routeID + "\n" + who) {
 		c.Response().Header().Set("Retry-After", "1")
 		return nil, errRateLimited
 	}
-	body, err := readRouteBody(c.Response(), req, route.BodyLimit())
+	body, err := readRouteBody(c.Response(), req, pc.MaxRouteBodyBytes)
 	if err != nil {
 		return nil, err
+	}
+	ctx, release, err := s.manager.admitRoute(ctx)
+	if err != nil {
+		return nil, routeAPIError(pluginID, routeID, err)
+	}
+	defer release()
+	route, err := s.manager.RouteSpec(ctx, pluginID, routeID)
+	if err != nil {
+		return nil, routeAPIError(pluginID, routeID, err)
+	}
+	if entry == RouteEntryPublic {
+		if route.Audience == pc.AudienceWebhook {
+			caller = pluginruntime.Caller{} // webhook 不带登录身份（InvokeRoute 也会丢弃）
+		} else if visitorErr != nil {
+			return nil, visitorErr
+		}
+	}
+	if len(body) > route.BodyLimit() {
+		return nil, errRouteBodyTooLarge
 	}
 	reply, err := s.manager.InvokeRoute(ctx, pluginID, routeID, RouteInvocation{
 		Entry: entry, Caller: caller, Method: req.Method,
@@ -148,6 +161,7 @@ func (s *AdminPluginService) invokeRouteHTTP(ctx context.Context, c khttp.Contex
 
 // storefrontCaller 从 X-Zcard-Visitor 取访客；带有效的用户登录态（userAuthMiddleware 已解析）时另带会员，
 // 是否交给脚本由 Manager 按清单的 storefront:member:read 决定。会员昵称用登录名（用户表没有单独的昵称）。
+// 只验签名，不查库。
 func (s *AdminPluginService) storefrontCaller(ctx context.Context, req *http.Request) (pluginruntime.Caller, error) {
 	box := s.manager.bindingBox
 	if box == nil {
@@ -168,7 +182,10 @@ func (s *AdminPluginService) storefrontCaller(ctx context.Context, req *http.Req
 	return caller, nil
 }
 
-// readRouteBody 按接口声明的上限读请求体：超限 413；只收 JSON；GET 不带请求体；空请求体交给脚本 null。
+var errRouteBodyTooLarge = errors.New(http.StatusRequestEntityTooLarge, "plugin.ROUTE_BODY_TOO_LARGE", "请求内容超过大小限制")
+
+// readRouteBody 按上限读请求体：超限 413；只收 JSON；GET 不带请求体；空请求体交给脚本 null。
+// 调用方先按插件接口的总上限读（此时还不知道接口声明），取到接口声明后再按声明的上限比较。
 func readRouteBody(w http.ResponseWriter, req *http.Request, limit int) (json.RawMessage, error) {
 	if req.Body == nil {
 		return nil, nil
@@ -177,7 +194,7 @@ func readRouteBody(w http.ResponseWriter, req *http.Request, limit int) (json.Ra
 	var tooLarge *http.MaxBytesError
 	switch {
 	case stderrors.As(err, &tooLarge):
-		return nil, errors.New(http.StatusRequestEntityTooLarge, "plugin.ROUTE_BODY_TOO_LARGE", "请求内容超过大小限制")
+		return nil, errRouteBodyTooLarge
 	case err != nil:
 		return nil, errors.BadRequest("plugin.ROUTE_BODY_INVALID", "请求内容读取失败")
 	case len(raw) == 0:
