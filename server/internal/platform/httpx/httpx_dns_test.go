@@ -41,14 +41,14 @@ func TestSafeClientBlocksDNSRebindingBeforeRequest(t *testing.T) {
 		return []net.IPAddr{{IP: net.ParseIP(ip)}}, nil
 	}
 	// The same check used by ValidateURL initially sees a public address.
-	if _, err := (&safeTransport{lookup: lookup}).addresses(context.Background(), "supplier.example", "", false); err != nil {
+	if _, err := resolveHost(context.Background(), "supplier.example", lookup); err != nil {
 		t.Fatal(err)
 	}
 	client := NewSafeClient(time.Second)
-	transport := client.Transport.(*safeTransport).base
+	transport := client.Transport.(*http.Transport)
 	defer transport.CloseIdleConnections()
 	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		return testSafeDialContext(ctx, network, addr, lookup, func(ctx context.Context, network, addr string) (net.Conn, error) {
+		return safeDialContext(ctx, network, addr, lookup, func(ctx context.Context, network, addr string) (net.Conn, error) {
 			dials.Add(1)
 			return (&net.Dialer{}).DialContext(ctx, network, strings.TrimPrefix(srv.URL, "http://"))
 		})
@@ -64,11 +64,15 @@ func TestSafeClientBlocksDNSRebindingBeforeRequest(t *testing.T) {
 }
 
 func TestSafeDialRejectsEntireMixedDNSAnswer(t *testing.T) {
+	forEachSafeDialer(t, testSafeDialRejectsEntireMixedDNSAnswer)
+}
+
+func testSafeDialRejectsEntireMixedDNSAnswer(t *testing.T, safeDialContext safeDialFunc) {
 	disallowPrivateForTest(t)
 	for _, private := range []string{"10.0.0.1", "169.254.169.254", "::1", "::ffff:192.168.0.1"} {
 		t.Run(private, func(t *testing.T) {
 			dials := 0
-			_, err := testSafeDialContext(context.Background(), "tcp", "supplier.example:443",
+			_, err := safeDialContext(context.Background(), "tcp", "supplier.example:443",
 				func(context.Context, string) ([]net.IPAddr, error) {
 					return []net.IPAddr{{IP: net.ParseIP("8.8.8.8")}, {IP: net.ParseIP(private)}}, nil
 				}, func(context.Context, string, string) (net.Conn, error) {
@@ -84,6 +88,10 @@ func TestSafeDialRejectsEntireMixedDNSAnswer(t *testing.T) {
 }
 
 func TestSafeDialPinsIPsAndFallsBackWithinTimeout(t *testing.T) {
+	forEachSafeDialer(t, testSafeDialPinsIPsAndFallsBackWithinTimeout)
+}
+
+func testSafeDialPinsIPsAndFallsBackWithinTimeout(t *testing.T, safeDialContext safeDialFunc) {
 	disallowPrivateForTest(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
@@ -92,7 +100,7 @@ func TestSafeDialPinsIPsAndFallsBackWithinTimeout(t *testing.T) {
 	peer, expected := net.Pipe()
 	defer peer.Close()
 	defer expected.Close()
-	conn, err := testSafeDialContext(ctx, "tcp4", "supplier.example:443",
+	conn, err := safeDialContext(ctx, "tcp4", "supplier.example:443",
 		func(context.Context, string) ([]net.IPAddr, error) {
 			lookups++
 			return []net.IPAddr{{IP: net.ParseIP("2606:4700::1111")}, {IP: net.ParseIP("8.8.8.8")}, {IP: net.ParseIP("1.1.1.1")}}, nil
@@ -116,12 +124,17 @@ func TestSafeDialPinsIPsAndFallsBackWithinTimeout(t *testing.T) {
 }
 
 func TestSafeDialUsesCallerContextAndPrivateOverride(t *testing.T) {
+	forEachSafeDialer(t, testSafeDialUsesCallerContextAndPrivateOverride)
+}
+
+func testSafeDialUsesCallerContextAndPrivateOverride(t *testing.T, safeDialContext safeDialFunc) {
 	disallowPrivateForTest(t)
-	ctx, cancel := context.WithCancel(context.Background())
+	type callerKey struct{}
+	ctx, cancel := context.WithCancel(context.WithValue(context.Background(), callerKey{}, "caller"))
 	cancel()
-	_, err := testSafeDialContext(ctx, "tcp", "supplier.example:443",
+	_, err := safeDialContext(ctx, "tcp", "supplier.example:443",
 		func(got context.Context, host string) ([]net.IPAddr, error) {
-			if got.Err() != context.Canceled {
+			if got.Value(callerKey{}) != "caller" || got.Err() == nil {
 				t.Fatal("resolver did not receive the caller context")
 			}
 			return nil, got.Err()
@@ -137,7 +150,7 @@ func TestSafeDialUsesCallerContextAndPrivateOverride(t *testing.T) {
 	peer, expected := net.Pipe()
 	defer peer.Close()
 	defer expected.Close()
-	conn, err := testSafeDialContext(context.Background(), "tcp", "dev.example:9000",
+	conn, err := safeDialContext(context.Background(), "tcp", "dev.example:9000",
 		func(context.Context, string) ([]net.IPAddr, error) {
 			return []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}}, nil
 		}, func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -152,12 +165,16 @@ func TestSafeDialUsesCallerContextAndPrivateOverride(t *testing.T) {
 }
 
 func TestSafeDialIPv6UnreachableFallsBackToIPv4(t *testing.T) {
+	forEachSafeDialer(t, testSafeDialIPv6UnreachableFallsBackToIPv4)
+}
+
+func testSafeDialIPv6UnreachableFallsBackToIPv4(t *testing.T, safeDialContext safeDialFunc) {
 	disallowPrivateForTest(t)
 	peer, expected := net.Pipe()
 	defer peer.Close()
 	defer expected.Close()
 	var addresses []string
-	conn, err := testSafeDialContext(context.Background(), "tcp", "supplier.example:443",
+	conn, err := safeDialContext(context.Background(), "tcp", "supplier.example:443",
 		func(context.Context, string) ([]net.IPAddr, error) {
 			return []net.IPAddr{{IP: net.ParseIP("2606:4700::1111")}, {IP: net.ParseIP("8.8.8.8")}}, nil
 		}, func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -190,11 +207,11 @@ func TestSafeDialPreservesTLSHostname(t *testing.T) {
 	roots := x509.NewCertPool()
 	roots.AddCert(srv.Certificate())
 	client := NewSafeClient(time.Second)
-	transport := client.Transport.(*safeTransport).base
+	transport := client.Transport.(*http.Transport)
 	defer transport.CloseIdleConnections()
 	transport.TLSClientConfig = &tls.Config{RootCAs: roots}
 	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		return testSafeDialContext(ctx, network, addr, func(context.Context, string) ([]net.IPAddr, error) {
+		return safeDialContext(ctx, network, addr, func(context.Context, string) ([]net.IPAddr, error) {
 			return []net.IPAddr{{IP: net.ParseIP("8.8.8.8")}}, nil
 		}, func(ctx context.Context, network, addr string) (net.Conn, error) {
 			if addr != net.JoinHostPort("8.8.8.8", port) {
@@ -217,8 +234,15 @@ func TestSafeDialPreservesTLSHostname(t *testing.T) {
 	}
 }
 
-// Route upstream fallback vectors through the private market transport so its
-// stricter URL, IP ranges, download limits and redirect rules remain in use.
-func testSafeDialContext(ctx context.Context, network, addr string, lookup ipResolver, dial func(context.Context, string, string) (net.Conn, error)) (net.Conn, error) {
-	return (&safeTransport{lookup: lookup, legacyPrivate: allowPrivate}).dial(ctx, network, addr, dial)
+type safeDialFunc func(context.Context, string, string, lookupIPAddrFunc, dialContextFunc) (net.Conn, error)
+
+// forEachSafeDialer 同一组拨号向量分别跑 NewSafeClient 的拨号路径与 NewClient/NewSafeClientWith 的严格传输层，
+// 两条路径的地址校验、钉 IP 与回退行为必须一致。
+func forEachSafeDialer(t *testing.T, run func(*testing.T, safeDialFunc)) {
+	t.Run("NewSafeClient", func(t *testing.T) { run(t, safeDialContext) })
+	t.Run("严格传输层", func(t *testing.T) {
+		run(t, func(ctx context.Context, network, addr string, lookup lookupIPAddrFunc, dial dialContextFunc) (net.Conn, error) {
+			return (&safeTransport{lookup: ipResolver(lookup), legacyPrivate: allowPrivate}).dial(ctx, network, addr, dial)
+		})
+	})
 }

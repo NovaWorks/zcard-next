@@ -1,9 +1,16 @@
 package httpx
 
 import (
+	"bytes"
+	"errors"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestValidateURLBlocksPrivate(t *testing.T) {
@@ -54,5 +61,60 @@ func TestIsPrivateIP(t *testing.T) {
 		if IsPrivateIP(net.ParseIP(ip)) {
 			t.Errorf("%s 不应判定为私有段", ip)
 		}
+	}
+}
+
+// NewSafeClient 保持 v1.2.144 行为：跟随至多 9 跳重定向（第 10 跳拒绝）、不限响应体大小；
+// 5 跳重定向与响应体上限只属于 NewClient/NewSafeClientWith。
+func TestNewSafeClientKeepsLegacyRedirectAndBodyLimits(t *testing.T) {
+	old := allowPrivate
+	allowPrivate = true // 测试服务器在回环地址
+	t.Cleanup(func() { allowPrivate = old })
+	const big = 33 << 20 // 超过严格客户端的 32MiB
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/big" {
+			chunk := bytes.Repeat([]byte("x"), 1<<20)
+			for i := 0; i < big>>20; i++ {
+				_, _ = w.Write(chunk)
+			}
+			return
+		}
+		n, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/r/"))
+		if n > 0 {
+			http.Redirect(w, r, "/r/"+strconv.Itoa(n-1), http.StatusFound)
+			return
+		}
+		_, _ = io.WriteString(w, "ok")
+	}))
+	defer srv.Close()
+
+	get := func(c *http.Client, path string) (int64, error) {
+		resp, err := c.Get(srv.URL + path)
+		if err != nil {
+			return 0, err
+		}
+		defer resp.Body.Close()
+		return io.Copy(io.Discard, resp.Body)
+	}
+	legacy := NewSafeClient(30 * time.Second)
+	if _, err := get(legacy, "/r/9"); err != nil {
+		t.Fatalf("NewSafeClient 应跟随 9 跳重定向: %v", err)
+	}
+	if _, err := get(legacy, "/r/10"); err == nil {
+		t.Fatal("NewSafeClient 第 10 跳重定向应拒绝")
+	}
+	if n, err := get(legacy, "/big"); err != nil || n != big {
+		t.Fatalf("NewSafeClient 不应限制响应体大小: n=%d err=%v", n, err)
+	}
+
+	strict, err := NewSafeClientWith(Options{Timeout: 30 * time.Second, MaxResponseBytes: 32 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := get(strict, "/r/6"); err == nil {
+		t.Fatal("严格客户端应在 5 跳后拒绝重定向")
+	}
+	if _, err := get(strict, "/big"); !errors.Is(err, ErrResponseTooLarge) {
+		t.Fatalf("严格客户端应拒绝超过 32MiB 的响应体: %v", err)
 	}
 }
