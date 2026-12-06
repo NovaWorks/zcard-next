@@ -195,10 +195,11 @@ func TestRouteHTTPCallers(t *testing.T) {
 	// webhook：不要求任何登录态；请求头小写、只取第一个值，Telegram 的密钥头原样交给脚本；
 	// 带上的会员、访客身份一律丢弃。
 	w := h.do(httpCall{method: http.MethodPost, path: routePath(id, "wh") + "?a=1&a=2", body: `{"update_id":1}`,
-		headers: map[string]string{"X-Telegram-Bot-Api-Secret-Token": "s3cret", "Authorization": "Bearer user-9", "X-Zcard-Visitor": token, "Content-Type": "application/json"}})
+		headers: map[string]string{"X-Telegram-Bot-Api-Secret-Token": "s3cret", "Authorization": "Bearer user-9", "Proxy-Authorization": "Basic eA==",
+			"X-Zcard-Visitor": token, "X-Order-Access-Token": "oat", "X-Theme-Preview": "pv", "Cookie": "a=b", "Content-Type": "application/json"}})
 	e := decodeEcho(t, w)
 	if e.Kind != "webhook" || e.Visitor != "" || e.Member != nil || e.Method != "POST" || e.Headers["x-telegram-bot-api-secret-token"] != "s3cret" ||
-		e.Query["a"] != "1" || string(e.Body) != `{"update_id":1}` || e.Headers["x-zcard-visitor"] != "" || e.Headers["cookie"] != "" {
+		e.Query["a"] != "1" || string(e.Body) != `{"update_id":1}` || e.Headers["content-type"] != "application/json" || !noCredentialHeaders(e.Headers) {
 		t.Fatalf("webhook 入参: %+v", e)
 	}
 	if w.Header().Get("X-Plugin-Echo") != "1" || w.Header().Get("Content-Type") != "application/json; charset=utf-8" ||
@@ -228,9 +229,9 @@ func TestRouteHTTPCallers(t *testing.T) {
 		t.Fatalf("访客: %+v", e)
 	}
 	e = decodeEcho(t, h.do(httpCall{method: http.MethodPost, path: routePath(id, "sf"), body: `{"text":"hi"}`,
-		headers: map[string]string{"X-Zcard-Visitor": token, "Authorization": "Bearer user-42", "Cookie": "a=b"}}))
+		headers: map[string]string{"X-Zcard-Visitor": token, "Authorization": "Bearer user-42", "Cookie": "a=b", "X-Order-Access-Token": "oat", "Proxy-Authorization": "x"}}))
 	if e.Kind != "member" || e.Visitor != vid || e.Member == nil || e.Member.ID != 42 || e.Member.Nickname != "alice" ||
-		e.Headers["authorization"] != "" || e.Headers["x-zcard-visitor"] != "" || e.Headers["cookie"] != "" {
+		!noCredentialHeaders(e.Headers) {
 		t.Fatalf("会员（登录凭据与访客令牌不交给脚本）: %+v", e)
 	}
 	// 前台悬浮窗的 bridge 接口走前台入口；后台入口调它被拒。
@@ -398,4 +399,14 @@ func TestRouteHTTPRateLimit(t *testing.T) {
 	if w = call("sf", a, "10.0.0.1"); w.Code != 200 {
 		t.Fatalf("恢复后 = %d", w.Code)
 	}
+}
+
+// noCredentialHeaders 报告交给脚本的请求头里没有任何携带登录态或凭据的头（webhook 也一样）。
+func noCredentialHeaders(h map[string]string) bool {
+	for _, k := range []string{"authorization", "proxy-authorization", "cookie", "x-zcard-visitor", "x-order-access-token", "x-theme-preview"} {
+		if _, ok := h[k]; ok {
+			return false
+		}
+	}
+	return true
 }

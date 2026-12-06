@@ -9,7 +9,9 @@ import (
 //   - 接口：每个“插件 + 接口 + 调用方”每秒 5 次、突发 20 次。调用方是访客标识（前台）、管理员 ID（后台）或客户端 IP（webhook）。
 //     聊天窗每 3 秒轮询一次加上偶尔发消息远低于此；Telegram 推送按来源 IP 计，群消息密集时也够用。
 //   - 签发访客标识：每个客户端 IP 每 2 秒 1 次、突发 10 次（每个浏览器只签一次，存在 localStorage）。
-//   - 每个限流器最多记 50000 个键（约几 MB）；满了先清掉空闲的键，仍满就拒绝新键。
+//   - 每个限流器最多记 50000 个键（键是插件 ID、接口 ID 与归一后的 IP、访客 ID 或管理员 ID，长度有界，共约几 MB）。
+//     每分钟清一次空闲（已回满）的键；满了先清空闲键，仍满就随机挤掉一个旧键再放进新键——
+//     被挤掉的键下次从满桶开始（略宽松），但新访客与新回调来源永远不会因为表满被拒。
 //
 // 只在内存里，单进程部署（插件只在 -mode all 运行）。
 const (
@@ -18,6 +20,7 @@ const (
 	visitorRatePerSecond = 0.5
 	visitorBurst         = 10
 	rateLimitMaxKeys     = 50000
+	rateLimitSweepEvery  = time.Minute // 定期清空闲键，表不满时也不让伪造来源的键常驻
 )
 
 // rateLimiter 是按键的令牌桶。
@@ -40,18 +43,24 @@ func newRateLimiter(rate, burst float64, maxKeys int) *rateLimiter {
 	return &rateLimiter{rate: rate, burst: burst, maxKeys: maxKeys, buckets: map[string]*tokenBucket{}, now: time.Now}
 }
 
-// allow 从 key 的桶里取一个令牌；没有令牌，或表已满且清不出空位时返回 false。
+// allow 从 key 的桶里取一个令牌；没有令牌时返回 false。
 func (l *rateLimiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
+	if now.Sub(l.lastSweep) >= rateLimitSweepEvery {
+		l.sweep(now)
+	}
 	b := l.buckets[key]
 	if b == nil {
-		if len(l.buckets) >= l.maxKeys {
+		if len(l.buckets) >= l.maxKeys && now.Sub(l.lastSweep) >= time.Second {
 			l.sweep(now)
-			if len(l.buckets) >= l.maxKeys {
-				return false
+		}
+		for k := range l.buckets { // 仍满：随机挤掉一个（map 遍历顺序随机），最多挤到上限以内
+			if len(l.buckets) < l.maxKeys {
+				break
 			}
+			delete(l.buckets, k)
 		}
 		b = &tokenBucket{tokens: l.burst, last: now}
 		l.buckets[key] = b
@@ -64,11 +73,8 @@ func (l *rateLimiter) allow(key string) bool {
 	return true
 }
 
-// sweep 删掉已回满的桶（与新建的桶等价，删掉不改变限流结果）。最多每秒一次，避免表满时每个新键都扫全表。
+// sweep 删掉已回满的桶（与新建的桶等价，删掉不改变限流结果）。
 func (l *rateLimiter) sweep(now time.Time) {
-	if now.Sub(l.lastSweep) < time.Second {
-		return
-	}
 	l.lastSweep = now
 	for k, b := range l.buckets {
 		if b.refill(now, l.rate, l.burst); b.tokens >= l.burst {

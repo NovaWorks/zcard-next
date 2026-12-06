@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	auditport "github.com/NovaWorks/zcard-next/server/internal/mods/audit/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
 	pc "github.com/NovaWorks/zcard-next/server/internal/platform/plugincontract"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/pluginruntime"
@@ -137,7 +138,7 @@ func (s *AdminPluginService) invokeRouteHTTP(ctx context.Context, c khttp.Contex
 	}
 	reply, err := s.manager.InvokeRoute(ctx, pluginID, routeID, RouteInvocation{
 		Entry: entry, Caller: caller, Method: req.Method,
-		Headers: routeHeaders(req.Header, webhook), Query: firstValues(req.URL.Query()), Body: body,
+		Headers: routeHeaders(req.Header), Query: firstValues(req.URL.Query()), Body: body,
 	})
 	if err != nil {
 		return nil, routeAPIError(pluginID, routeID, err)
@@ -187,13 +188,20 @@ func readRouteBody(w http.ResponseWriter, req *http.Request, limit int) (json.Ra
 	return raw, nil
 }
 
-// routeHeaders 把请求头交给脚本：名字小写、只取第一个值。Cookie 与访客令牌一律不给；登录凭据（Authorization）
-// 只给 webhook（外部回调可能用它验签，浏览器里的宿主脚本不会带着登录态请求 webhook），其余接口不给，插件拿不到令牌。
-func routeHeaders(h http.Header, webhook bool) map[string]string {
+// credentialHeaders 是会携带本站登录态或凭据的请求头，一律不交给脚本（任何接口都不给，含 webhook：
+// 设计约定 webhook 不带登录态、由插件自己验签）。前台用 Authorization（会员 Bearer）、X-Order-Access-Token
+// （游客订单凭据）、X-Zcard-Visitor（访客令牌），主题预览用 X-Theme-Preview。
+var credentialHeaders = map[string]bool{
+	"authorization": true, "proxy-authorization": true, "cookie": true,
+	"x-zcard-visitor": true, "x-order-access-token": true, "x-theme-preview": true,
+}
+
+// routeHeaders 把请求头交给脚本：名字小写、只取第一个值，去掉 credentialHeaders。
+func routeHeaders(h http.Header) map[string]string {
 	out := make(map[string]string, len(h))
 	for k, v := range h {
 		name := strings.ToLower(k)
-		if len(v) == 0 || name == "cookie" || name == "x-zcard-visitor" || (!webhook && name == "authorization") {
+		if len(v) == 0 || credentialHeaders[name] {
 			continue
 		}
 		out[name] = v[0]
@@ -212,22 +220,27 @@ func firstValues(q map[string][]string) map[string]string {
 }
 
 // routeClientIP 取限流用的客户端 IP：有 X-Forwarded-For 时取最右一段（最近一层反代看到的地址；
-// 最左一段由客户端随意填写），否则取连接地址。直连部署时客户端仍可伪造该头绕过按 IP 的限流，
-// 插件接口自己的执行名额与排队上限兜底，下单与渠道驱动不受影响。
+// 最左一段由客户端随意填写），解析不出合法 IP 时改用连接地址；再按审计的口径归一（IPv4 原样，IPv6 取 /64），
+// 键长有界，同一 /64 共用一个桶。直连部署时客户端仍可伪造该头分散到多个桶，限流表的键数上限与
+// 插件接口自己的执行名额兜底，下单与渠道驱动不受影响。
 func routeClientIP(r *http.Request) string {
 	if v := r.Header.Values("X-Forwarded-For"); len(v) > 0 {
 		last := v[len(v)-1]
 		if i := strings.LastIndexByte(last, ','); i >= 0 {
 			last = last[i+1:]
 		}
-		if ip := strings.TrimSpace(last); ip != "" {
-			return ip
+		if ip := net.ParseIP(strings.TrimSpace(last)); ip != nil {
+			return auditport.NormalizeIP(ip.String())
 		}
 	}
-	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
 	}
-	return r.RemoteAddr
+	if ip := net.ParseIP(host); ip != nil {
+		return auditport.NormalizeIP(ip.String())
+	}
+	return "unknown"
 }
 
 // writeRouteReply 写插件出参：JSON 响应体，默认不缓存；插件可用 cache-control 与 x-* 头覆盖（运行时已校验白名单）。
