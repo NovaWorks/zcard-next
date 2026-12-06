@@ -24,6 +24,7 @@ func (copyTestPermissions) PermissionsOf(context.Context, uint64) ([]string, err
 }
 
 func (copyTestPermissions) RoleName(context.Context, uint64) string { return "" }
+func (copyTestPermissions) RoleCode(context.Context, uint64) string { return "" }
 
 func TestCreateProductCopiesConfigurationAtomically(t *testing.T) {
 	d, svc := newStatsEnv(t)

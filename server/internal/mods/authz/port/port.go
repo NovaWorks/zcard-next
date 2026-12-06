@@ -25,4 +25,6 @@ type Authorizer interface {
 	PermissionsOf(ctx context.Context, roleID uint64) ([]string, error)
 	// RoleName 角色名（profile 展示）。
 	RoleName(ctx context.Context, roleID uint64) string
+	// RoleCode 角色的稳定标识；展示名可编辑，绝不能用于授权判断。
+	RoleCode(ctx context.Context, roleID uint64) string
 }

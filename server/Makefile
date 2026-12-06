@@ -78,7 +78,9 @@ run: build
 .PHONY: test
 # 全量测试（单元 + 架构守护；SQLite 线。MySQL/PG 集成线 起进 CI）
 test:
-	go test ./...
+	go test -skip '^TestP4ConcurrentGenerationsAndResourceBudget$$' ./...
+	# 插件 P4 负载用例有固定的生产时间预算，单独串行跑，不受其他包编译与测试干扰。
+	go test -p 1 -count=1 ./internal/mods/plugin -run '^TestP4ConcurrentGenerationsAndResourceBudget$$'
 
 .PHONY: test-integration
 # 集成线（）：真 MySQL/PG。-tags=integration + DSN 环境变量
@@ -171,6 +173,14 @@ endif
 # 对当前 config 指向的库执行迁移（等价启动期行为）
 migrate-apply: build
 	./bin/zcard migrate -conf configs
+
+# ---------------- 官方插件市场发行档案 ----------------
+
+.PHONY: build-official-market
+# 构建带官方插件市场公开信任档案的二进制（本地公开档案必须存在）；
+# 先 make web-dist 再加 FULLSTACK=true 得到内嵌前端的二进制。
+build-official-market:
+	VERSION=$(VERSION) go run ./tools/official-market
 
 # show help
 help:

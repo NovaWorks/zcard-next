@@ -37,6 +37,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/order"
 	orderport "github.com/NovaWorks/zcard-next/server/internal/mods/order/port"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/plugin"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/procurement"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/reseller"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/settings"
@@ -44,6 +45,8 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/update"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/wallet"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/events"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/instancepath"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/pluginstorage"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/updater"
 	"github.com/NovaWorks/zcard-next/server/internal/server"
 
@@ -102,6 +105,10 @@ func main() {
 		err = runDBTest(args)
 	case "self-update":
 		err = runSelfUpdate(args)
+	case "plugin-host-check":
+		err = runPluginHostCheck(args)
+	case "plugin":
+		err = admincmd.RunPlugin(args, orDev(Version))
 	case "docker-backup-check":
 		var bc *conf.Bootstrap
 		bc, err = loadBootstrap("/app/configs")
@@ -137,11 +144,14 @@ func printUsage() {
   zcard reencrypt-cards --new-key <hex>                卡密密钥轮换
   zcard migrate-from-v1 --old-env <dir> [--dry-run]   1.x 数据迁移（先跑预检报告）
   zcard self-update [--check|--rollback]               在线更新（ed25519 验签；--check 只查）
+  zcard plugin list|status|import|disable|disable-all  插件运维
+  zcard plugin-host-check [-conf <dir>]                只读检查已装插件与当前程序是否兼容
   zcard install                                        安装向导（M1 交付）
   zcard version                                        版本信息
 
 通用 flag:
-  -conf <dir>   配置目录（默认 configs；含 config.yaml）
+  -conf <dir>   配置目录（含 config.yaml）；serve 与插件命令省略时使用程序真实目录/configs，
+                显式传入时保留原工作目录及相对路径行为
 `)
 }
 
@@ -228,9 +238,13 @@ func ensureSeeds(ctx context.Context, bc *conf.Bootstrap) error {
 // runServe 启动服务。
 func runServe(args []string) (err error) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	confDir := fs.String("conf", "configs", "配置目录")
+	confDir := fs.String("conf", "configs", "配置目录（省略时为程序真实目录/configs）")
 	mode := fs.String("mode", "all", "运行模式 all|api|worker")
 	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	// 插件命令与 serve 必须解析到同一个实例目录（插件数据目录、实例锁都以它为准）。
+	if err := instancepath.Apply(fs, confDir); err != nil {
 		return err
 	}
 	settings.SetConfDir(*confDir)
@@ -249,6 +263,27 @@ func runServe(args []string) (err error) {
 	ensureSQLiteDir(bc)
 	logger := newLogger(bc)
 	log.SetDefault(logger)
+
+	// 插件数据目录与实例锁：单进程独占；拆分部署（api/worker）多进程共享同一目录，用共享锁。
+	if bc.Data == nil {
+		return fmt.Errorf("缺少数据库配置（data）")
+	}
+	pluginRoot, err := pluginstorage.ResolveRoot(*confDir, bc.Data.PluginDataDir)
+	if err != nil {
+		return err
+	}
+	bc.Data.PluginDataDir = pluginRoot
+	plugin.SplitMode = *mode != string(server.ModeAll)
+	var pluginLock *pluginstorage.Lock
+	if plugin.SplitMode {
+		pluginLock, err = pluginstorage.AcquireShared(pluginRoot)
+	} else {
+		pluginLock, err = pluginstorage.Acquire(pluginRoot)
+	}
+	if err != nil {
+		return fmt.Errorf("插件实例锁: %w", err)
+	}
+	defer pluginLock.Close()
 
 	// 更新 pending 态：serve 任何启动失败（配置/迁移/装配）自动回滚二进制，
 	// systemd 重启即旧版本（ 自动回滚；DB 只前滚，靠备份恢复）。
@@ -287,9 +322,27 @@ func runServe(args []string) (err error) {
 	supplier.ServerVersion = orDev(Version)
 	settings.SetServerVersion(orDev(Version))
 	server.Version = orDev(Version) // /health 下发真实构建版本（此前恒 dev 的根因）
+	plugin.BuildVersion = orDev(Version)
 	deps, cleanup, err := wireApp(bc.Server, bc.Data, bc.Security, logger)
 	if err != nil {
 		return err
+	}
+	closePluginHost, err := startPluginHost(context.Background(), deps.Plugins, appMode, pluginRoot)
+	if err != nil {
+		cleanup()
+		return err
+	}
+	defer closePluginHost()
+	// 插件宿主守卫：记录本实例配置目录，二进制自更新/回滚前据此校验已装插件兼容性（容器升级不走这里）。
+	if !updater.IsContainer() {
+		if binPath == "" {
+			cleanup()
+			return fmt.Errorf("无法定位程序路径，插件更新守卫无法写入")
+		}
+		if e := updater.ProtectPluginHost(binPath, *confDir); e != nil {
+			cleanup()
+			return fmt.Errorf("写入插件更新守卫失败: %w", e)
+		}
 	}
 	app, updateSvc := deps.App, deps.Update
 	// 多进程形态禁用面板更新（方案 ）：api/worker 分进程会撞 update.state，
@@ -299,7 +352,11 @@ func runServe(args []string) (err error) {
 	}
 	// cleanup 单次化：重启路径 exec 前显式收口，进程退出路径 defer 兜底
 	var cleanupOnce sync.Once
-	doCleanup := func() { cleanupOnce.Do(cleanup) }
+	stopEntitlementSync := func() {}
+	if !plugin.SplitMode {
+		stopEntitlementSync = deps.Plugins.StartEntitlementSync()
+	}
+	doCleanup := func() { cleanupOnce.Do(func() { stopEntitlementSync(); cleanup() }) }
 	defer doCleanup()
 
 	// 更新重启 hook（三分支）：置位标记 + 异步优雅停机；
@@ -357,6 +414,29 @@ func runServe(args []string) (err error) {
 		return nil
 	}
 	return runErr
+}
+
+// startPluginHost 按运行模式接入插件宿主。拆分部署（api/worker）没有插件运行时，
+// 只校验库里没有插件渠道与插件购买限制，否则拒绝启动，避免静默绕过限制；
+// 单进程依次初始化插件存储、校验可服务、启动控制通道。返回的函数在退出时关闭控制通道。
+func startPluginHost(ctx context.Context, plugins *plugin.Manager, mode, root string) (func(), error) {
+	if mode != string(server.ModeAll) {
+		if err := plugins.ValidateSplitMode(ctx); err != nil {
+			return nil, fmt.Errorf("拆分部署（-mode %s）不运行插件，需要改用单进程部署（-mode all）: %w", mode, err)
+		}
+		return func() {}, nil
+	}
+	if err := plugins.InitializeStorage(ctx, root); err != nil {
+		return nil, err
+	}
+	if err := plugins.ValidateServing(ctx); err != nil {
+		return nil, err
+	}
+	closeControl, err := plugins.StartControl(root)
+	if err != nil {
+		return nil, err
+	}
+	return closeControl, nil
 }
 
 // restartAfterUpdate 更新后重启分流（方案 ）：仅 systemd 走 exit 0 交拉起

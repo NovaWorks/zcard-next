@@ -38,6 +38,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/notify"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/order"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/plugin"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/procurement"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/reseller"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/seo"
@@ -96,6 +97,7 @@ func NewHTTPServer(
 	affiliateStoreSvc *affiliate.StoreAffiliateService,
 	mediaAdminSvc *media.AdminMediaService,
 	licenseAdminSvc *license.AdminLicenseService,
+	pluginAdminSvc *plugin.AdminPluginService,
 	resellerAdminSvc *reseller.AdminResellerService,
 	resellerRepo *reseller.ResellerRepo,
 	userStoreSvc *identity.StoreUserService,
@@ -144,6 +146,7 @@ func NewHTTPServer(
 	}
 	var opts = []khttp.ServerOption{
 		khttp.Filter(
+			plugin.RequestBodyLimit,
 			requestDeadlineFilter(requestTimeout),
 			privateOrderResponseFilter,
 			corsFilter,
@@ -257,6 +260,11 @@ func NewHTTPServer(
 	mediaAdminSvc.RegisterVideoUpload(srv)
 	adminv1.RegisterAdminMediaServiceHTTPServer(srv, mediaAdminSvc)
 	adminv1.RegisterAdminLicenseServiceHTTPServer(srv, licenseAdminSvc)
+	pluginAdminSvc.RegisterMarket(srv)
+	pluginAdminSvc.RegisterMarketAccount(srv)
+	pluginAdminSvc.RegisterImport(srv)
+	pluginAdminSvc.RegisterDrivers(srv)
+	adminv1.RegisterAdminPluginServiceHTTPServer(srv, pluginAdminSvc)
 	adminv1.RegisterAdminResellerServiceHTTPServer(srv, resellerAdminSvc)
 	storefrontv1.RegisterStoreUserServiceHTTPServer(srv, userStoreSvc)
 	storefrontv1.RegisterStoreSupplierServiceHTTPServer(srv, supplierStoreSvc)
