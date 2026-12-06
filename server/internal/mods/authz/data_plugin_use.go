@@ -19,9 +19,9 @@ const (
 	pluginUseKey   = "plugin_use_backfilled"
 )
 
-// BackfillPluginUse 在启动时给已有实例的内置运营角色补发一次 plugin:use（P6）。
+// BackfillPluginUse 在启动时给已有实例的内置运营与客服角色补发一次 plugin:use（P6）。
 // 种子只在角色新建时写入，老实例的运营角色拿不到新权限点，所以补一次并记下标记；
-// 之后管理员手动去掉不会被加回。还没有运营角色（尚未安装）时只记标记，安装时由种子授予。
+// 之后管理员手动去掉不会被加回。还没有对应角色（尚未安装）时只记标记，安装时由种子授予。
 // 可重复执行，拆分部署的多个进程同时启动也安全（唯一索引冲突忽略）。
 func BackfillPluginUse(ctx context.Context, client *ent.Client) error {
 	tx, err := client.Tx(ctx)
@@ -40,16 +40,19 @@ func backfillPluginUse(ctx context.Context, c *ent.Client) error {
 	if err != nil || done {
 		return err
 	}
-	role, err := c.AdminRole.Query().Where(adminrole.Code("operator")).Only(ctx)
-	switch {
-	case err == nil:
-		err = c.RolePermission.Create().SetRoleID(role.ID).SetPermissionCode(PermPluginUse).
-			OnConflictColumns(rolepermission.FieldRoleID, rolepermission.FieldPermissionCode).Ignore().Exec(ctx)
-	case ent.IsNotFound(err):
-		err = nil
-	}
-	if err != nil {
-		return err
+	// 项目负责人决定：运营与客服两个内置角色都补发（同一个标记，只补这一次）。
+	for _, code := range []string{"operator", "support"} {
+		role, err := c.AdminRole.Query().Where(adminrole.Code(code)).Only(ctx)
+		switch {
+		case err == nil:
+			err = c.RolePermission.Create().SetRoleID(role.ID).SetPermissionCode(PermPluginUse).
+				OnConflictColumns(rolepermission.FieldRoleID, rolepermission.FieldPermissionCode).Ignore().Exec(ctx)
+		case ent.IsNotFound(err):
+			err = nil
+		}
+		if err != nil {
+			return err
+		}
 	}
 	return markPluginUseBackfilled(ctx, c)
 }

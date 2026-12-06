@@ -5,7 +5,6 @@ package authz
 import (
 	"context"
 	"errors"
-	"slices"
 
 	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
@@ -265,16 +264,13 @@ func EnsureBuiltinRoles(ctx context.Context, client *ent.Client) error {
 				return err
 			}
 		case created:
+			// 项目负责人决定：运营与客服的种子都含 plugin:use（取代此前的裁定 R19）；读写插件设置仍需 plugin:configure，客服没有。
 			perms := operatorPerms
-			if b.code == "support" {
-				// 裁定 R19：plugin:use 只默认授予运营与超管，客服不给（与老实例只给运营补发一致）。
-				perms = slices.DeleteFunc(slices.Clone(operatorPerms), func(p string) bool { return p == PermPluginUse })
-			}
 			if err := syncRolePerms(ctx, client, role.ID, perms); err != nil {
 				return err
 			}
-			// 新建的运营角色种子已含 plugin:use，记下补发标记，免得管理员去掉后被启动补发加回。
-			if b.code == "operator" {
+			// 新建的运营、客服角色种子已含 plugin:use，记下补发标记，免得管理员去掉后被启动补发加回。
+			if b.code == "operator" || b.code == "support" {
 				if err := markPluginUseBackfilled(ctx, client); err != nil {
 					return err
 				}
