@@ -199,6 +199,8 @@ func TestHostV3(t *testing.T) {
 		"../../../../examples/plugins/dujiao-driver/manifest.json",
 		"../../../../examples/plugins/zcard-driver/manifest.json",
 		"../../../../examples/plugins/sdk/driver-skeleton/manifest.json",
+		"../../../../examples/plugins/sdk/ui-skeleton/manifest.json",
+		"../../../../examples/plugins/inject-demo/manifest.json",
 	} {
 		if _, err := CheckCompatibility(mustManifest(t, path), now); err != nil {
 			t.Fatalf("%s: %v", path, err)

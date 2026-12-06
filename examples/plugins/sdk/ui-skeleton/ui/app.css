@@ -1,0 +1,3 @@
+body { margin: 0; padding: 16px; font: 14px/1.5 system-ui, sans-serif; color: #1f2937; }
+form { display: flex; gap: 8px; }
+input { flex: 1; padding: 6px 8px; }

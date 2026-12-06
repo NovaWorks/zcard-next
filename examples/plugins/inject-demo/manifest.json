@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 3,
+  "id": "inject-demo",
+  "version": "0.1.0",
+  "runtime": "goja-v1",
+  "entry": "main.js",
+  "hostApiVersion": "3",
+  "core": {"minInclusive": "1.2.89", "maxExclusive": "3.0.0"},
+  "requiredCapabilities": ["http.route.v1"],
+  "scopes": ["ui:inject:storefront", "ui:inject:admin"],
+  "configSchemaVersion": 1,
+  "uiContributions": [],
+  "entitlement": {"mode": "free"},
+  "routes": [
+    {"id": "product", "audience": "storefront"},
+    {"id": "order", "audience": "admin"}
+  ],
+  "uiInject": [
+    {"target": "storefront.product.after-buy", "entry": "ui/storefront.mjs"},
+    {"target": "admin.order.detail.actions", "entry": "ui/admin.mjs"}
+  ]
+}

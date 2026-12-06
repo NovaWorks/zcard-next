@@ -7,6 +7,7 @@
 保留夹具与截图便于排查，进程总会停止。可用 ZCARD_T6_PORT（默认 18096）与 ZCARD_T6_GRPC_PORT（默认 19096）换端口。
 后台插件界面用例（Task 7）也用本运行器：ZCARD_PLUGIN_TEST_SCRIPT=scripts/test_plugin_admin.cjs ZCARD_TEST_TMP_PREFIX=zcard-ui3-t7-，
 需先构建后台产物（(cd admin && pnpm build) 后复制到 server/web/admin）。
+SDK 示例（Task 8，界面骨架与注入示例）：ZCARD_PLUGIN_TEST_SCRIPT=scripts/test_plugin_examples.cjs ZCARD_TEST_TMP_PREFIX=zcard-ui3-t8-，前后台产物都要。
 """
 import base64
 import datetime

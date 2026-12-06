@@ -1,5 +1,8 @@
-// 驱动插件（supply.adapter.v1）可见的宿主接口与各操作的数据类型。
-// 字段名与宿主契约包 plugincontract/supply.go 的 JSON 标签逐一对应；金额一律是整数“分”，上游标识一律是字符串。
+// 插件脚本可见的宿主接口与数据类型。
+// - 驱动插件（supply.adapter.v1）：host 的 http/crypto/encoding/json/cache/log/fail 与各操作的数据类型。
+//   字段名与宿主契约包 plugincontract/supply.go 的 JSON 标签逐一对应；金额一律是整数“分”，上游标识一律是字符串。
+// - 界面插件（http.route.v1，第三代清单）：全局 routes 与可选的 onConfigure，另有 host.store、host.config、host.reject，
+//   见文件末尾“插件接口”一节；页面一侧的通道见 BRIDGE_PROTOCOL.md 与 zcard-bridge.js。
 // 下单钩子（order.pre_create.v1）的 VM 里没有 host。
 
 type Enc = "utf8" | "hex" | "base64";
@@ -13,7 +16,11 @@ type HostErrorCode =
   | "HOST_RESPONSE_TOO_LARGE"
   | "HOST_BAD_ENCODING"
   | "HOST_TIMEOUT"
-  | "HOST_NETWORK";
+  | "HOST_NETWORK"
+  // 以下只在插件接口与 onConfigure 里出现（host.store）：
+  | "HOST_STORE_UNAVAILABLE"
+  | "HOST_STORE_QUOTA"
+  | "HOST_STORE_FAILED";
 interface HostError extends Error {
   hostCode: HostErrorCode;
 }
@@ -62,7 +69,12 @@ declare const host: {
   };
   // 每次调用最多 20 条、合计 4 KiB，超出的丢弃；凭据值会被替换成 ***。
   log: { info(message: string): void; warn(message: string): void };
+  /** 只给驱动用；在插件接口与 onConfigure 里调用按脚本执行失败处理，那里请用 host.reject。 */
   fail(code: DriverErrorCode, message?: string): never;
+  /** 以下三项只在插件接口与 onConfigure 里存在，类型见文件末尾。 */
+  reject?: HostReject;
+  config?: HostConfig;
+  store?: HostStore;
 };
 
 // ---- supply.adapter.v1 的数据类型 ----
@@ -194,3 +206,107 @@ declare var driver: {
   refundOrder?(c: SupplyConnection, i: SupplyOrderQuery): object | null; // optional: "refund"
   verifyCallback?(c: SupplyConnection, i: SupplyCallbackInput): SupplyCallback; // optional: "callback"
 };
+
+// ---- 插件接口（http.route.v1，第三代清单）----
+//
+// 脚本声明全局对象 routes：清单 routes 里每个接口 ID 一个同名函数（准备时逐个检查，缺一个就装不上）；
+// 可选的全局函数 onConfigure。不要在顶层调用 host。接口与 onConfigure 都只能同步执行（没有 Promise）。
+// 在接口与 onConfigure 里，host 的 http/crypto/encoding/json/cache/log 照常可用，差别是：
+// - host.http 没有渠道地址，只能请求 https、443 端口、清单 net:host:* 声明过的域名；每次调用最多 8 次出站请求；
+// - host.cache 按插件隔离（所有接口共用），只在内存里；
+// - 脚本执行时间上限 500ms（等待网络与存储不计入），单次调用总时长 20 秒。
+// 默认的执行名额、队列与驱动、下单钩子分开，前台流量打满时只会让插件接口排队或得到 503。
+
+/** 宿主认定的调用方。不要信任请求体里自称的身份。 */
+interface RouteCaller {
+  kind: "visitor" | "member" | "admin" | "webhook";
+  /** 前台访客标识（32 位 hex，不是令牌）；后台与 webhook 为空字符串。 */
+  visitorId: string;
+  /** 只在清单声明 storefront:member:read、管理员确认且访客已登录（官方 Classic 主题）时给出。 */
+  member: { id: number; nickname: string } | null;
+  /** 后台调用方；role 是角色代码。 */
+  admin: { id: number; role: string } | null;
+}
+
+/** 接口入参（深冻结，只读）。 */
+interface RouteRequest {
+  method: "GET" | "POST";          // 宿主只接受这两种
+  headers: Record<string, string>; // 小写名字，只取第一个值；宿主已去掉 Authorization、Cookie 等凭据头
+  query: Record<string, string>;   // 只取第一个值
+  body: unknown;                   // JSON 请求体（POST 只收 JSON）；GET 或没有请求体时为 null。大小由清单 maxBodyBytes 约束（默认 16 KiB，最大 256 KiB）
+  caller: RouteCaller;
+  subsiteId: number;               // host.store 绑定的分站
+}
+
+/**
+ * 接口出参：必须返回对象，其余属性忽略；返回 null 或抛错按失败处理（调用方得到 503 plugin.ROUTE_UNAVAILABLE）。
+ * - status：100–599，缺省 200。不得是 401 或 407（那是宿主的登录态信号，运行时按不合规回复处理，得到 503）；
+ *   表示“无权”请用 403。非 2xx 时页面通道得到的错误码是 body.reason（字符串时）或 bridge.HTTP_{status}，
+ *   给人看的文字取 body.message。
+ * - body：任意 JSON，缺省 null；整个出参序列化后不超过 256 KiB。
+ * - headers：名字必须小写，只能是 cache-control 或 x-plugin- 开头，最多 16 个，值不含换行。
+ * 设置里 secret 类型字段的值会被替换成 ***（body 与 headers 都会）。
+ */
+interface RouteReply {
+  status?: number;
+  body?: unknown;
+  headers?: Record<string, string>;
+}
+
+/**
+ * 立即结束本次调用，把 message（遮蔽敏感值后截断到 256 字符）作为给人看的原因：
+ * 在接口里调用方得到 422 plugin.ROUTE_REJECTED；在 onConfigure 里设置不保存，原因显示在设置页。
+ * message 必须是字符串，否则按脚本执行失败处理。调用之前已经写进 host.store 的内容不会回滚，请先校验再写。
+ */
+type HostReject = (message: string) => never;
+
+interface HostConfig {
+  /** 读当前设置（已按 JSON 解析，含清单默认值）；键不存在时为 null。secret 字段脚本能读到明文，不要写进日志或回复。 */
+  get(key: string): unknown;
+}
+
+/** host.store 返回的记录；时间为毫秒时间戳。 */
+interface StoreRecord {
+  collection: string;
+  key: string;
+  ref: string;
+  seq: number;
+  payload: unknown;
+  expiresAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/**
+ * 插件记录存储：按插件与分站隔离，脚本选不了。每次调用最多 50 次操作，超出抛 HOST_REQUEST_LIMIT。
+ * 集合名 1–32 个字符（字母、数字、_.:-，首字符为字母或数字）；键、计数器名 1–64 字节；ref 至多 64 字节；
+ * payload 序列化后至多 16 KiB。每个插件每个分站至多 10 万条、合计 64 MiB，超出抛 HOST_STORE_QUOTA。
+ * 参数不合法抛 HOST_REQUEST_INVALID；数据库出错抛 HOST_STORE_FAILED 或 HOST_TIMEOUT。
+ */
+interface HostStore {
+  /** 未过期的记录；不存在或已过期为 null。 */
+  get(collection: string, key: string): StoreRecord | null;
+  /** 按 (collection, key) 新建或整条覆盖。ttl 单位秒（1 秒到 10 年），不给则永不过期。 */
+  put(record: { collection: string; key: string; ref?: string; seq?: number; payload: unknown; ttl?: number }): void;
+  /** 删除前存在且未过期时为 true。 */
+  delete(collection: string, key: string): boolean;
+  /** 按 seq 升序列出 ref 相同、seq 大于 afterSeq 的未过期记录；limit 1–100，缺省 100。seq 可以用 incr 生成。 */
+  list(collection: string, ref?: string, afterSeq?: number, limit?: number): StoreRecord[];
+  /** 未过期的记录数。 */
+  count(collection: string): number;
+  /** 原子自增计数器并返回新值（从 1 开始）。 */
+  incr(counter: string): number;
+}
+
+/** 插件接口：调用形式 routes[id](req)。 */
+declare var routes: Record<string, (req: RouteRequest) => RouteReply>;
+
+/**
+ * 可选：管理员保存设置时调用。config 是待保存的设置（含默认值，敏感字段是明文），site 是站点信息：
+ * - siteUrl：系统设置里的站点地址（去掉末尾 /），没有设置时为空字符串；需要 https 回调地址的插件自己检查并 host.reject；
+ * - webhooks：清单里每个 audience 为 webhook 的接口 → 完整地址 {siteUrl}/api/v1/plugins/{插件ID}/routes/{接口ID}；
+ *   siteUrl 为空时是空对象。
+ * 抛错或 host.reject 时设置不保存；返回值忽略。可以使用 host.http（例如向第三方登记回调地址）与 host.store，
+ * 但它们的副作用在保存失败时不会回滚。
+ */
+declare function onConfigure(config: Record<string, unknown>, site: { siteUrl: string; webhooks: Record<string, string> }): void;
