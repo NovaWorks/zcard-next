@@ -64,6 +64,13 @@ func entDialect(d db.Dialect) string {
 	return string(d)
 }
 
+// DefaultMaxOpenConns 是配置里没写 max_open_conns（或写了不大于 0 的值）时的连接池上限，
+// 与 config.example.yaml、安装模板（bootstrap_config.go、zcard-install.sh）的 20 一致。
+// 以前不写就不限：任意匿名高频请求都可能把数据库连接打满（MySQL Too many connections）、全站出错。
+// 对已有部署的影响：没写这一项的实例升级后最多同时占用 20 个连接，高峰时多出的查询在进程内排队，
+// 而不是继续向数据库要新连接；需要更多连接的部署请在配置里显式写上。
+const DefaultMaxOpenConns = 20
+
 // NewData 打开数据库并装配 ent client（wire provider）。
 func NewData(c *conf.Data) (*Data, func(), error) {
 	if c == nil || c.Database == nil || c.Database.Driver == "" {
@@ -77,9 +84,11 @@ func NewData(c *conf.Data) (*Data, func(), error) {
 	if err != nil {
 		return nil, func() {}, err
 	}
+	maxOpen := DefaultMaxOpenConns
 	if n := c.Database.MaxOpenConns; n > 0 {
-		handle.SetMaxOpenConns(int(n))
+		maxOpen = int(n)
 	}
+	handle.SetMaxOpenConns(maxOpen)
 	if n := c.Database.MaxIdleConns; n > 0 {
 		handle.SetMaxIdleConns(int(n))
 	}
