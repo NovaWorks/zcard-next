@@ -38,12 +38,12 @@ func heapSampler(read func(name string) uint64) func() uint64 {
 // 界限：驱动最迟在读数变化后的第一次采样（即又完成一次 GC，接口留下的垃圾已有机会回收）被中断，
 // 不论期间有没有新的接口进入或被中断。
 type heapWatchdog struct {
-	limit    uint64
-	sample   func() uint64
-	interval time.Duration
-	mu       sync.Mutex
-	active   map[*watchEntry]struct{}
-	stop     chan struct{}
+	limit     uint64
+	sample    func() uint64
+	interval  time.Duration
+	mu        sync.Mutex
+	active    map[*watchEntry]struct{}
+	stop      chan struct{}
 	deferring bool   // 驱动正处于暂缓中断
 	deferAt   uint64 // 开始暂缓时的读数
 }
