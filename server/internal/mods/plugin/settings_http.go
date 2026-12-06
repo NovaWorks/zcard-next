@@ -18,8 +18,7 @@ import (
 
 // 插件设置与删除数据的权限点（authz/permissions.go 里登记）。
 const (
-	permPluginUse       = "plugin:use"       // 读设置（也覆盖后台插件接口与界面清单）
-	permPluginConfigure = "plugin:configure" // 保存设置（裁定 R18：默认只有超管，不授予运营与客服）
+	permPluginConfigure = "plugin:configure" // 读、存设置（默认只有超管；只有 plugin:use 不够）
 	permPluginManage    = "plugin:manage"    // 删除已卸载插件的数据（主站实例超管）
 )
 
@@ -30,7 +29,7 @@ type settingsRequest struct {
 
 // RegisterSettings 注册插件设置与删除数据的手写路由（plugin.proto 冻结）；必须先于生成的路由注册。
 //
-//	GET  /api/v1/admin/plugins/{pluginId}/settings    plugin:use       → SettingsView
+//	GET  /api/v1/admin/plugins/{pluginId}/settings    plugin:configure → SettingsView
 //	PUT  /api/v1/admin/plugins/{pluginId}/settings    plugin:configure → SettingsView
 //	POST /api/v1/admin/plugins/{pluginId}/data/purge  plugin:manage（主站实例超管）→ {"plugin_id","purged":true}
 //
@@ -51,7 +50,7 @@ func (s *AdminPluginService) RegisterSettings(srv *khttp.Server) {
 		}
 	}
 	r.GET("/api/v1/admin/plugins/{pluginId}/settings", handle("/zcard.api.admin.v1.AdminPluginService/GetPluginSettings", func(ctx context.Context, _ khttp.Context, id string) (any, error) {
-		if _, err := s.mainSiteActor(ctx, permPluginUse); err != nil {
+		if _, err := s.mainSiteActor(ctx, permPluginConfigure); err != nil {
 			return nil, err
 		}
 		v, err := s.manager.Settings(ctx, id)

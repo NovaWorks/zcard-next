@@ -26,7 +26,8 @@ func init() {
 		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/InvokePluginRoute", Method: "GET", Path: "/api/v1/admin/plugins/{pluginId}/routes/{routeId}"},
 		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/InvokePluginRoute", Method: "POST", Path: "/api/v1/admin/plugins/{pluginId}/routes/{routeId}"},
 		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/ListPluginUI", Method: "GET", Path: "/api/v1/admin/plugins/ui"},
-		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/GetPluginSettings", Method: "GET", Path: "/api/v1/admin/plugins/{pluginId}/settings"},
+		// 插件设置的读与写都要 plugin:configure：只有 plugin:use 的人能用插件页面，但看不到设置。
+		Perm{Code: "plugin:configure", Desc: "插件管理：读取插件设置", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/GetPluginSettings", Method: "GET", Path: "/api/v1/admin/plugins/{pluginId}/settings"},
 		Perm{Code: "plugin:configure", Desc: "插件管理：保存插件设置", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/SavePluginSettings", Method: "PUT", Path: "/api/v1/admin/plugins/{pluginId}/settings"},
 		Perm{Code: "plugin:manage", Desc: "插件管理：删除已卸载插件的数据", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/PurgePluginData", Method: "POST", Path: "/api/v1/admin/plugins/{pluginId}/data/purge"},
 		Perm{Code: "plugin:manage", Desc: "插件渠道驱动影响范围", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/GetPluginDriverImpact", Method: "GET", Path: "/api/v1/admin/plugins/{id}/driver-impact"},

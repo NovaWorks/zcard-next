@@ -112,7 +112,7 @@ func TestPluginUseSeedAndBackfillOnFreshInstall(t *testing.T) {
 	}
 }
 
-// plugin:use 覆盖后台插件接口、界面清单与读取设置；保存设置用 plugin:configure，删除数据用 plugin:manage。
+// plugin:use 只覆盖后台插件接口与界面清单；读、存设置用 plugin:configure，删除数据用 plugin:manage。
 func TestPluginUsePermissionDeclarations(t *testing.T) {
 	d := BuildDirectory()
 	routes := []RouteInfo{
@@ -129,7 +129,7 @@ func TestPluginUsePermissionDeclarations(t *testing.T) {
 	want := map[string]string{
 		"zcard.api.admin.v1.AdminPluginService/InvokePluginRoute":  PermPluginUse,
 		"zcard.api.admin.v1.AdminPluginService/ListPluginUI":       PermPluginUse,
-		"zcard.api.admin.v1.AdminPluginService/GetPluginSettings":  PermPluginUse,
+		"zcard.api.admin.v1.AdminPluginService/GetPluginSettings":  "plugin:configure",
 		"zcard.api.admin.v1.AdminPluginService/SavePluginSettings": "plugin:configure",
 		"zcard.api.admin.v1.AdminPluginService/PurgePluginData":    "plugin:manage",
 	}

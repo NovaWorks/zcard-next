@@ -12,6 +12,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/conf"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
+	rt "github.com/NovaWorks/zcard-next/server/internal/platform/pluginruntime"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	"github.com/go-kratos/kratos/v3/middleware"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
@@ -55,7 +56,13 @@ func TestSettingsHTTP(t *testing.T) {
 	main := tenancy.Main()
 	settingsPath := "/api/v1/admin/plugins/" + id + "/settings"
 
-	code, body := call(user, 2, main, http.MethodGet, settingsPath, "")
+	if code, _ := call(user, 2, main, http.MethodGet, settingsPath, ""); code != 403 {
+		t.Fatalf("只有 plugin:use 读设置 = %d", code)
+	}
+	if code, _ := call(user, 1, main, http.MethodPost, "/api/v1/admin/plugins/"+id+"/data/purge", ""); code != 403 {
+		t.Fatalf("只有 plugin:use 删数据 = %d", code)
+	}
+	code, body := call(configure, 2, main, http.MethodGet, settingsPath, "")
 	var view struct {
 		PluginID string `json:"plugin_id"`
 		Revision string `json:"revision"`
@@ -72,10 +79,10 @@ func TestSettingsHTTP(t *testing.T) {
 		view.Fields[0].Key != "botToken" || view.Fields[0].Type != "secret" || view.Fields[0].Label != "机器人 Token" || !view.Fields[0].Required {
 		t.Fatalf("读设置 = %d %s", code, body)
 	}
-	if code, _ = call(configure, 2, main, http.MethodGet, settingsPath, ""); code != 403 {
-		t.Fatalf("没有 plugin:use 读设置 = %d", code)
+	if code, _ = call(manage, 1, main, http.MethodGet, settingsPath, ""); code != 403 {
+		t.Fatalf("没有 plugin:configure 读设置 = %d", code)
 	}
-	if code, _ = call(user, 2, tenancy.Context{SubsiteID: 7}, http.MethodGet, settingsPath, ""); code != 403 {
+	if code, _ = call(configure, 2, tenancy.Context{SubsiteID: 7}, http.MethodGet, settingsPath, ""); code != 403 {
 		t.Fatalf("分站读设置 = %d", code)
 	}
 
@@ -105,7 +112,7 @@ func TestSettingsHTTP(t *testing.T) {
 	if code != 200 || strings.Contains(body, token) || json.Unmarshal([]byte(body), &view) != nil || view.Revision != "1" || !view.Fields[0].Set || view.Fields[0].Value != nil {
 		t.Fatalf("保存 = %d %s", code, body)
 	}
-	if code, body = call(user, 2, main, http.MethodGet, settingsPath, ""); code != 200 || strings.Contains(body, token) || !strings.Contains(body, `"set":true`) {
+	if code, body = call(configure, 2, main, http.MethodGet, settingsPath, ""); code != 200 || strings.Contains(body, token) || !strings.Contains(body, `"set":true`) {
 		t.Fatalf("保存后读 = %d %s", code, body)
 	}
 	if code, _ = call(configure, 2, main, http.MethodPut, "/api/v1/admin/plugins/"+uniqueDriverID("no")+"/settings", good); code != 404 {
@@ -127,5 +134,14 @@ func TestSettingsHTTP(t *testing.T) {
 	}
 	if code, _ = call(manage, 1, main, http.MethodPost, "/api/v1/admin/plugins/"+uniqueDriverID("no")+"/data/purge", ""); code != 404 {
 		t.Fatalf("从未安装 = %d", code)
+	}
+
+	// 只有 plugin:use 的管理员（例如客服角色）：读写设置都是 403（上面已核对），但能调后台页面的 bridge 接口。
+	// 后台接口的 HTTP 处理器在 Task 5，这里核对 Manager 层：角色不参与判定，鉴权只看 plugin:use。
+	pid := uniqueDriverID("sp")
+	installDriver(t, ctx, m, adminPagePackage(t, key, pid, "0.1.0"))
+	support := RouteInvocation{Entry: RouteEntryAdmin, Caller: rt.Caller{Kind: rt.CallerAdmin, Admin: &rt.Admin{ID: 5, Role: "support"}}, Method: "POST"}
+	if reply, err := m.InvokeRoute(ctx, pid, "br", support); err != nil || reply.Status != 200 {
+		t.Fatalf("客服调用后台页面接口: %+v %v", reply, err)
 	}
 }
