@@ -445,6 +445,30 @@ func TestConfigureFailureDoesNotApply(t *testing.T) {
 	}
 }
 
+// onConfigure 的第二个参数是宿主给的站点信息：站点地址与本插件各 webhook 接口的完整地址（P13）；
+// 没有站点地址时 siteUrl 为空串、webhooks 为空对象，参数同样被冻结。
+func TestConfigureReceivesSiteContext(t *testing.T) {
+	r := prepareRoutes(t, routeEngine(), `var routes={s:function(){return {}}};
+	function onConfigure(cfg, site){try{site.siteUrl="x"}catch(e){} host.store.put({collection:"cfg",key:"site",payload:site})}`, "s")
+	for _, tc := range []struct {
+		svc  HostServices
+		want string
+	}{
+		{HostServices{SiteURL: "https://shop.test", Webhooks: map[string]string{"hook": "https://shop.test/api/v1/plugins/demo/routes/hook"}},
+			`{"siteUrl":"https://shop.test","webhooks":{"hook":"https://shop.test/api/v1/plugins/demo/routes/hook"}}`},
+		{HostServices{}, `{"siteUrl":"","webhooks":{}}`},
+	} {
+		store := newMemStore()
+		tc.svc.Store = store
+		if err := r.Configure(ctx, tc.svc); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(store.records["cfg/site"].Payload); got != tc.want {
+			t.Fatalf("site = %s, want %s", got, tc.want)
+		}
+	}
+}
+
 // 修复轮 1：响应头只放行 cache-control 与 x-plugin-*；会被反向代理执行或覆盖安全头的一律拒绝。
 func TestRouteReplyHeaderAllowlist(t *testing.T) {
 	for _, h := range []string{"x-accel-redirect", "x-accel-buffering", "x-frame-options", "x-content-type-options", "x-forwarded-for", "content-type", "set-cookie"} {

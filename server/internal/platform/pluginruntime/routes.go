@@ -49,6 +49,9 @@ type HostServices struct {
 	SubsiteID uint64          // host.store 绑定的分站，同时作为 req.subsiteId 交给脚本
 	Config    json.RawMessage // 当前设置（JSON 对象，含敏感字段明文），host.config.get 读取；Configure 时是待保存的新设置
 	Secrets   []string        // 另外要遮蔽的值；清单里 secret 类型设置项的值由运行时自动加入
+	// 以下只在 Configure 时使用，作为 onConfigure 的第二个参数 {siteUrl, webhooks} 交给脚本：
+	SiteURL  string            // 系统设置里的站点地址（可能为空；是否必须 https 由插件自己判断）
+	Webhooks map[string]string // webhook 接口 ID → 完整公网地址；没有站点地址时为空
 }
 
 // RouteRequest 是一次插件接口调用的入参，由宿主的 HTTP 入口填写。
@@ -108,7 +111,7 @@ func (r *Runtime) InvokeRoute(ctx context.Context, routeID string, req RouteRequ
 	return RouteReply{}, err
 }
 
-// Configure 在插件接口的资源池里调用可选的 onConfigure(svc.Config)；没有该函数视为成功。
+// Configure 在插件接口的资源池里调用可选的 onConfigure(svc.Config, {siteUrl, webhooks})；没有该函数视为成功。
 // 运行时不保留任何设置：失败时调用方不得落库，之后的调用照旧用宿主当次给的设置。
 func (r *Runtime) Configure(ctx context.Context, svc HostServices) error {
 	if r.closed.Load() {
@@ -123,7 +126,18 @@ func (r *Runtime) Configure(ctx context.Context, svc HostServices) error {
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
 	}
-	if _, err = r.runDriver(ctx, st, "", "", nil, cfg, nil); err != nil {
+	webhooks := svc.Webhooks
+	if webhooks == nil {
+		webhooks = map[string]string{}
+	}
+	site, err := json.Marshal(struct {
+		SiteURL  string            `json:"siteUrl"`
+		Webhooks map[string]string `json:"webhooks"`
+	}{svc.SiteURL, webhooks})
+	if err != nil {
+		return unavailable("invalid host config")
+	}
+	if _, err = r.runDriver(ctx, st, "", "", nil, cfg, site); err != nil {
 		slog.Warn("plugin configure failed", "plugin_id", r.id, "digest", r.digest, "reason", safeReason(err), "requests_sent", st.requests)
 		return err
 	}

@@ -100,7 +100,7 @@ const (
 
 // 与下单钩子的 bootstrap 同理：在插件脚本运行前捕获内置函数。check 在准备阶段确认入口存在；
 // call 把冻结后的参数交给 driver[operation]（或 routes[id]），返回值由事先捕获的 JSON.stringify 转成字符串；
-// configure 调用可选的全局函数 onConfigure(config)：不存在视为成功，存在但不是函数视为失败。
+// configure 调用可选的全局函数 onConfigure(config, site)：不存在视为成功，存在但不是函数视为失败。
 const driverBootstrap = `(function(){
  const g=globalThis, keys=Object.keys, freeze=Object.freeze, parse=JSON.parse, stringify=JSON.stringify;
  function deep(v){if(v && typeof v==='object'){const ks=keys(v);for(let i=0;i<ks.length;i++){deep(v[ks[i]]);}freeze(v);}return v;}
@@ -110,7 +110,7 @@ const driverBootstrap = `(function(){
   function(name,ops){const t=target(name);for(let i=0;i<ops.length;i++){if(typeof t[ops[i]]!=='function')throw new Error('missing operation');}},
   function(name,op,c,i){const t=target(name);if(typeof t[op]!=='function')throw new Error('missing operation');
    const s=stringify(t[op](deep(parse(c)),deep(parse(i))));return s===undefined?'null':s;},
-  function(c){const f=g.onConfigure;if(f===undefined)return;if(typeof f!=='function')throw new Error('invalid onConfigure');f(deep(parse(c)));}
+  function(c,i){const f=g.onConfigure;if(f===undefined)return;if(typeof f!=='function')throw new Error('invalid onConfigure');f(deep(parse(c)),deep(parse(i)));}
  ];
 })()`
 
@@ -374,7 +374,7 @@ func (r *Runtime) runDriver(parent context.Context, st *hostState, name, op stri
 		return nil, nil
 	}
 	if st.configure {
-		if _, e2 = configure(goja.Undefined(), vm.ToValue(jsonText(c))); e2 != nil {
+		if _, e2 = configure(goja.Undefined(), vm.ToValue(jsonText(c)), vm.ToValue(jsonText(in))); e2 != nil {
 			return nil, unavailable(reasonFailed)
 		}
 		return nil, nil
