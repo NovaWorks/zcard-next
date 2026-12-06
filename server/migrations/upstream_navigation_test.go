@@ -22,14 +22,19 @@ func TestUpstreamNavigationUpgradePreservesHistory(t *testing.T) {
 	dir, _ := migrations.FS("sqlite")
 	files, _ := fs.Glob(dir, "*.sql")
 	var upgrade []byte
+	var later []string // 导航升级之后的迁移：升级完再依次执行，再用当前模型读回
 	for _, name := range files {
 		sql, e := fs.ReadFile(dir, name)
 		if e != nil {
 			t.Fatal(e)
 		}
+		if upgrade != nil {
+			later = append(later, string(sql))
+			continue
+		}
 		if strings.HasSuffix(name, "_upstream_navigation.sql") {
 			upgrade = sql
-			break
+			continue
 		}
 		if _, e = d.DB.Exec(string(sql)); e != nil {
 			t.Fatal(name, e)
@@ -49,6 +54,11 @@ func TestUpstreamNavigationUpgradePreservesHistory(t *testing.T) {
 	}
 	if _, e := d.DB.Exec(string(upgrade)); e != nil {
 		t.Fatal(e)
+	}
+	for _, sql := range later {
+		if _, e := d.DB.Exec(sql); e != nil {
+			t.Fatal(e)
+		}
 	}
 	p := d.Client.Product.GetX(context.Background(), 42)
 	if p.Price != 999 || p.UpstreamProductCode != "CA814E42E563538A" || len(p.UpstreamNavigation) > 0 {
