@@ -220,6 +220,16 @@ func TestPluginSettingsSaveFlow(t *testing.T) {
 		}
 		m.bindingBox = good
 
+		// 数据密钥不可用时，在调用 onConfigure（可能有外部副作用）之前就失败，不落库。
+		m.bindingBox = nil
+		if _, err = saveSettings(ctx, m, id, `{"botToken":"tok-nobox-0000","chatId":"-999"}`); err == nil {
+			t.Fatal("没有加密盒仍保存成功")
+		}
+		if got := configRecord(t, ctx, m, id, "seen"); strings.Contains(got, "-999") {
+			t.Fatalf("加密不可用却先调用了 onConfigure: %s", got)
+		}
+		m.bindingBox = good
+
 		// 停用后也能保存：为本次准备的运行时照样调用 onConfigure。
 		if err = lifecycle(t, ctx, m, f, "disable", 2); err != nil {
 			t.Fatal(err)
@@ -303,9 +313,17 @@ func TestPurgePluginData(t *testing.T) {
 		if err := lifecycle(t, ctx, m, fa, "uninstall", 5); err != nil {
 			t.Fatal(err)
 		}
-		if err := m.PurgeData(ctx, a, testAdmin); err != nil {
+		// 删除期间重新安装同一插件被拒绝（冲突），免得新装后的数据被一并删掉。
+		var during error
+		purgeHook = func() {
+			_, during = m.Import(ctx, command(fa, "import", 6), fa.descriptor, fa.signature, bytes.NewReader(fa.archive))
+		}
+		err := m.PurgeData(ctx, a, testAdmin)
+		purgeHook = nil
+		if err != nil {
 			t.Fatal(err)
 		}
+		wantContractError(t, during, pc.Conflict, "plugin data is being purged")
 		for _, sub := range []uint64{0, 7} {
 			if r, by := actualUsage(t, ctx, d, a, sub); r != 0 || by != 0 {
 				t.Fatalf("分站 %d 记录未删: %d %d", sub, r, by)

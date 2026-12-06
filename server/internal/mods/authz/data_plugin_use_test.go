@@ -82,12 +82,20 @@ func TestPluginUseSeedAndBackfillOnFreshInstall(t *testing.T) {
 	if got := rolePerms(t, ctx, c, "operator"); !slices.Contains(got, PermPluginUse) {
 		t.Fatalf("运营种子缺 plugin:use: %v", got)
 	}
+	// 裁定 R19：客服角色默认不给 plugin:use，其余种子与运营相同；补发也不碰客服。
+	support := rolePerms(t, ctx, c, "support")
+	if slices.Contains(support, PermPluginUse) || !slices.Contains(support, "plugin:read") || len(support) != len(rolePerms(t, ctx, c, "operator"))-1 {
+		t.Fatalf("客服种子: %v", support)
+	}
 	removePerm(t, ctx, c, "operator", PermPluginUse)
 	if err := BackfillPluginUse(ctx, c); err != nil {
 		t.Fatal(err)
 	}
 	if got := rolePerms(t, ctx, c, "operator"); slices.Contains(got, PermPluginUse) {
 		t.Fatalf("新装实例去掉后又被加回: %v", got)
+	}
+	if got := rolePerms(t, ctx, c, "support"); slices.Contains(got, PermPluginUse) {
+		t.Fatalf("补发给了客服: %v", got)
 	}
 
 	// 安装早于第一次补发（在线安装向导装好后尚未重启）：种子时记下标记，补发不再动。

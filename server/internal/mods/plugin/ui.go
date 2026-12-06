@@ -102,7 +102,7 @@ type UIManifest struct {
 
 // UIManifestPlugin 是一个插件在某一侧的界面：页面地址为 /plugin-ui/{pluginId}/{digest}/{entry 去掉 ui/ 前缀}。
 type UIManifestPlugin struct {
-	PluginID string        `json:"pluginId"`
+	PluginID string        `json:"plugin_id"`
 	Digest   string        `json:"digest"`
 	Pages    []pc.UIPage   `json:"pages"`  // 前台只有 storefront.floating，后台只有 admin.page
 	Inject   []pc.UIInject `json:"inject"` // 只在注入资格有效时列出，前台只有 storefront.*，后台只有 admin.*

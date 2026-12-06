@@ -205,9 +205,7 @@ func (m *Manager) SaveSettings(ctx context.Context, pluginID string, values map[
 		return SettingsView{}, err
 	}
 	svc.Webhooks = webhookURLs(svc.SiteURL, art.Manifest)
-	if err = m.configure(ctx, art, svc); err != nil {
-		return SettingsView{}, err
-	}
+	// 能确定失败的准备（加密、序列化、大小）都放在 onConfigure 之前：onConfigure 的外部副作用不会回滚。
 	payload := settingsPayload{Values: next.values, Secrets: map[string][]byte{}}
 	for k, v := range next.secrets {
 		if m.bindingBox == nil {
@@ -216,6 +214,9 @@ func (m *Manager) SaveSettings(ctx context.Context, pluginID string, values map[
 		if payload.Secrets[k], err = m.bindingBox.Seal([]byte(v), settingsAAD(pluginID, k)); err != nil {
 			return SettingsView{}, err
 		}
+	}
+	if err = m.configure(ctx, art, svc); err != nil {
+		return SettingsView{}, err
 	}
 	if next.revision, err = m.repo.writeSettings(ctx, pluginID, old.revision, payload); err != nil {
 		return SettingsView{}, err
@@ -367,9 +368,12 @@ func configureError(err error) error {
 	return fmt.Errorf("%w: %v", errConfigureFailed, err)
 }
 
+// purgeHook 只给测试用：在删除开始前调用，用来在删除期间尝试别的操作。
+var purgeHook func()
+
 // PurgeData 删除已卸载插件的全部数据：所有分站的记录、计数器、用量行与插件设置（卸载默认保留数据）。
 // 插件必须已卸载且卸载已完成对账，且没有仍在退役的运行时（RecordStore.Purge 要求插件不在运行）。
-// 检查在协调锁内做，删除在锁外做；删除期间若有人重新安装同一插件，新装后最早写入的数据可能被一并删除。
+// 检查在协调锁内做并打上删除标记，删除在锁外做；删除期间该插件的安装、启用等生命周期操作返回冲突。
 func (m *Manager) PurgeData(ctx context.Context, pluginID string, a port.Actor) error {
 	if m.coordinator.readOnly {
 		return contractError(pc.Unavailable, "plugin data purge requires all mode")
@@ -384,16 +388,29 @@ func (m *Manager) PurgeData(ctx context.Context, pluginID string, a port.Actor) 
 	st, err := m.repo.status(ctx, pluginID)
 	pending := cd.pending[pluginID]
 	busy := cd.slots[pluginID] != nil || cd.restricted[pluginID] != nil || cd.draining > 0
-	cd.mu.Unlock()
 	switch {
 	case err != nil:
-		return err
 	case st.State.DesiredGeneration == 0:
-		return errPluginNotInstalled
+		err = errPluginNotInstalled
 	case !st.Uninstalled || pending || st.State.ReconciliationPending:
-		return errPurgeInstalled
+		err = errPurgeInstalled
 	case busy:
-		return errPurgeBusy
+		err = errPurgeBusy
+	default:
+		// 删除在锁外进行（可能很多行），期间用标记挡住该插件的生命周期操作（Operate 在锁内检查）。
+		cd.purging[pluginID] = true
+	}
+	cd.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		cd.mu.Lock()
+		delete(cd.purging, pluginID)
+		cd.mu.Unlock()
+	}()
+	if purgeHook != nil {
+		purgeHook()
 	}
 	if m.records != nil {
 		if err = m.records.Purge(ctx, pluginID); err != nil {

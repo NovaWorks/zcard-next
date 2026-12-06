@@ -145,6 +145,9 @@ func (m *Manager) Operate(ctx context.Context, c Command) (Operation, error) {
 			_ = closeOld.Close()
 		}
 	}()
+	if cd.purging[c.PluginID] {
+		return Operation{}, contractError(pc.Conflict, "plugin data is being purged")
+	}
 	op, existing, err := m.repo.begin(ctx, c, commandHash(c))
 	if err != nil {
 		return Operation{}, err

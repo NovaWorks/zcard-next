@@ -102,7 +102,7 @@ func TestUIManifestAndFiles(t *testing.T) {
 		var shape struct {
 			Plugins []map[string]json.RawMessage `json:"plugins"`
 		}
-		if json.Unmarshal(raw, &shape) != nil || len(shape.Plugins) == 0 || shape.Plugins[0]["pluginId"] == nil || shape.Plugins[0]["digest"] == nil {
+		if json.Unmarshal(raw, &shape) != nil || len(shape.Plugins) == 0 || shape.Plugins[0]["plugin_id"] == nil || shape.Plugins[0]["digest"] == nil {
 			t.Fatalf("JSON 形状: %s", raw)
 		}
 

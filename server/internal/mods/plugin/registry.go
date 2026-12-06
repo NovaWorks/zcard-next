@@ -35,10 +35,12 @@ type Coordinator struct {
 	observed   map[string]uint64
 	// recoveryFailures 记后台重试对账时运行时准备连续失败的轮数，只在内存里，重启清零。
 	recoveryFailures map[string]int
+	// purging 标记正在删除数据的插件：期间拒绝该插件的生命周期操作（重新安装等），免得新数据被一并删掉。
+	purging map[string]bool
 }
 
 func NewCoordinator() *Coordinator {
-	return &Coordinator{slots: map[string]*runtimeSlot{}, restricted: map[string]*runtimeSlot{}, pending: map[string]bool{}, observed: map[string]uint64{}, recoveryFailures: map[string]int{}}
+	return &Coordinator{slots: map[string]*runtimeSlot{}, restricted: map[string]*runtimeSlot{}, pending: map[string]bool{}, observed: map[string]uint64{}, recoveryFailures: map[string]int{}, purging: map[string]bool{}}
 }
 func (c *Coordinator) Acquire(ctx context.Context, id string) (port.RuntimeLease, error) {
 	if err := ctx.Err(); err != nil {

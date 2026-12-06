@@ -5,6 +5,7 @@ package authz
 import (
 	"context"
 	"errors"
+	"slices"
 
 	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
@@ -264,7 +265,12 @@ func EnsureBuiltinRoles(ctx context.Context, client *ent.Client) error {
 				return err
 			}
 		case created:
-			if err := syncRolePerms(ctx, client, role.ID, operatorPerms); err != nil {
+			perms := operatorPerms
+			if b.code == "support" {
+				// 裁定 R19：plugin:use 只默认授予运营与超管，客服不给（与老实例只给运营补发一致）。
+				perms = slices.DeleteFunc(slices.Clone(operatorPerms), func(p string) bool { return p == PermPluginUse })
+			}
+			if err := syncRolePerms(ctx, client, role.ID, perms); err != nil {
 				return err
 			}
 			// 新建的运营角色种子已含 plugin:use，记下补发标记，免得管理员去掉后被启动补发加回。
