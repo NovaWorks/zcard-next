@@ -1,19 +1,23 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref } from "vue";
+import { NCheckbox } from "naive-ui";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { $t } from "@/locales";
 import { checkAuth } from "@/directives";
 import { useAuthStore } from "@/store/modules/auth";
 import { request } from "@/service/request";
 import {
+  fetchAdminPluginUI,
   fetchPlugins,
   fetchPluginDrivers,
+  fetchPluginSettings,
   fetchPluginDriverImpact,
   fetchPluginImpact,
   fetchPluginOperation,
   importPlugin,
   inspectPlugin,
   operatePlugin,
+  purgePluginData,
   type PluginCommand,
   type PluginDriver,
   type PluginDriverImpact,
@@ -22,6 +26,8 @@ import {
   type PluginOperation,
   type PluginPackage,
   type PluginStatus,
+  type PluginUIPage,
+  type PluginUIPlugin,
 } from "@/service/api/plugin";
 import { driverReasonText } from "@/views/channel/components/plugin-drivers";
 import MarketAccount from "@/components/plugin/market-account.vue";
@@ -30,6 +36,8 @@ import MarketSettings from "@/components/plugin/market-settings.vue";
 import MarketUpdates from "@/components/plugin/market-updates.vue";
 import MarketCatalog from "@/components/plugin/market-catalog.vue";
 import ProductExtensions from "@/components/plugin/product-extensions.vue";
+import PluginSettings from "@/components/plugin/plugin-settings.vue";
+import ScopeWarnings from "@/components/plugin/scope-warnings.vue";
 import { errorReason } from "@/components/plugin/schema";
 import { scopeLines } from "@/components/plugin/scopes";
 
@@ -41,7 +49,10 @@ const tab = computed(() =>
     String(route.query.tab),
   )
     ? String(route.query.tab)
-    : "market",
+    : // 没有插件管理权限的人（如客服）默认看已安装列表，插件页面入口在那里。
+      checkAuth("plugin:manage")
+      ? "market"
+      : "installed",
 );
 function tabKey(event: KeyboardEvent, value: string) {
   const tabs = ["market", "installed", "account", "updates", "settings"];
@@ -100,6 +111,70 @@ const product = ref<{ id: string; is_locked?: boolean; name?: string }>();
 const panel = ref<InstanceType<typeof ProductExtensions>>();
 const productBusy = ref(false);
 const impactView = ref<{ id: string; data: PluginImpact }>();
+// 插件后台页面（需要 plugin:use）与声明式设置（需要 plugin:configure）；没有权限时不请求、不显示入口。
+const canUse = computed(() => checkAuth("plugin:use"));
+const canConfigure = computed(() => checkAuth("plugin:configure"));
+const uiPlugins = ref<PluginUIPlugin[]>([]);
+const settingsPlugins = ref<Record<string, boolean>>({});
+const settingsFor = ref<string>();
+const settingsBusy = ref(false);
+const purgeResult = ref<{ ok: boolean; text: string }>();
+const pagesOf = (row: PluginStatus) =>
+  canUse.value
+    ? (uiPlugins.value.find((p) => p.plugin_id === row.plugin_id)?.pages || []).filter(
+        (p) => p.mount === "admin.page",
+      )
+    : [];
+function openPage(row: PluginStatus, page: PluginUIPage) {
+  void router.push({ name: "plugin-page", params: { pluginId: row.plugin_id, pageId: page.id } });
+}
+async function loadPluginPages() {
+  if (!canUse.value) {
+    uiPlugins.value = [];
+    return;
+  }
+  const result = await fetchAdminPluginUI();
+  uiPlugins.value = result.data?.plugins || [];
+}
+// 只有声明了设置字段的插件才显示“设置”。
+async function loadSettingsFlags() {
+  const flags: Record<string, boolean> = {};
+  if (canConfigure.value)
+    await Promise.all(
+      plugins.value
+        .filter((row) => !row.uninstalled)
+        .map(async (row) => {
+          const result = await fetchPluginSettings(row.plugin_id);
+          flags[row.plugin_id] = Boolean(result.data?.fields?.length);
+        }),
+    );
+  settingsPlugins.value = flags;
+}
+// 删除已卸载插件的数据（设置与记录）；结果与卸载结果分开报告。
+async function purgeData(id: string) {
+  busy.value = true;
+  const result = await purgePluginData(id);
+  busy.value = false;
+  const data = (result.error as { response?: { data?: { message?: string } } } | null)?.response
+    ?.data;
+  purgeResult.value = result.error
+    ? { ok: false, text: $t("plugin.purgeFailed", { reason: data?.message || $t("plugin.unknown") }) }
+    : { ok: true, text: $t("plugin.purgeDone") };
+}
+function confirmPurge(row: PluginStatus) {
+  if (busy.value || loading.value || !canManage.value) return;
+  window.$dialog?.warning({
+    title: $t("plugin.purgeAction"),
+    content: $t("plugin.purgeConfirm", { id: row.plugin_id }),
+    positiveText: $t("plugin.confirm"),
+    negativeText: $t("plugin.cancel"),
+    onPositiveClick: async () => {
+      purgeResult.value = undefined;
+      await purgeData(row.plugin_id);
+      await refresh();
+    },
+  });
+}
 function persistPending(id: string) {
   pending.value = id;
   try {
@@ -153,6 +228,7 @@ async function refresh() {
     plugins.value = result.data.plugins || [];
     managementAllowed.value = result.data.instance_management_allowed;
     loadError.value = false;
+    await Promise.all([loadPluginPages(), loadSettingsFlags()]);
     impacts.value = {};
     driverImpacts.value = {};
     // 渠道驱动列表只用于补充提示，取不到时按空处理。
@@ -257,10 +333,11 @@ async function apply(command: PluginCommand, files?: PluginFiles) {
   if (result.error || !result.data) {
     message.value = $t("plugin.unknown");
     await queryOperation();
-  } else {
-    resultMessage(result.data);
-    await refresh();
+    return undefined;
   }
+  resultMessage(result.data);
+  await refresh();
+  return result.data;
 }
 async function confirmOperation(command: PluginCommand, files?: PluginFiles) {
   if (
@@ -295,13 +372,29 @@ async function confirmOperation(command: PluginCommand, files?: PluginFiles) {
         text += `\n${$t("plugin.driverImpactCounts", { connections: driverImpact.data.connections.length, orders: driverImpact.data.open_orders_total })}`;
     }
   }
-  // 启用、升级等会授予权限的操作，逐条列出权限说明。
+  // 启用、升级等会授予权限的操作，逐条列出权限说明；注入界面与会员信息另行醒目提示。
   const scopes = stopping ? [] : scopeLines(command.approved_scopes);
+  // 卸载时可勾选“同时删除插件数据”：卸载成功后再调用删除接口。
+  const purge = ref(false);
   window.$dialog?.warning({
     title: $t("plugin.confirmAction"),
     content: () =>
       h("div", { style: "white-space: pre-line" }, [
         text,
+        stopping ? null : h(ScopeWarnings, { scopes: command.approved_scopes }),
+        command.action === "uninstall"
+          ? h("div", { class: "mt-12px" }, [
+              h(
+                NCheckbox,
+                {
+                  checked: purge.value,
+                  "onUpdate:checked": (value: boolean) => (purge.value = value),
+                },
+                () => $t("plugin.purgeWithUninstall"),
+              ),
+              h("div", { style: "opacity: .7" }, $t("plugin.purgeHint")),
+            ])
+          : null,
         scopes.length
           ? h("div", [
               h("div", `${$t("plugin.scopes")}:`),
@@ -319,7 +412,12 @@ async function confirmOperation(command: PluginCommand, files?: PluginFiles) {
     negativeText: $t("plugin.cancel"),
     onPositiveClick: async () => {
       uploadOpen.value = false;
-      await apply(command, files);
+      purgeResult.value = undefined;
+      const done = await apply(command, files);
+      if (purge.value && done && done.phase !== "failed") {
+        await purgeData(command.plugin_id);
+        await refresh();
+      }
     },
   });
 }
@@ -648,6 +746,14 @@ onBeforeUnmount(() => {
     <NAlert v-if="message && !uploadOpen" type="info" role="status">{{
       message
     }}</NAlert>
+    <NAlert
+      v-if="purgeResult"
+      :type="purgeResult.ok ? 'success' : 'error'"
+      role="status"
+      class="purge-result"
+    >
+      {{ purgeResult.text }}
+    </NAlert>
     <NCard v-if="pending" :title="$t('plugin.pending')" size="small">
       <p>
         {{ $t("plugin.operation") }}: <code>{{ pending }}</code>
@@ -735,6 +841,27 @@ onBeforeUnmount(() => {
         >
           {{ reasonText(reason) }}
         </NAlert>
+        <NSpace
+          v-if="pagesOf(row).length || (canConfigure && settingsPlugins[row.plugin_id])"
+          align="center"
+          class="mb-12px"
+        >
+          <NButton
+            v-for="page in pagesOf(row)"
+            :key="page.id"
+            :data-plugin-page="page.id"
+            @click="openPage(row, page)"
+          >
+            {{ $t("plugin.pagesEntry") }} · {{ page.title }}
+          </NButton>
+          <NButton
+            v-if="canConfigure && settingsPlugins[row.plugin_id]"
+            data-action="settings"
+            @click="settingsFor = row.plugin_id"
+          >
+            {{ $t("plugin.settingsAction") }}
+          </NButton>
+        </NSpace>
         <NSpace v-if="canManage" align="center" class="mb-12px">
           <NButton :disabled="busy || loading" @click="viewImpact(row)">
             {{ $t("plugin.impact") }} ({{
@@ -789,6 +916,14 @@ onBeforeUnmount(() => {
               {{ $t("plugin.uninstall") }}
             </NButton>
           </template>
+          <NButton
+            v-else
+            data-action="purge"
+            :disabled="busy || loading || !!pending || row.reconciliation_pending"
+            @click="confirmPurge(row)"
+          >
+            {{ $t("plugin.purgeAction") }}
+          </NButton>
         </NSpace>
       </NCard>
     </section>
@@ -859,6 +994,7 @@ onBeforeUnmount(() => {
           </ul>
           <p v-else>—</p>
         </template>
+        <ScopeWarnings :scopes="preview.scopes" />
         <NAlert
           v-if="preview.entitlement_mode === 'paid'"
           type="warning"
@@ -917,6 +1053,23 @@ onBeforeUnmount(() => {
           </NButton>
         </div>
       </template>
+    </NModal>
+    <NModal
+      :show="!!settingsFor"
+      preset="card"
+      :title="$t('plugin.settingsTitle', { id: settingsFor || '' })"
+      class="plugin-modal"
+      :mask-closable="!settingsBusy"
+      :close-on-esc="!settingsBusy"
+      :closable="!settingsBusy"
+      @update:show="!$event && !settingsBusy && (settingsFor = undefined)"
+    >
+      <PluginSettings
+        v-if="settingsFor"
+        :key="settingsFor"
+        :plugin-id="settingsFor"
+        @busy="(value) => (settingsBusy = value)"
+      />
     </NModal>
     <NModal
       :show="!!driverImpactView"

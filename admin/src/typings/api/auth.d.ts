@@ -31,6 +31,8 @@ declare namespace Api {
       /** 运行时会话字段（login 后填充） */
       userId: string;
       userName: string;
+      /** 角色 ID（插件后台页面的 context 用） */
+      roleId?: string;
       roles: string[];
       buttons: string[];
     }

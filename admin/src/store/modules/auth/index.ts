@@ -25,6 +25,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   const userInfo: Api.Auth.UserInfo = reactive({
     userId: "",
     userName: "",
+    roleId: "",
     roles: [],
     buttons: [],
   });
@@ -183,6 +184,7 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
       const admin = (data as any)?.admin || data;
       userInfo.userId = String(admin?.id || admin?.user_id || "");
       userInfo.userName = admin?.username || admin?.userName || "";
+      userInfo.roleId = String(admin?.role_id || "");
       // 真实权限点（后端 GetProfile 下发）：buttons 供 hasAuth/v-auth 按钮级控制；
       // roles 仅映射超管（R_super 驱动 isStaticSuper 全量放行），非超管为空走权限码过滤。
       // 兼容回退：旧后端无 permissions 字段（undefined≠空数组）→ 按 R_super 全量放行

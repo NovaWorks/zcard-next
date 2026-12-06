@@ -249,6 +249,7 @@ const local: App.I18n.Schema = {
     wallet: "Wallet",
     ticket: "Tickets",
     plugin: "Plugin marketplace",
+    "plugin-page": "Plugin page",
   },
   page: {
     login: {

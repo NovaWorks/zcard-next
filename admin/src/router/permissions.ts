@@ -22,6 +22,8 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   settings: ["settings:read"],
   channel: ["supply:read", "supplier:read", "procurement:read"],
   plugin: ["plugin:read"],
+  // 插件后台页面（隐藏路由，入口在插件页）：需要 plugin:use
+  "plugin-page": ["plugin:use"],
 };
 
 /**

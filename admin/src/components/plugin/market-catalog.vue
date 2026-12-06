@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { formatMarketCents } from "@/utils/money";
 import { $t } from "@/locales";
 import { scopeLines } from "@/components/plugin/scopes";
+import ScopeWarnings from "@/components/plugin/scope-warnings.vue";
 import {
   fetchMarketConfig,
   fetchPluginEntitlements,
@@ -736,6 +737,7 @@ defineExpose({ showDetail, refresh });
             ><template v-if="item.text"> · {{ item.text }}</template>
           </li>
         </ul>
+        <ScopeWarnings :scopes="preview.scopes" />
         <p>{{ $t("plugin.marketEnableHint") }}</p>
         <NAlert
           v-if="preview.entitlement_mode === 'paid'"

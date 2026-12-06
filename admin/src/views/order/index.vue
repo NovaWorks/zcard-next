@@ -33,6 +33,7 @@ import {
   fetchDeliveries,
 } from "@/service/api";
 import ManualDeliverDialog from "./components/manual-deliver-dialog.vue";
+import PluginSlot from "@/components/plugin/plugin-slot.vue";
 import PendingDeliverTab from "./components/pending-deliver-tab.vue";
 import { currencyUnit, formatMoney, formatSignedMoney } from "@/utils/money";
 
@@ -973,6 +974,8 @@ onMounted(async () => {
       </template>
       <template #footer>
         <div v-if="detail" class="flex justify-end gap-8px">
+          <!-- 插件注入挂载点（只有官方签名、声明 ui:inject:admin 的插件；需要 plugin:use） -->
+          <PluginSlot target="admin.order.detail.actions" :context="{ orderNo: detail.order_no }" />
           <!-- NPopconfirm 的 trigger 槽必须恰好一个子节点：v-if 放在 Popconfirm 自身（空槽会抛 follower 错误） -->
           <NButton
             v-if="checkAuth('procurement:read') && detail.items?.some((it:any)=>it.goods_type!=='physical' && it.fulfillment_type==='upstream')"

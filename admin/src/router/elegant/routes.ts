@@ -164,6 +164,18 @@ export const generatedRoutes: GeneratedRoute[] = [
     }
   },
   {
+    name: 'plugin-page',
+    path: '/plugin-page/:pluginId/:pageId',
+    component: 'layout.base$view.plugin-page',
+    props: true,
+    meta: {
+      title: 'plugin-page',
+      i18nKey: 'route.plugin-page',
+      hideInMenu: true,
+      activeMenu: 'plugin'
+    }
+  },
+  {
     name: 'product',
     path: '/product',
     component: 'layout.base$view.product',

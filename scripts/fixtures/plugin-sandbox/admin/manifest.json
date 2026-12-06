@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 3,
+  "id": "t7-admin",
+  "version": "0.1.0",
+  "runtime": "goja-v1",
+  "entry": "main.js",
+  "hostApiVersion": "3",
+  "core": {"minInclusive": "1.2.89", "maxExclusive": "3.0.0"},
+  "requiredCapabilities": ["http.route.v1"],
+  "scopes": ["storefront:member:read"],
+  "configSchemaVersion": 1,
+  "uiContributions": [],
+  "entitlement": {"mode": "free"},
+  "routes": [
+    {"id": "ping", "audience": "bridge", "page": "panel"},
+    {"id": "stats", "audience": "admin"}
+  ],
+  "uiPages": [
+    {"id": "panel", "mount": "admin.page", "entry": "ui/panel/index.html", "title": "T7 面板", "height": 520}
+  ],
+  "settings": [
+    {"key": "botToken", "type": "secret", "label": "机器人 Token", "required": true},
+    {"key": "chatId", "type": "text", "label": "群 ID", "required": true},
+    {"key": "greeting", "type": "text", "label": "欢迎语", "required": false, "default": "您好"},
+    {"key": "keepDays", "type": "number", "label": "保留天数", "required": false, "default": 30},
+    {"key": "notify", "type": "switch", "label": "新消息提醒", "required": false, "default": true},
+    {"key": "lang", "type": "select", "label": "语言", "required": false, "default": "zh", "options": [{"value": "zh", "label": "中文"}, {"value": "en", "label": "English"}]}
+  ]
+}

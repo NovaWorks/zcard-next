@@ -340,3 +340,81 @@ export const installPluginSafetyPolicy = (data: unknown) =>
     data,
     silentError: true,
   });
+
+// ── 第三代插件：声明式设置、删除数据、后台界面清单与后台接口（服务端 settings_http.go、ui_http.go、route_http.go） ──
+
+export type PluginSettingType = "text" | "number" | "switch" | "select" | "secret";
+// 敏感字段只有 set（是否已设置），永远没有 value。
+export interface PluginSettingField {
+  key: string;
+  type: PluginSettingType;
+  label: string;
+  required: boolean;
+  default?: unknown;
+  options?: { value: string; label: string }[];
+  value?: unknown;
+  set: boolean;
+}
+export interface PluginSettingsView {
+  plugin_id: string;
+  revision: string;
+  fields: PluginSettingField[];
+}
+const settingsURL = (id: string) => `${root}/plugins/${segment(id)}/settings`;
+export const fetchPluginSettings = (id: string) =>
+  request<PluginSettingsView>({ url: settingsURL(id), silentError: true });
+// 敏感字段传空串或不传表示不修改；普通字段不传表示恢复默认值。
+export const savePluginSettings = (id: string, values: Record<string, unknown>) =>
+  request<PluginSettingsView>({
+    url: settingsURL(id),
+    method: "put",
+    data: { values },
+    silentError: true,
+  });
+// 只能在插件卸载后调用（服务端校验），删除插件保存的设置与记录。
+export const purgePluginData = (id: string) =>
+  request<{ plugin_id: string; purged: boolean }>({
+    url: `${root}/plugins/${segment(id)}/data/purge`,
+    method: "post",
+    silentError: true,
+  });
+
+export interface PluginUIPage {
+  id: string;
+  mount: string;
+  entry: string;
+  title: string;
+  icon?: string;
+  width?: number;
+  height?: number;
+  bridge: string[]; // 本页面可经通道调用的接口
+}
+export interface PluginUIPlugin {
+  plugin_id: string;
+  digest: string;
+  pages: PluginUIPage[];
+  inject: { target: string; entry: string }[]; // 只有官方签名插件才有
+}
+// 后台界面清单：只列正常状态的插件；需要 plugin:use。
+export const fetchAdminPluginUI = () =>
+  request<{ plugins: PluginUIPlugin[] }>({ url: `${root}/plugins/ui`, silentError: true });
+// 插件界面文件地址（同源，地址带安装包摘要）。
+export const pluginUIPath = (p: PluginUIPlugin, entry: string) =>
+  `/plugin-ui/${segment(p.plugin_id)}/${p.digest}/${entry.replace(/^ui\//, "")}`;
+// 以当前管理员身份调用插件的后台接口；body 是已序列化的 JSON（只用于 POST）。
+// 响应按文本取回，由调用方解析：与前台宿主一样，非 JSON 响应报 bridge.BAD_RESPONSE。
+export const invokeAdminPluginRoute = (
+  id: string,
+  route: string,
+  method: "GET" | "POST",
+  body: string | null,
+  query: Record<string, string>,
+) =>
+  request<string, "text">({
+    url: `${root}/plugins/${segment(id)}/routes/${segment(route)}`,
+    method,
+    params: query,
+    data: method === "POST" ? body : undefined,
+    responseType: "text",
+    silentError: true,
+  });

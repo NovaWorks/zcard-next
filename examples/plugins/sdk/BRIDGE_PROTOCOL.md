@@ -5,7 +5,8 @@
 也不能自己发网络请求（`connect-src 'none'`）。页面与宿主之间只有 `postMessage` 这一条通道，格式如下。
 
 - 前台宿主：`server/web/pluginui/bridge-host.js`（打进 `/plugin-ui/loader.js`）。
-- 后台宿主（Task 7）与插件侧 SDK `zcard-bridge.js`（Task 8）必须照本文实现，字段名、取值逐字一致。
+- 后台宿主：`admin/src/components/plugin/bridge-host.ts`（Task 7）。
+- 后台宿主与插件侧 SDK `zcard-bridge.js`（Task 8）必须照本文实现，字段名、取值逐字一致。
 
 ## 1. 消息信封
 
@@ -38,7 +39,7 @@
 - 错误对象 `error`：
   - `code`：字符串。宿主自己的错误以 `bridge.` 开头（见第 3 节）；服务端返回的错误用其 `reason`（如 `plugin.ROUTE_FORBIDDEN`）。
   - `message`：给人看的中文说明，可直接展示。
-  - `status`：服务端 HTTP 状态码；宿主自己的错误没有此字段。
+  - `status`：服务端 HTTP 状态码；宿主自己的错误没有此字段，只有 `bridge.BAD_RESPONSE` 例外（带上返回非 JSON 的那次响应的状态码）。
 
 ### 1.3 事件（宿主 → 页面）
 ```json
@@ -79,7 +80,14 @@
   声明了 `storefront:member:read` 的插件在接口脚本里读 `req.caller.member`。
 - `theme.primaryColor` 取不到时为空字符串。
 
-后台（Task 7）：`surface` 为 `"admin"`，没有 `visitorId`，其余字段相同。
+后台：`surface` 为 `"admin"`，没有 `visitorId`，另有当前管理员 `admin`，其余字段相同：
+```json
+{"surface":"admin","pluginId":"telegram-support","pageId":"records","locale":"zh-CN","theme":{"primaryColor":"#646cff"},"admin":{"id":"1","roleId":"1"}}
+```
+- `admin.id`、`admin.roleId` 是字符串，只用于展示；接口脚本里以 `req.caller.admin`（`{id, role}`，`role` 为角色代码）为准。
+
+后台宿主（`admin/src/components/plugin/bridge-host.ts`）：`resize` 只调整高度（240–4000），`setBadge` 不显示，
+`close` 回到插件列表，`toast` 用后台的消息提示；后台页面所在的路由是 `/plugin-page/{pluginId}/{pageId}`，需要 `plugin:use`。
 
 ### 2.3 `resize` / `setBadge` / `close` / `toast`
 - `resize`：宿主把尺寸限制在可用范围内（前台宽 240–720（且不超过视口宽减 24）、高 240 至视口内悬浮按钮上方的可用高度），返回实际值。后台宿主可只调整高度。

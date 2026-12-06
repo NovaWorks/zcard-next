@@ -242,6 +242,7 @@ const local: App.I18n.Schema = {
     wallet: "钱包管理",
     ticket: "工单管理",
     plugin: "插件市场",
+    "plugin-page": "插件页面",
   },
   page: {
     login: {

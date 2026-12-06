@@ -5,6 +5,8 @@
 本脚本自己构建 fullstack 测试二进制：用 -ldflags -X 内嵌运行时生成的测试官方档案（R6，私钥与档案不入库）。
 需要本机 Playwright/Chrome：PLAYWRIGHT_MODULE、CHROME_PATH。只连本机，不联网；临时目录 /tmp/zcard-ui3-t6-*，
 保留夹具与截图便于排查，进程总会停止。可用 ZCARD_T6_PORT（默认 18096）与 ZCARD_T6_GRPC_PORT（默认 19096）换端口。
+后台插件界面用例（Task 7）也用本运行器：ZCARD_PLUGIN_TEST_SCRIPT=scripts/test_plugin_admin.cjs ZCARD_TEST_TMP_PREFIX=zcard-ui3-t7-，
+需先构建后台产物（(cd admin && pnpm build) 后复制到 server/web/admin）。
 """
 import base64
 import datetime
@@ -31,7 +33,7 @@ assets = SERVER / "web/storefront/assets"
 if not any("data-zcard-slot" in p.read_text(errors="ignore") for p in assets.glob("ProductDetail-*.js")):
     raise SystemExit("server/web/storefront 是旧产物（没有 storefront.product.after-buy 挂载点），请先构建前台")
 
-root = Path(tempfile.mkdtemp(prefix="zcard-ui3-t6-", dir="/tmp"))
+root = Path(tempfile.mkdtemp(prefix=os.environ.get("ZCARD_TEST_TMP_PREFIX", "zcard-ui3-t6-"), dir="/tmp"))
 print("隔离夹具:", root, flush=True)
 subprocess.run(["go", "run", "scripts/fixtures/plugin-sandbox/main.go", str(root), str(PORT), str(GRPC_PORT)], cwd=REPO, check=True)
 binary = root / "zcard"
