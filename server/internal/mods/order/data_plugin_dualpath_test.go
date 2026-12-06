@@ -2,6 +2,7 @@ package order
 
 import (
 	"context"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,20 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/wallet"
 )
 
+// p2IsolateDialect 让 p2Fixture 在 MySQL/PostgreSQL 上使用本用例独有的库或 schema（SQLite 本来就每例一库）。
+func p2IsolateDialect(t *testing.T, driver string) {
+	t.Helper()
+	if driver == "sqlite" {
+		return
+	}
+	key := "ZCARD_P2_" + strings.ToUpper(driver) + "_DSN"
+	base := os.Getenv(key)
+	if base == "" {
+		t.Skip("isolated P2 database not configured")
+	}
+	t.Setenv(key, isolatedPluginDSN(t, driver, base))
+}
+
 // 无插件要求的下单仍走原事务（驱动默认隔离），有要求的才进入可重复读购买事务。
 // 可观察差异：会员解析暂停期间另一事务提交“累计充值清零”。PostgreSQL 读已提交会读到新值
 // （与 v1.2.144 相同，按原价成交）；可重复读购买事务仍按快照内的自动等级计价。
@@ -19,6 +34,7 @@ import (
 func TestUnrestrictedPurchaseKeepsBaselineTransaction(t *testing.T) {
 	for _, driver := range []string{"mysql", "postgres"} {
 		t.Run(driver, func(t *testing.T) {
+			p2IsolateDialect(t, driver)
 			e := p2Fixture(t, driver)
 			ordinary := e.d.Client.Product.Create().SetName("dual ordinary").SetSlug("dual-ordinary").SetPrice(1000).SetStatus(1).SaveX(e.ctx)
 			unrestricted := int64(850)
@@ -71,6 +87,7 @@ func TestUnrestrictedPurchaseKeepsBaselineTransaction(t *testing.T) {
 func TestFirstRuleCommittedWhilePurchaseWaits(t *testing.T) {
 	for _, driver := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(driver, func(t *testing.T) {
+			p2IsolateDialect(t, driver)
 			e := p2Fixture(t, driver)
 			ctx, cancel := context.WithTimeout(e.ctx, 10*time.Second)
 			defer cancel()

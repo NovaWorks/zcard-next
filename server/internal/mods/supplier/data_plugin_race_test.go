@@ -26,7 +26,7 @@ func TestSupplyWaitsForConcurrentFirstRule(t *testing.T) {
 				if source == "" {
 					t.Skip("isolated P2 supply database not configured")
 				}
-				d, closeDB, err := data.NewData(&conf.Data{Database: &conf.Data_Database{Driver: driver, Source: source}})
+				d, closeDB, err := data.NewData(&conf.Data{Database: &conf.Data_Database{Driver: driver, Source: isolatedPluginDSN(t, driver, source)}})
 				if err != nil {
 					t.Fatal(err)
 				}
