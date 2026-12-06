@@ -244,13 +244,17 @@ func (s *hostState) installLog(o *goja.Object) error {
 	for name, level := range map[string]slog.Level{"info": slog.LevelInfo, "warn": slog.LevelWarn} {
 		s.define(o, name, func(call goja.FunctionCall) goja.Value {
 			msg := redact(argText(call.Argument(0)), s.call.Secrets)
-			l := s.rt.engine.limits
+			l := s.pool.limits
 			if s.logs >= l.LogEntries || s.logBytes+len(msg) > l.LogBytes {
 				return goja.Undefined() // 超出上限的丢弃
 			}
 			s.logs++
 			s.logBytes += len(msg)
-			slog.Log(s.ctx, level, "plugin driver log", "plugin_id", s.rt.id, "digest", s.rt.digest, "capability", s.call.Capability, "operation", s.call.Operation, "message", msg)
+			label := "plugin driver log"
+			if s.pool.name == "route" {
+				label = "plugin log"
+			}
+			slog.Log(s.ctx, level, label, "plugin_id", s.rt.id, "digest", s.rt.digest, "capability", s.call.Capability, "operation", s.call.Operation, "message", msg)
 			return goja.Undefined()
 		})
 	}

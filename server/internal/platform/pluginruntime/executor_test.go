@@ -79,7 +79,7 @@ func TestExecutorWaitEndsWithOperationAndDoesNotLeak(t *testing.T) {
 	spun := make(chan error, 1)
 	go func() { _, err := r.Invoke(ctx, callAt("https://up.example.com", "spin")); spun <- err }()
 	deadline := time.Now().Add(2 * time.Second)
-	for len(e.executors) != 1 {
+	for len(e.driver.executors) != 1 {
 		if time.Now().After(deadline) {
 			t.Fatal("空转的调用没有占到名额")
 		}
@@ -99,8 +99,8 @@ func TestExecutorWaitEndsWithOperationAndDoesNotLeak(t *testing.T) {
 	if _, err = r.Invoke(ctx, callAt("https://up.example.com", "quick")); err != nil {
 		t.Fatal(err)
 	}
-	if len(e.executors) != 0 {
-		t.Fatalf("名额泄漏: %d", len(e.executors))
+	if len(e.driver.executors) != 0 {
+		t.Fatalf("名额泄漏: %d", len(e.driver.executors))
 	}
 }
 
@@ -111,13 +111,13 @@ func TestExecutorWaitHitsTotal(t *testing.T) {
 	l.Total = 300 * time.Millisecond
 	e := NewEngineWithLimits(l)
 	r := mustPrepareWith(t, e, pingScript(`return {balanceCents:-1}`))
-	e.executors <- struct{}{} // 模拟名额被占满
+	e.driver.executors <- struct{}{} // 模拟名额被占满
 	start := time.Now()
 	if _, err := r.Invoke(ctx, pingCall); detail(err) != "operation timeout" || time.Since(start) > time.Second {
 		t.Fatal(err, time.Since(start))
 	}
-	<-e.executors
-	if _, err := r.Invoke(ctx, pingCall); err != nil || len(e.executors) != 0 {
-		t.Fatal(err, len(e.executors))
+	<-e.driver.executors
+	if _, err := r.Invoke(ctx, pingCall); err != nil || len(e.driver.executors) != 0 {
+		t.Fatal(err, len(e.driver.executors))
 	}
 }

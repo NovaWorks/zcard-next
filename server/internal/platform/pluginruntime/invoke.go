@@ -2,6 +2,7 @@ package pluginruntime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"slices"
@@ -45,6 +46,45 @@ func DefaultDriverLimits() DriverLimits {
 	}
 }
 
+// RouteLimits 是插件接口（及 onConfigure）调用路径的资源约束，字段含义同 DriverLimits。
+// 接口有自己的工作名额、队列和执行名额，前台流量打满时不挤占渠道驱动与下单钩子。
+type RouteLimits struct {
+	Workers        int
+	Executors      int // 0 表示按 CPU 核数自动取
+	Queue          int
+	Total          time.Duration // 必须短于 HTTP 请求时限（30 秒）
+	Script         time.Duration
+	RequestTimeout time.Duration
+	ResponseBytes  int64
+	RequestBytes   int
+	Requests       int
+	LogEntries     int
+	LogBytes       int
+}
+
+// DefaultRouteLimits 取保守值：前台轮询（每访客 3 秒一次）只能用到 4 个工作名额、2 个执行名额，排满 64 个即拒绝。
+func DefaultRouteLimits() RouteLimits {
+	return RouteLimits{
+		Workers:        4,
+		Executors:      2,
+		Queue:          64,
+		Total:          20 * time.Second,
+		Script:         500 * time.Millisecond,
+		RequestTimeout: 10 * time.Second,
+		ResponseBytes:  1 << 20,
+		RequestBytes:   256 << 10,
+		Requests:       8,
+		LogEntries:     20,
+		LogBytes:       4 << 10,
+	}
+}
+
+func (l RouteLimits) driverLimits() DriverLimits {
+	return DriverLimits{Workers: l.Workers, Executors: l.Executors, Queue: l.Queue, Total: l.Total, Script: l.Script,
+		RequestTimeout: l.RequestTimeout, ResponseBytes: l.ResponseBytes, RequestBytes: l.RequestBytes, Requests: l.Requests,
+		LogEntries: l.LogEntries, LogBytes: l.LogBytes}
+}
+
 const maxFailMessageRunes = 256
 
 // 驱动调用失败时 *pc.Error 的 Detail。
@@ -54,11 +94,13 @@ const (
 	reasonBudget  = "script budget exceeded"
 	reasonHeap    = "heap watchdog"
 	reasonTimeout = "operation timeout"
-	reasonFail    = "host.fail" // 脚本用 host.fail 主动结束，不作为 Detail 对外
+	reasonFail    = "host.fail"   // 脚本用 host.fail 主动结束，不作为 Detail 对外
+	reasonReject  = "host.reject" // 脚本用 host.reject 主动结束（插件接口与 onConfigure），不作为 Detail 对外
 )
 
 // 与下单钩子的 bootstrap 同理：在插件脚本运行前捕获内置函数。check 在准备阶段确认入口存在；
-// call 把冻结后的参数交给 driver[operation]，返回值由事先捕获的 JSON.stringify 转成字符串。
+// call 把冻结后的参数交给 driver[operation]（或 routes[id]），返回值由事先捕获的 JSON.stringify 转成字符串；
+// configure 调用可选的全局函数 onConfigure(config)：不存在视为成功，存在但不是函数视为失败。
 const driverBootstrap = `(function(){
  const g=globalThis, keys=Object.keys, freeze=Object.freeze, parse=JSON.parse, stringify=JSON.stringify;
  function deep(v){if(v && typeof v==='object'){const ks=keys(v);for(let i=0;i<ks.length;i++){deep(v[ks[i]]);}freeze(v);}return v;}
@@ -67,23 +109,30 @@ const driverBootstrap = `(function(){
  return [
   function(name,ops){const t=target(name);for(let i=0;i<ops.length;i++){if(typeof t[ops[i]]!=='function')throw new Error('missing operation');}},
   function(name,op,c,i){const t=target(name);if(typeof t[op]!=='function')throw new Error('missing operation');
-   const s=stringify(t[op](deep(parse(c)),deep(parse(i))));return s===undefined?'null':s;}
+   const s=stringify(t[op](deep(parse(c)),deep(parse(i))));return s===undefined?'null':s;},
+  function(c){const f=g.onConfigure;if(f===undefined)return;if(typeof f!=='function')throw new Error('invalid onConfigure');f(deep(parse(c)));}
  ];
 })()`
 
 // hostState 是一次驱动 VM 运行期间宿主侧的状态。
 type hostState struct {
-	probe    bool // 准备阶段的探测：调用任何宿主函数都会让探测失败
-	rt       *Runtime
-	call     pc.Call
-	vm       *goja.Runtime
-	budget   *scriptBudget
-	ctx      context.Context    // 本次操作的上下文，出站请求经它取消
-	cancel   context.CancelFunc // halt 时调用，让在途的宿主等待立即结束
-	mu       sync.Mutex
-	reason   string // 第一个中断原因
-	fail     *pc.CallError
-	requests int
+	probe     bool // 准备阶段的探测：调用任何宿主函数都会让探测失败
+	configure bool // 调用 onConfigure 而不是 name[op]
+	rt        *Runtime
+	pool      *pool         // 本次调用所属的资源池（驱动或插件接口）
+	call      pc.Call       // 插件接口与 onConfigure 用它带能力名、接口 ID 与要遮蔽的值，BaseURL 恒为空
+	svc       *HostServices // 仅插件接口与 onConfigure：宿主按调用绑定的存储与设置；驱动为 nil
+	vm        *goja.Runtime
+	budget    *scriptBudget
+	ctx       context.Context    // 本次操作的上下文，出站请求经它取消
+	cancel    context.CancelFunc // halt 时调用，让在途的宿主等待立即结束
+	mu        sync.Mutex
+	reason    string // 第一个中断原因
+	fail      *pc.CallError
+	reject    *RejectError
+	config    map[string]json.RawMessage // 仅插件接口与 onConfigure：解析后的设置
+	requests  int
+	storeOps  int
 	// 以下只在 VM 所在的 goroutine 上读写。
 	errorCtor goja.Value    // 插件脚本运行前捕获的 Error 构造器
 	jsonParse goja.Callable // 插件脚本运行前捕获的 JSON.parse
@@ -122,13 +171,19 @@ func installHost(vm *goja.Runtime, s *hostState) error {
 	}
 	s.jsonParse = parse
 	host := vm.NewObject()
+	if s.svc != nil {
+		if err := s.installRouteHost(vm, host, stringify); err != nil {
+			return err
+		}
+	}
 	s.define(host, "fail", func(call goja.FunctionCall) goja.Value {
 		code, ok := call.Argument(0).Export().(string)
 		msg, isText := call.Argument(1).Export().(string)
 		if goja.IsUndefined(call.Argument(1)) {
 			isText = true
 		}
-		if !ok || !isText || !pc.ValidDriverCode(code) {
+		// 插件接口与 onConfigure 用 host.reject；在那里调用 host.fail 按脚本失败处理。
+		if !ok || !isText || !pc.ValidDriverCode(code) || s.svc != nil {
 			s.halt(reasonFailed)
 			return goja.Undefined()
 		}
@@ -186,7 +241,7 @@ func (r *Runtime) Invoke(ctx context.Context, call pc.Call) (reply pc.Reply, err
 	if !slices.Contains(ops, call.Operation) {
 		return reply, unavailable("unknown operation")
 	}
-	st := &hostState{rt: r, call: call}
+	st := &hostState{rt: r, pool: r.engine.driver, call: call}
 	out, err := r.runDriver(ctx, st, name, call.Operation, nil, call.Context, call.Input)
 	reply.RequestsSent = st.requests
 	if err != nil {
@@ -207,16 +262,21 @@ func (r *Runtime) Invoke(ctx context.Context, call pc.Call) (reply pc.Reply, err
 }
 
 // probeDriver 在有 host 的 VM 里确认全局 name 是对象且 ops 都是函数。
-// 探测不占驱动名额（供货侧再忙也不能拖住插件准备），只受脚本预算和堆看门狗约束。
-func (r *Runtime) probeDriver(ctx context.Context, name string, ops []string) error {
-	_, err := r.runDriver(ctx, &hostState{probe: true, rt: r}, name, "", ops, nil, nil)
+// 探测不占 p 的调用名额（供货侧或前台再忙也不能拖住插件准备），只受 p 的执行名额、脚本预算和堆看门狗约束。
+// 插件接口的探测带空的 HostServices，使 host.store 等与调用时一样存在（探测期间调用仍即失败）。
+func (r *Runtime) probeDriver(ctx context.Context, p *pool, name string, ops []string) error {
+	st := &hostState{probe: true, rt: r, pool: p}
+	if p == r.engine.route {
+		st.svc, st.config = &HostServices{}, map[string]json.RawMessage{}
+	}
+	_, err := r.runDriver(ctx, st, name, "", ops, nil, nil)
 	return err
 }
 
 // acquireExecutor 取得执行名额；等待期间不计脚本预算，本次操作的 ctx 结束（总时限、调用方取消、halt）时放弃并返回 false。
 func (s *hostState) acquireExecutor() bool {
 	select {
-	case s.rt.engine.executors <- struct{}{}:
+	case s.pool.executors <- struct{}{}:
 		s.executing = true
 		return true
 	case <-s.ctx.Done():
@@ -228,30 +288,31 @@ func (s *hostState) acquireExecutor() bool {
 func (s *hostState) releaseExecutor() {
 	if s.executing {
 		s.executing = false
-		<-s.rt.engine.executors
+		<-s.pool.executors
 	}
 }
 
-// runDriver 在新 VM 里运行插件脚本，再做探测（probe）或调用 driver[op]；调用会先占用驱动名额，探测不占。
+// runDriver 在新 VM 里运行插件脚本，再做探测（probe）、调用 name[op] 或 onConfigure（configure）；
+// 名额、执行名额与预算取自 st.pool（驱动或插件接口）。调用会先占用 pool 的名额，探测不占。
 // 执行脚本代码时（含探测）必须持有执行名额，与脚本预算同起同停：等待网络时让出，回来先取回再走表。
-// host.fail 结束的调用返回 nil 错误，失败信息留在 st.fail。
+// host.fail、host.reject 结束的调用返回 nil 错误，失败信息留在 st.fail、st.reject。
 func (r *Runtime) runDriver(parent context.Context, st *hostState, name, op string, ops []string, c, in []byte) (result []byte, err error) {
-	e := r.engine
-	ctx, cancel := context.WithTimeout(parent, e.limits.Total)
+	e, p := r.engine, st.pool
+	ctx, cancel := context.WithTimeout(parent, p.limits.Total)
 	defer cancel()
 	st.ctx, st.cancel = ctx, cancel
 	if !st.probe {
 		select {
-		case e.driverQueue <- struct{}{}:
-			defer func() { <-e.driverQueue }()
+		case p.queue <- struct{}{}:
+			defer func() { <-p.queue }()
 		default:
-			return nil, unavailable("driver queue full")
+			return nil, unavailable(p.name + " queue full")
 		}
 		select {
-		case e.driverWorkers <- struct{}{}:
-			defer func() { <-e.driverWorkers }()
+		case p.workers <- struct{}{}:
+			defer func() { <-p.workers }()
 		case <-ctx.Done():
-			return nil, unavailable("driver admission timeout")
+			return nil, unavailable(p.name + " admission timeout")
 		}
 	}
 	if !st.acquireExecutor() {
@@ -272,7 +333,7 @@ func (r *Runtime) runDriver(parent context.Context, st *hostState, name, op stri
 		}
 	}()
 	leave, _ := e.watchdog.enter(func() { st.halt(reasonHeap) })
-	st.budget = newScriptBudget(e.limits.Script, func() { st.halt(reasonBudget) })
+	st.budget = newScriptBudget(p.limits.Script, func() { st.halt(reasonBudget) })
 	defer func() {
 		st.budget.stop()
 		leave()
@@ -283,7 +344,7 @@ func (r *Runtime) runDriver(parent context.Context, st *hostState, name, op stri
 		}
 		switch reason := st.haltReason(); reason {
 		case "":
-		case reasonFail:
+		case reasonFail, reasonReject:
 			result, err = nil, nil
 		default:
 			result, err = nil, unavailable(reason)
@@ -296,7 +357,8 @@ func (r *Runtime) runDriver(parent context.Context, st *hostState, name, op stri
 	pair := entries.ToObject(vm)
 	check, ok1 := goja.AssertFunction(pair.Get("0"))
 	invoke, ok2 := goja.AssertFunction(pair.Get("1"))
-	if !ok1 || !ok2 {
+	configure, ok3 := goja.AssertFunction(pair.Get("2"))
+	if !ok1 || !ok2 || !ok3 {
 		return nil, unavailable("runtime validator missing")
 	}
 	if e2 = installHost(vm, st); e2 != nil {
@@ -308,6 +370,12 @@ func (r *Runtime) runDriver(parent context.Context, st *hostState, name, op stri
 	if st.probe {
 		if _, e2 = check(goja.Undefined(), vm.ToValue(name), vm.ToValue(ops)); e2 != nil {
 			return nil, unavailable("driver operations missing")
+		}
+		return nil, nil
+	}
+	if st.configure {
+		if _, e2 = configure(goja.Undefined(), vm.ToValue(jsonText(c))); e2 != nil {
+			return nil, unavailable(reasonFailed)
 		}
 		return nil, nil
 	}

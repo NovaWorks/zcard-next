@@ -219,9 +219,9 @@ func TestDriverQueueFullIsImmediate(t *testing.T) {
 		}
 	}
 	launch() // 占住唯一的空位
-	waitFor(func() bool { return len(e.driverWorkers) == 1 })
+	waitFor(func() bool { return len(e.driver.workers) == 1 })
 	launch() // 排队
-	waitFor(func() bool { return len(e.driverQueue) == 2 })
+	waitFor(func() bool { return len(e.driver.queue) == 2 })
 	start := time.Now()
 	reply, err := r.Invoke(ctx, pingCall)
 	if detail(err) != "driver queue full" || reply.RequestsSent != 0 {
@@ -247,7 +247,7 @@ func TestPrepareIgnoresBusyDriverSlots(t *testing.T) {
 		go func() { defer wg.Done(); _, _ = r.Invoke(ctx, pingCall) }()
 	}
 	deadline := time.Now().Add(2 * time.Second)
-	for len(e.driverWorkers) != 1 || len(e.driverQueue) != 2 {
+	for len(e.driver.workers) != 1 || len(e.driver.queue) != 2 {
 		if time.Now().After(deadline) {
 			t.Fatal("等待驱动名额占满超时")
 		}

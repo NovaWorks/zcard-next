@@ -23,8 +23,13 @@ var (
 
 // newDriverClient 创建驱动出站共用的客户端。私网拦截、DNS 复核和响应上限都在 httpx 里，
 // 这里只把重定向改成不跟随：3xx 原样交给脚本，首跳地址仍由 httpx 的 RoundTrip 与拨号校验。
+// 测试构建里 TestOrigin 留空时取出站改写的目标地址（正式构建为空）。
 func newDriverClient(l DriverLimits) *http.Client {
-	c, err := httpx.NewSafeClientWith(httpx.Options{Timeout: l.RequestTimeout, MaxResponseBytes: l.ResponseBytes, TestOrigin: l.TestOrigin})
+	origin := l.TestOrigin
+	if origin == "" {
+		origin = outboundTestOrigin()
+	}
+	c, err := httpx.NewSafeClientWith(httpx.Options{Timeout: l.RequestTimeout, MaxResponseBytes: l.ResponseBytes, TestOrigin: origin})
 	if err != nil {
 		return nil
 	}
@@ -58,7 +63,7 @@ func (s *hostState) installHTTP(o *goja.Object, stringify goja.Value) error {
 
 // request 的参数：method、url、请求头 JSON 文本（可缺省）、请求体（可缺省）。
 func (s *hostState) request(call goja.FunctionCall) goja.Value {
-	e := s.rt.engine
+	l := &s.pool.limits
 	method := argText(call.Argument(0))
 	if !slices.Contains(requestMethods, method) {
 		throwHost(hostRequestInvalid, "method not allowed")
@@ -89,7 +94,7 @@ func (s *hostState) request(call goja.FunctionCall) goja.Value {
 	var body io.Reader
 	if b := call.Argument(3); !goja.IsUndefined(b) {
 		text := argText(b)
-		if len(text) > e.limits.RequestBytes {
+		if len(text) > l.RequestBytes {
 			throwHost(hostRequestInvalid, "request body too large")
 		}
 		body = strings.NewReader(text)
@@ -97,12 +102,14 @@ func (s *hostState) request(call goja.FunctionCall) goja.Value {
 	if !s.rt.destinationAllowed(s.call.BaseURL, target) {
 		throwHost(hostDestinationDenied, "destination not allowed")
 	}
-	if s.requests >= e.limits.Requests {
+	if s.requests >= l.Requests {
 		throwHost(hostRequestLimit, "request limit reached")
 	}
-	if e.client == nil {
+	if s.pool.client == nil {
 		throwHost(hostNetwork, "outbound client unavailable")
 	}
+	// 只在测试构建里生效：把声明过的域名改指本机模拟服务器（目的地检查之后、拨号之前）。正式构建原样返回。
+	target = rewriteOutbound(s.rt.allowedHosts, target)
 	req, err := http.NewRequestWithContext(s.ctx, method, target, body)
 	if err != nil {
 		throwHost(hostRequestInvalid, "invalid request")
@@ -130,9 +137,24 @@ func (s *hostState) request(call goja.FunctionCall) goja.Value {
 	return out
 }
 
-// fetch 只在等待网络的这一段暂停脚本预算并让出执行名额：发出请求并读完响应体。
-// 回来时先取回名额再恢复计时；等名额期间本次操作结束（总时限、取消、halt）则不再走表，返回 ctx 的错误。
+// fetch 只在等待网络的这一段（发出请求并读完响应体）暂停脚本预算并让出执行名额，见 awaitHost。
 func (s *hostState) fetch(req *http.Request) (status int, header http.Header, body []byte, err error) {
+	err = s.awaitHost(func() error {
+		resp, err := s.pool.client.Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		status, header = resp.StatusCode, resp.Header
+		body, err = io.ReadAll(resp.Body)
+		return err
+	})
+	return status, header, body, err
+}
+
+// awaitHost 在等待外部资源（网络、数据库）期间暂停脚本预算并让出执行名额；等待仍计入总时限（s.ctx）。
+// 回来时先取回名额再恢复计时；等名额期间本次操作结束（总时限、取消、halt）则不再走表，返回 ctx 的错误。
+func (s *hostState) awaitHost(wait func() error) (err error) {
 	s.budget.pause()
 	s.releaseExecutor()
 	defer func() {
@@ -142,13 +164,7 @@ func (s *hostState) fetch(req *http.Request) (status int, header http.Header, bo
 			err = s.ctx.Err()
 		}
 	}()
-	resp, err := s.rt.engine.client.Do(req)
-	if err != nil {
-		return 0, nil, nil, err
-	}
-	defer resp.Body.Close()
-	body, err = io.ReadAll(resp.Body)
-	return resp.StatusCode, resp.Header, body, err
+	return wait()
 }
 
 // failure 把出站错误归到宿主错误码；错误原文可能带 URL，不交给脚本。

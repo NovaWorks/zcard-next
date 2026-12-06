@@ -29,29 +29,40 @@ type Engine struct {
 	programs           map[string]*goja.Program
 	order              []string
 	workers, admission chan struct{}
-	// 驱动调用路径的名额与看门狗，与下单钩子的 workers、admission 互不相干。
-	limits                     DriverLimits
-	driverWorkers, driverQueue chan struct{}
-	// executors 是执行名额：驱动 VM 执行脚本代码时持有，等待网络时让出，避免占满 CPU 饿死下单钩子。
-	executors chan struct{}
-	watchdog  *heapWatchdog
-	// 驱动出站请求共用的客户端（TestOrigin 不合规时为 nil，出站请求一律失败）与连接缓存。
-	client *http.Client
-	cache  *hostCache
+	// 渠道驱动与插件接口（含 onConfigure）各用一组名额与出站客户端，互不挤占，也与下单钩子的 workers、admission 无关。
+	driver, route *pool
+	watchdog      *heapWatchdog
+	cache         *hostCache // host.cache 的内存缓存，全引擎共用、按命名空间隔离
+}
+
+// pool 是一条调用路径的资源：在跑加排队的总名额 queue、在跑名额 workers、执行名额 executors
+// （VM 执行脚本代码时持有，等待网络或存储时让出）与出站客户端（TestOrigin 不合规时为 nil，出站一律失败）。
+type pool struct {
+	name                      string // 用在失败原因里："driver" 或 "route"
+	limits                    DriverLimits
+	workers, queue, executors chan struct{}
+	client                    *http.Client
+}
+
+func newPool(name string, l DriverLimits) *pool {
+	if l.Executors <= 0 {
+		l.Executors = max(1, min(l.Workers, runtime.GOMAXPROCS(0)-1))
+	}
+	return &pool{name: name, limits: l, workers: make(chan struct{}, l.Workers), queue: make(chan struct{}, l.Workers+l.Queue),
+		executors: make(chan struct{}, l.Executors), client: newDriverClient(l)}
 }
 
 func NewEngine() *Engine { return NewEngineWithLimits(DefaultDriverLimits()) }
 
-// NewEngineWithLimits 用给定的驱动资源约束创建引擎；下单钩子的预算与名额不变。
-// driverQueue 的容量是在跑加排队的总数，所以排队名额为 Queue。
-func NewEngineWithLimits(l DriverLimits) *Engine {
-	if l.Executors <= 0 {
-		l.Executors = max(1, min(l.Workers, runtime.GOMAXPROCS(0)-1))
-	}
+// NewEngineWithLimits 用给定的驱动资源约束创建引擎；插件接口用默认约束，下单钩子的预算与名额不变。
+func NewEngineWithLimits(l DriverLimits) *Engine { return NewEngineWith(l, DefaultRouteLimits()) }
+
+// NewEngineWith 分别给定驱动与插件接口的资源约束。queue 的容量是在跑加排队的总数，所以排队名额为 Queue。
+// 堆增长看门狗全引擎共用，阈值取驱动的 HeapGrowth。
+func NewEngineWith(d DriverLimits, r RouteLimits) *Engine {
 	return &Engine{hookBudget: HookBudget, programs: map[string]*goja.Program{}, workers: make(chan struct{}, 16), admission: make(chan struct{}, 48),
-		limits: l, driverWorkers: make(chan struct{}, l.Workers), driverQueue: make(chan struct{}, l.Workers+l.Queue),
-		executors: make(chan struct{}, l.Executors),
-		watchdog:  newHeapWatchdog(l.HeapGrowth, heapSampler(readHeapMetric)), client: newDriverClient(l), cache: newHostCache()}
+		driver: newPool("driver", d), route: newPool("route", r.driverLimits()),
+		watchdog: newHeapWatchdog(d.HeapGrowth, heapSampler(readHeapMetric)), cache: newHostCache()}
 }
 
 type Runtime struct {
@@ -67,6 +78,8 @@ type Runtime struct {
 	// caps 是已准备的能力到操作列表（下单钩子没有操作列表）；准备完成后只读。
 	caps         map[string][]string
 	allowedHosts []string
+	routes       []string // 已准备的插件接口 ID（不放进 caps，驱动入口 Invoke 调不到）
+	secretKeys   []string // 清单里 secret 类型设置项的键，其值在接口调用与 onConfigure 中一律遮蔽
 }
 
 func unavailable(detail string) error { return &pc.Error{Code: pc.Unavailable, Detail: detail} }
@@ -118,11 +131,28 @@ func (e *Engine) PrepareManifest(ctx context.Context, digest, source string, m p
 			return nil, unavailable("driver declaration missing")
 		}
 		ops := pc.DriverOperations(*m.Driver)
-		if err := r.probeDriver(ctx, name, ops); err != nil {
+		if err := r.probeDriver(ctx, e.driver, name, ops); err != nil {
 			slog.Warn("plugin preparation failed", "digest", digest, "reason", safeReason(err))
 			return nil, err
 		}
 		r.caps[pc.CapabilitySupplyAdapter] = ops
+	}
+	if m.HasCapability(pc.CapabilityHTTPRoute) {
+		name, _ := pc.CapabilityGlobal(pc.CapabilityHTTPRoute)
+		ids := make([]string, 0, len(m.Routes))
+		for _, rt := range m.Routes {
+			ids = append(ids, rt.ID)
+		}
+		if err := r.probeDriver(ctx, e.route, name, ids); err != nil {
+			slog.Warn("plugin preparation failed", "digest", digest, "reason", safeReason(err))
+			return nil, err
+		}
+		r.routes = ids
+	}
+	for _, f := range m.Settings {
+		if f.Type == pc.SettingSecret {
+			r.secretKeys = append(r.secretKeys, f.Key)
+		}
 	}
 	return r, nil
 }
