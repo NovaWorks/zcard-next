@@ -1661,6 +1661,66 @@ var (
 			},
 		},
 	}
+	// PluginRecordsColumns holds the columns for the "plugin_records" table.
+	PluginRecordsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUint64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"mysql": "datetime(3)"}},
+		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"mysql": "datetime(3)"}},
+		{Name: "plugin_id", Type: field.TypeString, Size: 64},
+		{Name: "subsite_id", Type: field.TypeUint64, Default: 0},
+		{Name: "collection", Type: field.TypeString, Size: 32},
+		{Name: "record_key", Type: field.TypeString, Size: 64},
+		{Name: "ref", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "seq", Type: field.TypeInt64, Default: 0},
+		{Name: "payload", Type: field.TypeBytes},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"mysql": "datetime(3)"}},
+	}
+	// PluginRecordsTable holds the schema information for the "plugin_records" table.
+	PluginRecordsTable = &schema.Table{
+		Name:       "plugin_records",
+		Columns:    PluginRecordsColumns,
+		PrimaryKey: []*schema.Column{PluginRecordsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pluginrecord_plugin_id_subsite_id_collection_record_key",
+				Unique:  true,
+				Columns: []*schema.Column{PluginRecordsColumns[3], PluginRecordsColumns[4], PluginRecordsColumns[5], PluginRecordsColumns[6]},
+			},
+			{
+				Name:    "pluginrecord_plugin_id_subsite_id_collection_ref_seq",
+				Unique:  false,
+				Columns: []*schema.Column{PluginRecordsColumns[3], PluginRecordsColumns[4], PluginRecordsColumns[5], PluginRecordsColumns[7], PluginRecordsColumns[8]},
+			},
+			{
+				Name:    "pluginrecord_expires_at",
+				Unique:  false,
+				Columns: []*schema.Column{PluginRecordsColumns[10]},
+			},
+		},
+	}
+	// PluginRecordUsagesColumns holds the columns for the "plugin_record_usages" table.
+	PluginRecordUsagesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUint64, Increment: true},
+		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"mysql": "datetime(3)"}},
+		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"mysql": "datetime(3)"}},
+		{Name: "plugin_id", Type: field.TypeString, Size: 64},
+		{Name: "subsite_id", Type: field.TypeUint64, Default: 0},
+		{Name: "records", Type: field.TypeInt64, Default: 0},
+		{Name: "bytes", Type: field.TypeInt64, Default: 0},
+	}
+	// PluginRecordUsagesTable holds the schema information for the "plugin_record_usages" table.
+	PluginRecordUsagesTable = &schema.Table{
+		Name:       "plugin_record_usages",
+		Columns:    PluginRecordUsagesColumns,
+		PrimaryKey: []*schema.Column{PluginRecordUsagesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pluginrecordusage_plugin_id_subsite_id",
+				Unique:  true,
+				Columns: []*schema.Column{PluginRecordUsagesColumns[3], PluginRecordUsagesColumns[4]},
+			},
+		},
+	}
 	// PluginRequirementsColumns holds the columns for the "plugin_requirements" table.
 	PluginRequirementsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUint64, Increment: true},
@@ -3723,6 +3783,8 @@ var (
 		PhysicalStockMovementsTable,
 		PluginDataTable,
 		PluginOperationsTable,
+		PluginRecordsTable,
+		PluginRecordUsagesTable,
 		PluginRequirementsTable,
 		PluginRuleLevelRefsTable,
 		PointAccountsTable,

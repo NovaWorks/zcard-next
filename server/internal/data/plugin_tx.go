@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/db"
@@ -48,4 +49,24 @@ func isolatedTx(ctx context.Context, d *Data, level sql.IsolationLevel, fn func(
 		return err
 	}
 	return tx.Commit()
+}
+
+// RecordTx 插件记录写事务（读已提交）。调用方先锁用量行再写记录；
+// 遇到死锁、锁等待超时或 SQLite 忙时整体重试，最多 3 次。
+func RecordTx(ctx context.Context, d *Data, fn func(context.Context) error) error {
+	if _, nested := ctx.Value(txKey{}).(*ent.Tx); nested {
+		return RuleWriteTx(ctx, d, fn)
+	}
+	var err error
+	for attempt := 0; attempt < 3; attempt++ {
+		if err = RuleWriteTx(ctx, d, fn); err == nil || !purchaseRetryable(err) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 10 * time.Millisecond):
+		}
+	}
+	return err
 }

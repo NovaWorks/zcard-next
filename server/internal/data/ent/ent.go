@@ -61,6 +61,8 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/physicalstockmovement"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/plugindata"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginoperation"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrecord"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrecordusage"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrequirement"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrulelevelref"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pointaccount"
@@ -231,6 +233,8 @@ func checkColumn(t, c string) error {
 			physicalstockmovement.Table:    physicalstockmovement.ValidColumn,
 			plugindata.Table:               plugindata.ValidColumn,
 			pluginoperation.Table:          pluginoperation.ValidColumn,
+			pluginrecord.Table:             pluginrecord.ValidColumn,
+			pluginrecordusage.Table:        pluginrecordusage.ValidColumn,
 			pluginrequirement.Table:        pluginrequirement.ValidColumn,
 			pluginrulelevelref.Table:       pluginrulelevelref.ValidColumn,
 			pointaccount.Table:             pointaccount.ValidColumn,

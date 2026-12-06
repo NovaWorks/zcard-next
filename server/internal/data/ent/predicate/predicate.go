@@ -153,6 +153,12 @@ type PluginData func(*sql.Selector)
 // PluginOperation is the predicate function for pluginoperation builders.
 type PluginOperation func(*sql.Selector)
 
+// PluginRecord is the predicate function for pluginrecord builders.
+type PluginRecord func(*sql.Selector)
+
+// PluginRecordUsage is the predicate function for pluginrecordusage builders.
+type PluginRecordUsage func(*sql.Selector)
+
 // PluginRequirement is the predicate function for pluginrequirement builders.
 type PluginRequirement func(*sql.Selector)
 

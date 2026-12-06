@@ -43,7 +43,7 @@ try:
             if driver == 'mysql':
                 return f'root:{password}@tcp(127.0.0.1:{hostport})/{database}?parseTime=True&loc=UTC&multiStatements=true'
             return f'postgres://postgres:{password}@127.0.0.1:{hostport}/{database}?sslmode=disable'
-        for suite in ['P1', 'P1_UPGRADE', 'P2', 'P2_SUPPLY']:
+        for suite in ['P1', 'P1_UPGRADE', 'PLUGIN_UI_UPGRADE', 'P2', 'P2_SUPPLY']:
             database = 'p4_' + suite.lower()
             if driver == 'mysql':
                 run([*dbexec, 'mysql', '-h127.0.0.1', '-uroot', '-e', 'CREATE DATABASE ' + database])

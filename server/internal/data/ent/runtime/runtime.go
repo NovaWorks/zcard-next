@@ -54,6 +54,8 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/physicalstockmovement"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/plugindata"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginoperation"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrecord"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrecordusage"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrequirement"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrulelevelref"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pointaccount"
@@ -2132,6 +2134,82 @@ func init() {
 	pluginoperation.DefaultFailureCode = pluginoperationDescFailureCode.Default.(string)
 	// pluginoperation.FailureCodeValidator is a validator for the "failure_code" field. It is called by the builders before save.
 	pluginoperation.FailureCodeValidator = pluginoperationDescFailureCode.Validators[0].(func(string) error)
+	pluginrecordMixin := schema.PluginRecord{}.Mixin()
+	pluginrecordMixinFields0 := pluginrecordMixin[0].Fields()
+	_ = pluginrecordMixinFields0
+	pluginrecordFields := schema.PluginRecord{}.Fields()
+	_ = pluginrecordFields
+	// pluginrecordDescCreatedAt is the schema descriptor for created_at field.
+	pluginrecordDescCreatedAt := pluginrecordMixinFields0[0].Descriptor()
+	// pluginrecord.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pluginrecord.DefaultCreatedAt = pluginrecordDescCreatedAt.Default.(func() time.Time)
+	// pluginrecordDescUpdatedAt is the schema descriptor for updated_at field.
+	pluginrecordDescUpdatedAt := pluginrecordMixinFields0[1].Descriptor()
+	// pluginrecord.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	pluginrecord.DefaultUpdatedAt = pluginrecordDescUpdatedAt.Default.(func() time.Time)
+	// pluginrecord.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	pluginrecord.UpdateDefaultUpdatedAt = pluginrecordDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// pluginrecordDescPluginID is the schema descriptor for plugin_id field.
+	pluginrecordDescPluginID := pluginrecordFields[1].Descriptor()
+	// pluginrecord.PluginIDValidator is a validator for the "plugin_id" field. It is called by the builders before save.
+	pluginrecord.PluginIDValidator = pluginrecordDescPluginID.Validators[0].(func(string) error)
+	// pluginrecordDescSubsiteID is the schema descriptor for subsite_id field.
+	pluginrecordDescSubsiteID := pluginrecordFields[2].Descriptor()
+	// pluginrecord.DefaultSubsiteID holds the default value on creation for the subsite_id field.
+	pluginrecord.DefaultSubsiteID = pluginrecordDescSubsiteID.Default.(uint64)
+	// pluginrecordDescCollection is the schema descriptor for collection field.
+	pluginrecordDescCollection := pluginrecordFields[3].Descriptor()
+	// pluginrecord.CollectionValidator is a validator for the "collection" field. It is called by the builders before save.
+	pluginrecord.CollectionValidator = pluginrecordDescCollection.Validators[0].(func(string) error)
+	// pluginrecordDescRecordKey is the schema descriptor for record_key field.
+	pluginrecordDescRecordKey := pluginrecordFields[4].Descriptor()
+	// pluginrecord.RecordKeyValidator is a validator for the "record_key" field. It is called by the builders before save.
+	pluginrecord.RecordKeyValidator = pluginrecordDescRecordKey.Validators[0].(func(string) error)
+	// pluginrecordDescRef is the schema descriptor for ref field.
+	pluginrecordDescRef := pluginrecordFields[5].Descriptor()
+	// pluginrecord.DefaultRef holds the default value on creation for the ref field.
+	pluginrecord.DefaultRef = pluginrecordDescRef.Default.(string)
+	// pluginrecord.RefValidator is a validator for the "ref" field. It is called by the builders before save.
+	pluginrecord.RefValidator = pluginrecordDescRef.Validators[0].(func(string) error)
+	// pluginrecordDescSeq is the schema descriptor for seq field.
+	pluginrecordDescSeq := pluginrecordFields[6].Descriptor()
+	// pluginrecord.DefaultSeq holds the default value on creation for the seq field.
+	pluginrecord.DefaultSeq = pluginrecordDescSeq.Default.(int64)
+	pluginrecordusageMixin := schema.PluginRecordUsage{}.Mixin()
+	pluginrecordusageMixinFields0 := pluginrecordusageMixin[0].Fields()
+	_ = pluginrecordusageMixinFields0
+	pluginrecordusageFields := schema.PluginRecordUsage{}.Fields()
+	_ = pluginrecordusageFields
+	// pluginrecordusageDescCreatedAt is the schema descriptor for created_at field.
+	pluginrecordusageDescCreatedAt := pluginrecordusageMixinFields0[0].Descriptor()
+	// pluginrecordusage.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pluginrecordusage.DefaultCreatedAt = pluginrecordusageDescCreatedAt.Default.(func() time.Time)
+	// pluginrecordusageDescUpdatedAt is the schema descriptor for updated_at field.
+	pluginrecordusageDescUpdatedAt := pluginrecordusageMixinFields0[1].Descriptor()
+	// pluginrecordusage.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	pluginrecordusage.DefaultUpdatedAt = pluginrecordusageDescUpdatedAt.Default.(func() time.Time)
+	// pluginrecordusage.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	pluginrecordusage.UpdateDefaultUpdatedAt = pluginrecordusageDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// pluginrecordusageDescPluginID is the schema descriptor for plugin_id field.
+	pluginrecordusageDescPluginID := pluginrecordusageFields[1].Descriptor()
+	// pluginrecordusage.PluginIDValidator is a validator for the "plugin_id" field. It is called by the builders before save.
+	pluginrecordusage.PluginIDValidator = pluginrecordusageDescPluginID.Validators[0].(func(string) error)
+	// pluginrecordusageDescSubsiteID is the schema descriptor for subsite_id field.
+	pluginrecordusageDescSubsiteID := pluginrecordusageFields[2].Descriptor()
+	// pluginrecordusage.DefaultSubsiteID holds the default value on creation for the subsite_id field.
+	pluginrecordusage.DefaultSubsiteID = pluginrecordusageDescSubsiteID.Default.(uint64)
+	// pluginrecordusageDescRecords is the schema descriptor for records field.
+	pluginrecordusageDescRecords := pluginrecordusageFields[3].Descriptor()
+	// pluginrecordusage.DefaultRecords holds the default value on creation for the records field.
+	pluginrecordusage.DefaultRecords = pluginrecordusageDescRecords.Default.(int64)
+	// pluginrecordusage.RecordsValidator is a validator for the "records" field. It is called by the builders before save.
+	pluginrecordusage.RecordsValidator = pluginrecordusageDescRecords.Validators[0].(func(int64) error)
+	// pluginrecordusageDescBytes is the schema descriptor for bytes field.
+	pluginrecordusageDescBytes := pluginrecordusageFields[4].Descriptor()
+	// pluginrecordusage.DefaultBytes holds the default value on creation for the bytes field.
+	pluginrecordusage.DefaultBytes = pluginrecordusageDescBytes.Default.(int64)
+	// pluginrecordusage.BytesValidator is a validator for the "bytes" field. It is called by the builders before save.
+	pluginrecordusage.BytesValidator = pluginrecordusageDescBytes.Validators[0].(func(int64) error)
 	pluginrequirementMixin := schema.PluginRequirement{}.Mixin()
 	pluginrequirementMixinFields0 := pluginrequirementMixin[0].Fields()
 	_ = pluginrequirementMixinFields0

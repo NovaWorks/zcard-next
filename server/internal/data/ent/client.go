@@ -64,6 +64,8 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/physicalstockmovement"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/plugindata"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginoperation"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrecord"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrecordusage"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrequirement"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrulelevelref"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pointaccount"
@@ -230,6 +232,10 @@ type Client struct {
 	PluginData *PluginDataClient
 	// PluginOperation is the client for interacting with the PluginOperation builders.
 	PluginOperation *PluginOperationClient
+	// PluginRecord is the client for interacting with the PluginRecord builders.
+	PluginRecord *PluginRecordClient
+	// PluginRecordUsage is the client for interacting with the PluginRecordUsage builders.
+	PluginRecordUsage *PluginRecordUsageClient
 	// PluginRequirement is the client for interacting with the PluginRequirement builders.
 	PluginRequirement *PluginRequirementClient
 	// PluginRuleLevelRef is the client for interacting with the PluginRuleLevelRef builders.
@@ -412,6 +418,8 @@ func (c *Client) init() {
 	c.PhysicalStockMovement = NewPhysicalStockMovementClient(c.config)
 	c.PluginData = NewPluginDataClient(c.config)
 	c.PluginOperation = NewPluginOperationClient(c.config)
+	c.PluginRecord = NewPluginRecordClient(c.config)
+	c.PluginRecordUsage = NewPluginRecordUsageClient(c.config)
 	c.PluginRequirement = NewPluginRequirementClient(c.config)
 	c.PluginRuleLevelRef = NewPluginRuleLevelRefClient(c.config)
 	c.PointAccount = NewPointAccountClient(c.config)
@@ -614,6 +622,8 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		PhysicalStockMovement:    NewPhysicalStockMovementClient(cfg),
 		PluginData:               NewPluginDataClient(cfg),
 		PluginOperation:          NewPluginOperationClient(cfg),
+		PluginRecord:             NewPluginRecordClient(cfg),
+		PluginRecordUsage:        NewPluginRecordUsageClient(cfg),
 		PluginRequirement:        NewPluginRequirementClient(cfg),
 		PluginRuleLevelRef:       NewPluginRuleLevelRefClient(cfg),
 		PointAccount:             NewPointAccountClient(cfg),
@@ -743,6 +753,8 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		PhysicalStockMovement:    NewPhysicalStockMovementClient(cfg),
 		PluginData:               NewPluginDataClient(cfg),
 		PluginOperation:          NewPluginOperationClient(cfg),
+		PluginRecord:             NewPluginRecordClient(cfg),
+		PluginRecordUsage:        NewPluginRecordUsageClient(cfg),
 		PluginRequirement:        NewPluginRequirementClient(cfg),
 		PluginRuleLevelRef:       NewPluginRuleLevelRefClient(cfg),
 		PointAccount:             NewPointAccountClient(cfg),
@@ -844,14 +856,15 @@ func (c *Client) Use(hooks ...Hook) {
 		c.OrderAmountLine, c.OrderDelivery, c.OrderItem, c.OrderStatusEvent,
 		c.OutboxEvent, c.PageView, c.Payment, c.PaymentChannel,
 		c.PhysicalReturnReceipt, c.PhysicalStockMovement, c.PluginData,
-		c.PluginOperation, c.PluginRequirement, c.PluginRuleLevelRef, c.PointAccount,
-		c.PointTransaction, c.Post, c.PostCategory, c.ProcessedEvent,
-		c.ProcurementItem, c.ProcurementOrder, c.Product, c.ProductContentBatch,
-		c.ProductControl, c.ProductDeliverySource, c.ProductSku, c.Promotion,
-		c.RechargeOrder, c.ReconciliationItem, c.ReconciliationJob, c.RefundOrder,
-		c.ResellerBalanceAccount, c.ResellerLedgerEntry, c.ResellerPricing,
-		c.ResellerProfile, c.ResellerRelatedAccount, c.ResellerSite, c.Review,
-		c.RiskLockKey, c.RolePermission, c.SMSIntent, c.SMSOperation, c.SMSRetailQuote,
+		c.PluginOperation, c.PluginRecord, c.PluginRecordUsage, c.PluginRequirement,
+		c.PluginRuleLevelRef, c.PointAccount, c.PointTransaction, c.Post,
+		c.PostCategory, c.ProcessedEvent, c.ProcurementItem, c.ProcurementOrder,
+		c.Product, c.ProductContentBatch, c.ProductControl, c.ProductDeliverySource,
+		c.ProductSku, c.Promotion, c.RechargeOrder, c.ReconciliationItem,
+		c.ReconciliationJob, c.RefundOrder, c.ResellerBalanceAccount,
+		c.ResellerLedgerEntry, c.ResellerPricing, c.ResellerProfile,
+		c.ResellerRelatedAccount, c.ResellerSite, c.Review, c.RiskLockKey,
+		c.RolePermission, c.SMSIntent, c.SMSOperation, c.SMSRetailQuote,
 		c.SecurityAuditLog, c.Session, c.Setting, c.Shipment, c.SocialOperation,
 		c.SocialQuote, c.SocialTask, c.StockAlert, c.SupplierAccount,
 		c.SupplierLedgerEntry, c.SupplierProductPrice, c.SupplyCatalogSnapshot,
@@ -879,14 +892,15 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.OrderAmountLine, c.OrderDelivery, c.OrderItem, c.OrderStatusEvent,
 		c.OutboxEvent, c.PageView, c.Payment, c.PaymentChannel,
 		c.PhysicalReturnReceipt, c.PhysicalStockMovement, c.PluginData,
-		c.PluginOperation, c.PluginRequirement, c.PluginRuleLevelRef, c.PointAccount,
-		c.PointTransaction, c.Post, c.PostCategory, c.ProcessedEvent,
-		c.ProcurementItem, c.ProcurementOrder, c.Product, c.ProductContentBatch,
-		c.ProductControl, c.ProductDeliverySource, c.ProductSku, c.Promotion,
-		c.RechargeOrder, c.ReconciliationItem, c.ReconciliationJob, c.RefundOrder,
-		c.ResellerBalanceAccount, c.ResellerLedgerEntry, c.ResellerPricing,
-		c.ResellerProfile, c.ResellerRelatedAccount, c.ResellerSite, c.Review,
-		c.RiskLockKey, c.RolePermission, c.SMSIntent, c.SMSOperation, c.SMSRetailQuote,
+		c.PluginOperation, c.PluginRecord, c.PluginRecordUsage, c.PluginRequirement,
+		c.PluginRuleLevelRef, c.PointAccount, c.PointTransaction, c.Post,
+		c.PostCategory, c.ProcessedEvent, c.ProcurementItem, c.ProcurementOrder,
+		c.Product, c.ProductContentBatch, c.ProductControl, c.ProductDeliverySource,
+		c.ProductSku, c.Promotion, c.RechargeOrder, c.ReconciliationItem,
+		c.ReconciliationJob, c.RefundOrder, c.ResellerBalanceAccount,
+		c.ResellerLedgerEntry, c.ResellerPricing, c.ResellerProfile,
+		c.ResellerRelatedAccount, c.ResellerSite, c.Review, c.RiskLockKey,
+		c.RolePermission, c.SMSIntent, c.SMSOperation, c.SMSRetailQuote,
 		c.SecurityAuditLog, c.Session, c.Setting, c.Shipment, c.SocialOperation,
 		c.SocialQuote, c.SocialTask, c.StockAlert, c.SupplierAccount,
 		c.SupplierLedgerEntry, c.SupplierProductPrice, c.SupplyCatalogSnapshot,
@@ -1000,6 +1014,10 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.PluginData.mutate(ctx, m)
 	case *PluginOperationMutation:
 		return c.PluginOperation.mutate(ctx, m)
+	case *PluginRecordMutation:
+		return c.PluginRecord.mutate(ctx, m)
+	case *PluginRecordUsageMutation:
+		return c.PluginRecordUsage.mutate(ctx, m)
 	case *PluginRequirementMutation:
 		return c.PluginRequirement.mutate(ctx, m)
 	case *PluginRuleLevelRefMutation:
@@ -7833,6 +7851,272 @@ func (c *PluginOperationClient) mutate(ctx context.Context, m *PluginOperationMu
 		return (&PluginOperationDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown PluginOperation mutation op: %q", m.Op())
+	}
+}
+
+// PluginRecordClient is a client for the PluginRecord schema.
+type PluginRecordClient struct {
+	config
+}
+
+// NewPluginRecordClient returns a client for the PluginRecord from the given config.
+func NewPluginRecordClient(c config) *PluginRecordClient {
+	return &PluginRecordClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pluginrecord.Hooks(f(g(h())))`.
+func (c *PluginRecordClient) Use(hooks ...Hook) {
+	c.hooks.PluginRecord = append(c.hooks.PluginRecord, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pluginrecord.Intercept(f(g(h())))`.
+func (c *PluginRecordClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PluginRecord = append(c.inters.PluginRecord, interceptors...)
+}
+
+// Create returns a builder for creating a PluginRecord entity.
+func (c *PluginRecordClient) Create() *PluginRecordCreate {
+	mutation := newPluginRecordMutation(c.config, OpCreate)
+	return &PluginRecordCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PluginRecord entities.
+func (c *PluginRecordClient) CreateBulk(builders ...*PluginRecordCreate) *PluginRecordCreateBulk {
+	return &PluginRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PluginRecordClient) MapCreateBulk(slice any, setFunc func(*PluginRecordCreate, int)) *PluginRecordCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PluginRecordCreateBulk{err: fmt.Errorf("calling to PluginRecordClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PluginRecordCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PluginRecordCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PluginRecord.
+func (c *PluginRecordClient) Update() *PluginRecordUpdate {
+	mutation := newPluginRecordMutation(c.config, OpUpdate)
+	return &PluginRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PluginRecordClient) UpdateOne(_m *PluginRecord) *PluginRecordUpdateOne {
+	mutation := newPluginRecordMutation(c.config, OpUpdateOne, withPluginRecord(_m))
+	return &PluginRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PluginRecordClient) UpdateOneID(id uint64) *PluginRecordUpdateOne {
+	mutation := newPluginRecordMutation(c.config, OpUpdateOne, withPluginRecordID(id))
+	return &PluginRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PluginRecord.
+func (c *PluginRecordClient) Delete() *PluginRecordDelete {
+	mutation := newPluginRecordMutation(c.config, OpDelete)
+	return &PluginRecordDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PluginRecordClient) DeleteOne(_m *PluginRecord) *PluginRecordDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PluginRecordClient) DeleteOneID(id uint64) *PluginRecordDeleteOne {
+	builder := c.Delete().Where(pluginrecord.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PluginRecordDeleteOne{builder}
+}
+
+// Query returns a query builder for PluginRecord.
+func (c *PluginRecordClient) Query() *PluginRecordQuery {
+	return &PluginRecordQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePluginRecord},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PluginRecord entity by its id.
+func (c *PluginRecordClient) Get(ctx context.Context, id uint64) (*PluginRecord, error) {
+	return c.Query().Where(pluginrecord.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PluginRecordClient) GetX(ctx context.Context, id uint64) *PluginRecord {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PluginRecordClient) Hooks() []Hook {
+	return c.hooks.PluginRecord
+}
+
+// Interceptors returns the client interceptors.
+func (c *PluginRecordClient) Interceptors() []Interceptor {
+	return c.inters.PluginRecord
+}
+
+func (c *PluginRecordClient) mutate(ctx context.Context, m *PluginRecordMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PluginRecordCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PluginRecordUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PluginRecordUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PluginRecordDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PluginRecord mutation op: %q", m.Op())
+	}
+}
+
+// PluginRecordUsageClient is a client for the PluginRecordUsage schema.
+type PluginRecordUsageClient struct {
+	config
+}
+
+// NewPluginRecordUsageClient returns a client for the PluginRecordUsage from the given config.
+func NewPluginRecordUsageClient(c config) *PluginRecordUsageClient {
+	return &PluginRecordUsageClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pluginrecordusage.Hooks(f(g(h())))`.
+func (c *PluginRecordUsageClient) Use(hooks ...Hook) {
+	c.hooks.PluginRecordUsage = append(c.hooks.PluginRecordUsage, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pluginrecordusage.Intercept(f(g(h())))`.
+func (c *PluginRecordUsageClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PluginRecordUsage = append(c.inters.PluginRecordUsage, interceptors...)
+}
+
+// Create returns a builder for creating a PluginRecordUsage entity.
+func (c *PluginRecordUsageClient) Create() *PluginRecordUsageCreate {
+	mutation := newPluginRecordUsageMutation(c.config, OpCreate)
+	return &PluginRecordUsageCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PluginRecordUsage entities.
+func (c *PluginRecordUsageClient) CreateBulk(builders ...*PluginRecordUsageCreate) *PluginRecordUsageCreateBulk {
+	return &PluginRecordUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PluginRecordUsageClient) MapCreateBulk(slice any, setFunc func(*PluginRecordUsageCreate, int)) *PluginRecordUsageCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PluginRecordUsageCreateBulk{err: fmt.Errorf("calling to PluginRecordUsageClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PluginRecordUsageCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PluginRecordUsageCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PluginRecordUsage.
+func (c *PluginRecordUsageClient) Update() *PluginRecordUsageUpdate {
+	mutation := newPluginRecordUsageMutation(c.config, OpUpdate)
+	return &PluginRecordUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PluginRecordUsageClient) UpdateOne(_m *PluginRecordUsage) *PluginRecordUsageUpdateOne {
+	mutation := newPluginRecordUsageMutation(c.config, OpUpdateOne, withPluginRecordUsage(_m))
+	return &PluginRecordUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PluginRecordUsageClient) UpdateOneID(id uint64) *PluginRecordUsageUpdateOne {
+	mutation := newPluginRecordUsageMutation(c.config, OpUpdateOne, withPluginRecordUsageID(id))
+	return &PluginRecordUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PluginRecordUsage.
+func (c *PluginRecordUsageClient) Delete() *PluginRecordUsageDelete {
+	mutation := newPluginRecordUsageMutation(c.config, OpDelete)
+	return &PluginRecordUsageDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PluginRecordUsageClient) DeleteOne(_m *PluginRecordUsage) *PluginRecordUsageDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PluginRecordUsageClient) DeleteOneID(id uint64) *PluginRecordUsageDeleteOne {
+	builder := c.Delete().Where(pluginrecordusage.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PluginRecordUsageDeleteOne{builder}
+}
+
+// Query returns a query builder for PluginRecordUsage.
+func (c *PluginRecordUsageClient) Query() *PluginRecordUsageQuery {
+	return &PluginRecordUsageQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePluginRecordUsage},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PluginRecordUsage entity by its id.
+func (c *PluginRecordUsageClient) Get(ctx context.Context, id uint64) (*PluginRecordUsage, error) {
+	return c.Query().Where(pluginrecordusage.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PluginRecordUsageClient) GetX(ctx context.Context, id uint64) *PluginRecordUsage {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PluginRecordUsageClient) Hooks() []Hook {
+	return c.hooks.PluginRecordUsage
+}
+
+// Interceptors returns the client interceptors.
+func (c *PluginRecordUsageClient) Interceptors() []Interceptor {
+	return c.inters.PluginRecordUsage
+}
+
+func (c *PluginRecordUsageClient) mutate(ctx context.Context, m *PluginRecordUsageMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PluginRecordUsageCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PluginRecordUsageUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PluginRecordUsageUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PluginRecordUsageDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PluginRecordUsage mutation op: %q", m.Op())
 	}
 }
 
@@ -16026,19 +16310,20 @@ type (
 		NotificationLog, NotifyBroadcast, NotifyTemplate, Order, OrderAmountLine,
 		OrderDelivery, OrderItem, OrderStatusEvent, OutboxEvent, PageView, Payment,
 		PaymentChannel, PhysicalReturnReceipt, PhysicalStockMovement, PluginData,
-		PluginOperation, PluginRequirement, PluginRuleLevelRef, PointAccount,
-		PointTransaction, Post, PostCategory, ProcessedEvent, ProcurementItem,
-		ProcurementOrder, Product, ProductContentBatch, ProductControl,
-		ProductDeliverySource, ProductSku, Promotion, RechargeOrder,
-		ReconciliationItem, ReconciliationJob, RefundOrder, ResellerBalanceAccount,
-		ResellerLedgerEntry, ResellerPricing, ResellerProfile, ResellerRelatedAccount,
-		ResellerSite, Review, RiskLockKey, RolePermission, SMSIntent, SMSOperation,
-		SMSRetailQuote, SecurityAuditLog, Session, Setting, Shipment, SocialOperation,
-		SocialQuote, SocialTask, StockAlert, SupplierAccount, SupplierLedgerEntry,
-		SupplierProductPrice, SupplyCatalogSnapshot, SupplyConnection,
-		SupplyImportItem, SupplyMapping, SupplyNonce, SupplyOrder, SupplySyncTask, Tag,
-		Ticket, TicketMessage, User, UserGroup, UserSession, V1IDMap, VirtualReview,
-		VisitLog, WalletAccount, WalletTransaction, Withdrawal []ent.Hook
+		PluginOperation, PluginRecord, PluginRecordUsage, PluginRequirement,
+		PluginRuleLevelRef, PointAccount, PointTransaction, Post, PostCategory,
+		ProcessedEvent, ProcurementItem, ProcurementOrder, Product,
+		ProductContentBatch, ProductControl, ProductDeliverySource, ProductSku,
+		Promotion, RechargeOrder, ReconciliationItem, ReconciliationJob, RefundOrder,
+		ResellerBalanceAccount, ResellerLedgerEntry, ResellerPricing, ResellerProfile,
+		ResellerRelatedAccount, ResellerSite, Review, RiskLockKey, RolePermission,
+		SMSIntent, SMSOperation, SMSRetailQuote, SecurityAuditLog, Session, Setting,
+		Shipment, SocialOperation, SocialQuote, SocialTask, StockAlert,
+		SupplierAccount, SupplierLedgerEntry, SupplierProductPrice,
+		SupplyCatalogSnapshot, SupplyConnection, SupplyImportItem, SupplyMapping,
+		SupplyNonce, SupplyOrder, SupplySyncTask, Tag, Ticket, TicketMessage, User,
+		UserGroup, UserSession, V1IDMap, VirtualReview, VisitLog, WalletAccount,
+		WalletTransaction, Withdrawal []ent.Hook
 	}
 	inters struct {
 		AdminRole, AdminUser, AffiliateCommission, AuditLog, Banner, Card, CardImport,
@@ -16050,18 +16335,19 @@ type (
 		NotificationLog, NotifyBroadcast, NotifyTemplate, Order, OrderAmountLine,
 		OrderDelivery, OrderItem, OrderStatusEvent, OutboxEvent, PageView, Payment,
 		PaymentChannel, PhysicalReturnReceipt, PhysicalStockMovement, PluginData,
-		PluginOperation, PluginRequirement, PluginRuleLevelRef, PointAccount,
-		PointTransaction, Post, PostCategory, ProcessedEvent, ProcurementItem,
-		ProcurementOrder, Product, ProductContentBatch, ProductControl,
-		ProductDeliverySource, ProductSku, Promotion, RechargeOrder,
-		ReconciliationItem, ReconciliationJob, RefundOrder, ResellerBalanceAccount,
-		ResellerLedgerEntry, ResellerPricing, ResellerProfile, ResellerRelatedAccount,
-		ResellerSite, Review, RiskLockKey, RolePermission, SMSIntent, SMSOperation,
-		SMSRetailQuote, SecurityAuditLog, Session, Setting, Shipment, SocialOperation,
-		SocialQuote, SocialTask, StockAlert, SupplierAccount, SupplierLedgerEntry,
-		SupplierProductPrice, SupplyCatalogSnapshot, SupplyConnection,
-		SupplyImportItem, SupplyMapping, SupplyNonce, SupplyOrder, SupplySyncTask, Tag,
-		Ticket, TicketMessage, User, UserGroup, UserSession, V1IDMap, VirtualReview,
-		VisitLog, WalletAccount, WalletTransaction, Withdrawal []ent.Interceptor
+		PluginOperation, PluginRecord, PluginRecordUsage, PluginRequirement,
+		PluginRuleLevelRef, PointAccount, PointTransaction, Post, PostCategory,
+		ProcessedEvent, ProcurementItem, ProcurementOrder, Product,
+		ProductContentBatch, ProductControl, ProductDeliverySource, ProductSku,
+		Promotion, RechargeOrder, ReconciliationItem, ReconciliationJob, RefundOrder,
+		ResellerBalanceAccount, ResellerLedgerEntry, ResellerPricing, ResellerProfile,
+		ResellerRelatedAccount, ResellerSite, Review, RiskLockKey, RolePermission,
+		SMSIntent, SMSOperation, SMSRetailQuote, SecurityAuditLog, Session, Setting,
+		Shipment, SocialOperation, SocialQuote, SocialTask, StockAlert,
+		SupplierAccount, SupplierLedgerEntry, SupplierProductPrice,
+		SupplyCatalogSnapshot, SupplyConnection, SupplyImportItem, SupplyMapping,
+		SupplyNonce, SupplyOrder, SupplySyncTask, Tag, Ticket, TicketMessage, User,
+		UserGroup, UserSession, V1IDMap, VirtualReview, VisitLog, WalletAccount,
+		WalletTransaction, Withdrawal []ent.Interceptor
 	}
 )

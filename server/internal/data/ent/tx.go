@@ -110,6 +110,10 @@ type Tx struct {
 	PluginData *PluginDataClient
 	// PluginOperation is the client for interacting with the PluginOperation builders.
 	PluginOperation *PluginOperationClient
+	// PluginRecord is the client for interacting with the PluginRecord builders.
+	PluginRecord *PluginRecordClient
+	// PluginRecordUsage is the client for interacting with the PluginRecordUsage builders.
+	PluginRecordUsage *PluginRecordUsageClient
 	// PluginRequirement is the client for interacting with the PluginRequirement builders.
 	PluginRequirement *PluginRequirementClient
 	// PluginRuleLevelRef is the client for interacting with the PluginRuleLevelRef builders.
@@ -412,6 +416,8 @@ func (tx *Tx) init() {
 	tx.PhysicalStockMovement = NewPhysicalStockMovementClient(tx.config)
 	tx.PluginData = NewPluginDataClient(tx.config)
 	tx.PluginOperation = NewPluginOperationClient(tx.config)
+	tx.PluginRecord = NewPluginRecordClient(tx.config)
+	tx.PluginRecordUsage = NewPluginRecordUsageClient(tx.config)
 	tx.PluginRequirement = NewPluginRequirementClient(tx.config)
 	tx.PluginRuleLevelRef = NewPluginRuleLevelRefClient(tx.config)
 	tx.PointAccount = NewPointAccountClient(tx.config)
