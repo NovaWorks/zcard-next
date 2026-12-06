@@ -32,7 +32,9 @@ func heapSampler(read func(name string) uint64) func() uint64 {
 // heapWatchdog 只在有驱动脚本运行时轮询存活堆。每个在跑的驱动有自己的基线：进入时刻的读数与此后观测到的最小值。
 // 任一驱动的增长超过 limit 时中断所有在跑的驱动 VM。基线跟着每次调用走，所以与驱动无关的缓慢增长
 // 最多只累计一次操作的时长（单次操作总时长有上限），不会因为调用持续重叠而累计到一个陈旧的基线上。
-// 只登记驱动 VM，下单钩子不受影响。
+// 只登记驱动与插件接口的 VM，下单钩子不受影响。
+// 超限时先只中断插件接口的 VM（前台流量不能连坐渠道驱动）：记下当时的读数，在读数变化（即又完成了一次 GC，
+// 接口留下的垃圾已有机会回收）之前不中断驱动；之后驱动仍按各自基线判断，自己超限照样被中断。
 type heapWatchdog struct {
 	limit    uint64
 	sample   func() uint64
@@ -40,10 +42,13 @@ type heapWatchdog struct {
 	mu       sync.Mutex
 	active   map[*watchEntry]struct{}
 	stop     chan struct{}
+	holding  bool   // 刚中断过插件接口，驱动暂缓判断
+	held     uint64 // 中断插件接口时的读数
 }
 
 type watchEntry struct {
 	interrupt func()
+	route     bool // 插件接口（含 onConfigure）的 VM，超限时先于驱动被中断
 	tripped   atomic.Bool
 	baseline  uint64 // 受 heapWatchdog.mu 保护
 }
@@ -52,9 +57,9 @@ func newHeapWatchdog(limit uint64, sample func() uint64) *heapWatchdog {
 	return &heapWatchdog{limit: limit, sample: sample, interval: heapWatchInterval, active: map[*watchEntry]struct{}{}}
 }
 
-// enter 登记一个在跑的驱动 VM；leave 撤销登记，tripped 报告它是否因堆增长被中断。
-func (w *heapWatchdog) enter(interrupt func()) (leave func(), tripped func() bool) {
-	e := &watchEntry{interrupt: interrupt, baseline: w.sample()}
+// enter 登记一个在跑的 VM（route 表示插件接口）；leave 撤销登记，tripped 报告它是否因堆增长被中断。
+func (w *heapWatchdog) enter(interrupt func(), route bool) (leave func(), tripped func() bool) {
+	e := &watchEntry{interrupt: interrupt, route: route, baseline: w.sample()}
 	w.mu.Lock()
 	if len(w.active) == 0 {
 		w.stop = make(chan struct{})
@@ -106,7 +111,25 @@ func (w *heapWatchdog) check() {
 			over = true
 		}
 	}
+	if w.holding && cur != w.held {
+		w.holding = false
+	}
 	if !over {
+		return
+	}
+	// 先中断插件接口；没有在跑的接口时，若刚中断过接口且读数未变，暂不中断驱动。
+	routes := false
+	for e := range w.active {
+		if e.route && !e.tripped.Swap(true) {
+			routes = true
+			e.interrupt()
+		}
+	}
+	if routes {
+		w.holding, w.held = true, cur
+		return
+	}
+	if w.holding {
 		return
 	}
 	for e := range w.active {

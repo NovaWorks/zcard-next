@@ -16,7 +16,7 @@ import (
 // DriverLimits 是驱动调用路径的资源约束，与下单钩子的名额和预算完全分开。
 type DriverLimits struct {
 	Workers        int           // 同时运行的驱动调用数
-	Executors      int           // 同一时刻真正在执行脚本代码的驱动 VM 数；0 表示按 CPU 核数自动取
+	Executors      int           // 同一时刻真正在执行脚本代码的驱动 VM 数；0 表示自动（与插件接口合计不超过 max(2, GOMAXPROCS-1)，见 splitExecutors）
 	Queue          int           // 等待空位的排队名额
 	Total          time.Duration // 单次操作总时长，含排队和等待上游
 	Script         time.Duration // 脚本执行时间，不含宿主函数里的等待
@@ -50,7 +50,7 @@ func DefaultDriverLimits() DriverLimits {
 // 接口有自己的工作名额、队列和执行名额，前台流量打满时不挤占渠道驱动与下单钩子。
 type RouteLimits struct {
 	Workers        int
-	Executors      int // 0 表示按 CPU 核数自动取
+	Executors      int // 0 表示自动：与驱动合计不超过 max(2, GOMAXPROCS-1)，接口取其中约一半（至少 1）
 	Queue          int
 	Total          time.Duration // 必须短于 HTTP 请求时限（30 秒）
 	Script         time.Duration
@@ -62,11 +62,11 @@ type RouteLimits struct {
 	LogBytes       int
 }
 
-// DefaultRouteLimits 取保守值：前台轮询（每访客 3 秒一次）只能用到 4 个工作名额、2 个执行名额，排满 64 个即拒绝。
+// DefaultRouteLimits 取保守值：前台轮询（每访客 3 秒一次）只能用到 4 个工作名额、约一半的执行名额，排满 64 个即拒绝。
 func DefaultRouteLimits() RouteLimits {
 	return RouteLimits{
 		Workers:        4,
-		Executors:      2,
+		Executors:      0, // 自动，见 splitExecutors
 		Queue:          64,
 		Total:          20 * time.Second,
 		Script:         500 * time.Millisecond,
@@ -332,7 +332,7 @@ func (r *Runtime) runDriver(parent context.Context, st *hostState, name, op stri
 		case <-done:
 		}
 	}()
-	leave, _ := e.watchdog.enter(func() { st.halt(reasonHeap) })
+	leave, _ := e.watchdog.enter(func() { st.halt(reasonHeap) }, p == e.route)
 	st.budget = newScriptBudget(p.limits.Script, func() { st.halt(reasonBudget) })
 	defer func() {
 		st.budget.stop()

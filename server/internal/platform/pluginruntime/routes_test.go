@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -166,7 +167,7 @@ func configJSON(token string) json.RawMessage {
 // 正常路径：入参（方法、头、查询、请求体、调用方、分站）原样交给 routes[id]，出参按规则取回。
 func TestInvokeRouteHappyPath(t *testing.T) {
 	r := prepareRoutes(t, routeEngine(), `var routes={status:function(req){
-	  return {status:201, headers:{"cache-control":"no-store","x-demo":"1"},
+	  return {status:201, headers:{"cache-control":"no-store","x-plugin-demo":"1"},
 	    body:{method:req.method, ua:req.headers["user-agent"], page:req.query.page, n:req.body.n,
 	          kind:req.caller.kind, visitor:req.caller.visitorId, member:req.caller.member, admin:req.caller.admin, subsite:req.subsiteId,
 	          chat:host.config.get("chatId"), missing:host.config.get("nope")}};
@@ -181,7 +182,7 @@ func TestInvokeRouteHappyPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `{"method":"POST","ua":"UA","page":"2","n":7,"kind":"member","visitor":"v-1","member":{"id":9,"nickname":"小明"},"admin":null,"subsite":0,"chat":"-100","missing":null}`
-	if reply.Status != 201 || string(reply.Body) != want || reply.Headers["cache-control"] != "no-store" || reply.Headers["x-demo"] != "1" || len(reply.Headers) != 2 {
+	if reply.Status != 201 || string(reply.Body) != want || reply.Headers["cache-control"] != "no-store" || reply.Headers["x-plugin-demo"] != "1" || len(reply.Headers) != 2 {
 		t.Fatalf("%d %s %v", reply.Status, reply.Body, reply.Headers)
 	}
 	// 未写 status 时为 200，未写 body 时为 null。
@@ -217,7 +218,7 @@ func TestRouteReplyValidation(t *testing.T) {
 		"float":  `return {status:200.5}`,
 		"header": `return {headers:{"set-cookie":"a=b"}}`,
 		"upper":  `return {headers:{"X-Demo":"1"}}`,
-		"crlf":   `return {headers:{"x-demo":"a\r\nb"}}`,
+		"crlf":   `return {headers:{"x-plugin-demo":"a\r\nb"}}`,
 		"big":    `return {body:"a".repeat(300*1024)}`,
 		"null":   `return null`,
 		"throw":  `throw new Error("boom")`,
@@ -441,5 +442,56 @@ func TestConfigureFailureDoesNotApply(t *testing.T) {
 	r = prepareRoutes(t, routeEngine(), `var routes={s:function(){return {}}}; function onConfigure(){host.store.put({collection:"cfg",key:"secret",payload:"x"})}`, "s")
 	if err = r.Configure(ctx, HostServices{Config: old, Store: store}); err != nil || len(store.records) != 1 {
 		t.Fatal(err, store.records)
+	}
+}
+
+// 修复轮 1：响应头只放行 cache-control 与 x-plugin-*；会被反向代理执行或覆盖安全头的一律拒绝。
+func TestRouteReplyHeaderAllowlist(t *testing.T) {
+	for _, h := range []string{"x-accel-redirect", "x-accel-buffering", "x-frame-options", "x-content-type-options", "x-forwarded-for", "content-type", "set-cookie"} {
+		r := prepareRoutes(t, routeEngine(), `var routes={s:function(){return {headers:{"`+h+`":"1"}}}};`, "s")
+		if _, err := r.InvokeRoute(ctx, "s", RouteRequest{Method: "GET"}); detail(err) != "invalid route reply" {
+			t.Errorf("%s 未被拒绝: %v", h, err)
+		}
+	}
+	r := prepareRoutes(t, routeEngine(), `var routes={s:function(){return {headers:{"x-plugin-foo":"1","cache-control":"no-store"}}}};`, "s")
+	if reply, err := r.InvokeRoute(ctx, "s", RouteRequest{Method: "GET"}); err != nil || reply.Headers["x-plugin-foo"] != "1" {
+		t.Fatalf("%+v %v", reply, err)
+	}
+}
+
+// 修复轮 1：敏感设置值与宿主给的凭据不会经响应体、响应头到达浏览器（含 JSON 转义后的写法）。
+func TestRouteReplyRedactsSecrets(t *testing.T) {
+	r := prepareRoutes(t, routeEngine(), `var routes={s:function(){var tk=host.config.get("botToken");
+	  return {headers:{"x-plugin-t":tk}, body:{token:tk, nested:["a"+tk+"b"], extra:"k=extra\"secret"}}}};`, "s")
+	svc := HostServices{Config: configJSON(testBotToken), Secrets: []string{`extra"secret`}}
+	reply, err := r.InvokeRoute(ctx, "s", RouteRequest{Method: "GET", Services: svc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(reply.Body) != `{"token":"***","nested":["a***b"],"extra":"k=***"}` || reply.Headers["x-plugin-t"] != "***" {
+		t.Fatalf("%s %v", reply.Body, reply.Headers)
+	}
+	// 凭据出现在字符串之外，替换后不是合法 JSON：整次失败，不回传。
+	r = prepareRoutes(t, routeEngine(), `var routes={s:function(){return {body:12345678}}};`, "s")
+	if _, err = r.InvokeRoute(ctx, "s", RouteRequest{Method: "GET", Services: HostServices{Secrets: []string{"12345678"}}}); detail(err) != "invalid route reply" {
+		t.Fatal(err)
+	}
+}
+
+// 修复轮 1：双方都自动时，两池执行名额各至少 1 个，合计不超过 max(2, GOMAXPROCS-1)。
+func TestDefaultExecutorSplit(t *testing.T) {
+	dl, rl := DefaultDriverLimits(), DefaultRouteLimits()
+	for procs := 1; procs <= 128; procs++ {
+		d, r := splitExecutors(dl.Executors, dl.Workers, rl.Executors, rl.Workers, procs)
+		if d < 1 || r < 1 || d+r > max(2, procs-1) {
+			t.Fatalf("GOMAXPROCS=%d: driver=%d route=%d", procs, d, r)
+		}
+	}
+	if d, r := splitExecutors(3, 4, 5, 4, 2); d != 3 || r != 5 {
+		t.Fatal("显式给定的值被改了", d, r)
+	}
+	e := NewEngine()
+	if d, r := cap(e.driver.executors), cap(e.route.executors); d+r > max(2, runtime.GOMAXPROCS(0)-1) {
+		t.Fatal(d, r)
 	}
 }

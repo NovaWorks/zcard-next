@@ -45,11 +45,23 @@ type pool struct {
 }
 
 func newPool(name string, l DriverLimits) *pool {
-	if l.Executors <= 0 {
-		l.Executors = max(1, min(l.Workers, runtime.GOMAXPROCS(0)-1))
-	}
 	return &pool{name: name, limits: l, workers: make(chan struct{}, l.Workers), queue: make(chan struct{}, l.Workers+l.Queue),
 		executors: make(chan struct{}, l.Executors), client: newDriverClient(l)}
+}
+
+// splitExecutors 给取 0（自动）的一方定执行名额：两池合计不超过 cpu = max(1, procs-1)，留一个核给下单钩子与 HTTP；
+// 接口取 cpu/2，驱动取剩下的，每池至少 1 个、不超过各自的 Workers。单核、双核机器上 cpu 为 1，
+// 两池各 1 个，合计 2，会与下单钩子争用 CPU（每池至少 1 个名额才能工作，这是小机器上的取舍）。
+// 不变式（双方都自动时）：d ≥ 1、r ≥ 1、d + r ≤ max(2, procs-1)。显式给定的值原样保留。
+func splitExecutors(d, dWorkers, r, rWorkers, procs int) (int, int) {
+	cpu := max(1, procs-1)
+	if r <= 0 {
+		r = max(1, min(rWorkers, cpu/2))
+	}
+	if d <= 0 {
+		d = max(1, min(dWorkers, cpu-r))
+	}
+	return d, r
 }
 
 func NewEngine() *Engine { return NewEngineWithLimits(DefaultDriverLimits()) }
@@ -60,8 +72,10 @@ func NewEngineWithLimits(l DriverLimits) *Engine { return NewEngineWith(l, Defau
 // NewEngineWith 分别给定驱动与插件接口的资源约束。queue 的容量是在跑加排队的总数，所以排队名额为 Queue。
 // 堆增长看门狗全引擎共用，阈值取驱动的 HeapGrowth。
 func NewEngineWith(d DriverLimits, r RouteLimits) *Engine {
+	rl := r.driverLimits()
+	d.Executors, rl.Executors = splitExecutors(d.Executors, d.Workers, rl.Executors, rl.Workers, runtime.GOMAXPROCS(0))
 	return &Engine{hookBudget: HookBudget, programs: map[string]*goja.Program{}, workers: make(chan struct{}, 16), admission: make(chan struct{}, 48),
-		driver: newPool("driver", d), route: newPool("route", r.driverLimits()),
+		driver: newPool("driver", d), route: newPool("route", rl),
 		watchdog: newHeapWatchdog(d.HeapGrowth, heapSampler(readHeapMetric)), cache: newHostCache()}
 }
 

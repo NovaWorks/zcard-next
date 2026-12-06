@@ -36,7 +36,7 @@ func TestHeapWatchdogIgnoresGCCycleSwing(t *testing.T) {
 	h.objects.Store(320 * mib)
 	w := quietWatchdog(256*mib, heapSampler(h.read))
 	var hits atomic.Int32
-	leave, tripped := w.enter(func() { hits.Add(1) })
+	leave, tripped := w.enter(func() { hits.Add(1) }, false)
 	defer leave()
 	for cycle := range 20 {
 		// 两次 GC 之间分配到约 2L，清扫后回到 L；GC 结束时存活量在 L 附近小幅波动。
@@ -59,10 +59,10 @@ func TestHeapWatchdogBaselineFollowsOverlappingCalls(t *testing.T) {
 	heap.Store(300 * mib)
 	w := quietWatchdog(256*mib, heap.Load)
 	var a, b atomic.Int32
-	leaveA, _ := w.enter(func() { a.Add(1) })
+	leaveA, _ := w.enter(func() { a.Add(1) }, false)
 	heap.Store(500 * mib) // 与驱动无关的缓慢增长，期间 A 一直在跑
 	w.check()
-	leaveB, trippedB := w.enter(func() { b.Add(1) })
+	leaveB, trippedB := w.enter(func() { b.Add(1) }, false)
 	leaveA() // A 结束前 B 已进入，活跃数从未归零
 	heap.Store(600 * mib)
 	w.check()
@@ -84,7 +84,7 @@ func TestHeapWatchdogBaselineTracksObservedMinimum(t *testing.T) {
 	heap.Store(800 * mib)
 	w := quietWatchdog(256*mib, heap.Load)
 	var a, c atomic.Int32
-	leaveA, trippedA := w.enter(func() { a.Add(1) })
+	leaveA, trippedA := w.enter(func() { a.Add(1) }, false)
 	heap.Store(300 * mib) // GC 回收了旧垃圾
 	w.check()
 	heap.Store(300*mib + 257*mib) // A 失控分配
@@ -92,7 +92,7 @@ func TestHeapWatchdogBaselineTracksObservedMinimum(t *testing.T) {
 	if a.Load() != 1 || !trippedA() {
 		t.Fatalf("回落后的失控增长没有中断：%d", a.Load())
 	}
-	leaveC, _ := w.enter(func() { c.Add(1) }) // A 还没退出时新驱动进入
+	leaveC, _ := w.enter(func() { c.Add(1) }, false) // A 还没退出时新驱动进入
 	w.check()
 	leaveA()
 	w.check()
@@ -100,4 +100,35 @@ func TestHeapWatchdogBaselineTracksObservedMinimum(t *testing.T) {
 		t.Fatal("中断之后新进入的驱动被连坐")
 	}
 	leaveC()
+}
+
+// 修复轮 1：堆超限时先只中断插件接口的 VM；读数未变（还没有新的 GC）时驱动不被连坐，之后驱动仍按自己的基线判断。
+func TestHeapWatchdogInterruptsRoutesFirst(t *testing.T) {
+	var heap atomic.Uint64
+	heap.Store(300 * mib)
+	w := quietWatchdog(256*mib, heap.Load)
+	var route, driver atomic.Int32
+	leaveR, trippedR := w.enter(func() { route.Add(1) }, true)
+	leaveD, trippedD := w.enter(func() { driver.Add(1) }, false)
+	heap.Store(300*mib + 257*mib)
+	w.check()
+	if route.Load() != 1 || !trippedR() || driver.Load() != 0 || trippedD() {
+		t.Fatalf("第一次超限：route=%d driver=%d", route.Load(), driver.Load())
+	}
+	w.check() // 读数未变：仍是接口留下的垃圾
+	if driver.Load() != 0 {
+		t.Fatal("读数未变时驱动被连坐")
+	}
+	leaveR()
+	heap.Store(320 * mib) // GC 回收了接口的垃圾
+	w.check()
+	if driver.Load() != 0 {
+		t.Fatal("回落后驱动被中断")
+	}
+	heap.Store(320*mib + 257*mib) // 驱动自己失控
+	w.check()
+	if driver.Load() != 1 || !trippedD() {
+		t.Fatal("驱动自己超限却没有中断")
+	}
+	leaveD()
 }

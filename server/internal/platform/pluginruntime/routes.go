@@ -21,7 +21,8 @@ const (
 // MaxRouteReplyBytes 是脚本出参（status、body、headers 整体的 JSON）的上限。
 const MaxRouteReplyBytes = pc.MaxRouteBodyBytes
 
-// 出参里允许的响应头：只能是小写名字，cache-control 或 x- 开头，最多 maxRouteReplyHeaders 个。
+// 出参里允许的响应头：只能是小写名字，cache-control 或 x-plugin- 开头，最多 maxRouteReplyHeaders 个；
+// 其余（如 x-accel-redirect、x-frame-options、x-content-type-options）一律按出参不合规拒绝。
 const maxRouteReplyHeaders = 16
 
 // Caller 是宿主认定的调用方。Member 只在清单声明 storefront:member:read 且管理员确认后由宿主填写。
@@ -98,7 +99,9 @@ func (r *Runtime) InvokeRoute(ctx context.Context, routeID string, req RouteRequ
 	if err == nil {
 		var reply RouteReply
 		if reply, err = parseRouteReply(out); err == nil {
-			return reply, nil
+			if err = reply.redact(st.call.Secrets); err == nil {
+				return reply, nil
+			}
 		}
 	}
 	slog.Warn("plugin route call failed", "plugin_id", r.id, "digest", r.digest, "route", routeID, "reason", safeReason(err), "requests_sent", st.requests)
@@ -198,11 +201,31 @@ func parseRouteReply(out []byte) (RouteReply, error) {
 			return RouteReply{}, invalid
 		}
 		for k, val := range h {
-			if k != strings.ToLower(k) || (k != "cache-control" && !strings.HasPrefix(k, "x-")) || !validHeader(k, val) {
+			if k != strings.ToLower(k) || (k != "cache-control" && !strings.HasPrefix(k, "x-plugin-")) || !validHeader(k, val) {
 				return RouteReply{}, invalid
 			}
 			reply.Headers[k] = val
 		}
 	}
 	return reply, nil
+}
+
+// redact 把响应体与响应头值里出现的凭据和敏感设置值替换成 ***，不让它们到达浏览器。
+// 响应体是 JSON 文本，凭据也按 JSON 转义后的写法匹配；替换后不再是合法 JSON（例如凭据出现在字符串之外）时整次失败。
+func (reply *RouteReply) redact(secrets []string) error {
+	all := slices.Clone(secrets)
+	for _, v := range secrets {
+		if q, err := json.Marshal(v); err == nil && string(q[1:len(q)-1]) != v {
+			all = append(all, string(q[1:len(q)-1]))
+		}
+	}
+	body := redact(string(reply.Body), all)
+	if !json.Valid([]byte(body)) {
+		return unavailable("invalid route reply")
+	}
+	reply.Body = json.RawMessage(body)
+	for k, v := range reply.Headers {
+		reply.Headers[k] = redact(v, secrets)
+	}
+	return nil
 }

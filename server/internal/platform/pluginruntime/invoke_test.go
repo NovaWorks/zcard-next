@@ -278,7 +278,7 @@ func TestHeapWatchdogUsesGrowthNotAbsolute(t *testing.T) {
 	heap.Store(900 << 20) // 基数远高于阈值
 	w := newHeapWatchdog(256<<20, heap.Load)
 	interrupted := make(chan struct{}, 1)
-	leave, tripped := w.enter(func() { interrupted <- struct{}{} })
+	leave, tripped := w.enter(func() { interrupted <- struct{}{} }, false)
 	time.Sleep(150 * time.Millisecond)
 	select {
 	case <-interrupted:
