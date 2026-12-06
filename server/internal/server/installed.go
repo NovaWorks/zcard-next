@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync/atomic"
 
 	settingsport "github.com/NovaWorks/zcard-next/server/internal/mods/settings/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/i18n"
@@ -21,6 +22,29 @@ import (
 // middleware 返回 nil reply 会被生成的 handler 类型断言 panic，不可用）。
 // 未安装时业务 API 302 /install（Web 安装向导）；豁免：安装页/健康检查/
 // 安装 API/非 API 静态资源。已安装直通（ops.installed_at 点查）。
+// stickyInstalled 把安装判定记在进程里：一旦查到已安装就不再查库（安装不可撤销，ops.installed_at 业务只读）。
+// 以前每个请求都点查一次设置表：连接被打满时查询失败按“未安装”处理，全站 302 到安装页。
+func stickyInstalled(check func() bool) func() bool {
+	var installed atomic.Bool
+	return func() bool {
+		if installed.Load() {
+			return true
+		}
+		if check() {
+			installed.Store(true)
+			return true
+		}
+		return false
+	}
+}
+
+// pluginHotOperation 报告是否是插件的前台高频接口（/api/v1/plugins/ 下：访客签发、插件接口、界面清单）
+// 或后台插件接口：这些接口不用语言设置，不经 i18nMiddleware，被拒绝的请求不查库。
+func pluginHotOperation(operation string) bool {
+	return strings.HasPrefix(operation, "/api/v1/plugins/") ||
+		operation == "/zcard.api.admin.v1.AdminPluginService/InvokePluginRoute"
+}
+
 func installGuard(isInstalled func() bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

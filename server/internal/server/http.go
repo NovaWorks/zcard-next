@@ -154,7 +154,7 @@ func NewHTTPServer(
 			tenantFilter(tenancyMainDomain(c), resellerRepo),
 			settings.PreviewWriteGuard,
 			// 未安装守门（在线安装 Web 向导；Filter 层直写 302）
-			installGuard(func() bool { return settings.Installed(context.Background(), d) }),
+			installGuard(stickyInstalled(func() bool { return settings.Installed(context.Background(), d) })),
 			// ：对外供货 HMAC 四头鉴权（Filter 层能拿原始请求字节——签名不变式；
 			// 仅 /api/supply/*，Ping 免签名；不挂 JWT，架构测试规则 9）
 			supplier.SupplyAuthFilter(supplierRepo, 0),
@@ -177,7 +177,10 @@ func NewHTTPServer(
 				}
 				return nil
 			}),
-			i18nMiddleware(settings.NewRepoImpl(d)),
+			// 语言中间件每个请求查两次设置表：插件前台高频接口与后台插件接口不用语言，跳过（终审 F2）
+			selector.Server(i18nMiddleware(settings.NewRepoImpl(d))).
+				Match(func(_ context.Context, operation string) bool { return !pluginHotOperation(operation) }).
+				Build(),
 			// ：storefront user realm JWT（解析失败放行——游客端点不受影响；
 			// 需登录端点由业务侧 claims==nil 自行 401）
 			userAuthMiddleware(signer),
