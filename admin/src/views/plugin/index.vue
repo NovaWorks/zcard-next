@@ -8,6 +8,7 @@ import { useAuthStore } from "@/store/modules/auth";
 import { request } from "@/service/request";
 import {
   fetchAdminPluginUI,
+  fetchInjectEligibility,
   fetchPlugins,
   fetchPluginDrivers,
   fetchPluginSettings,
@@ -23,6 +24,7 @@ import {
   type PluginDriverImpact,
   type PluginFiles,
   type PluginImpact,
+  type PluginInjectEligibility,
   type PluginOperation,
   type PluginPackage,
   type PluginStatus,
@@ -127,6 +129,23 @@ const pagesOf = (row: PluginStatus) =>
     : [];
 function openPage(row: PluginStatus, page: PluginUIPage) {
   void router.push({ name: "plugin-page", params: { pluginId: row.plugin_id, pageId: page.id } });
+}
+// 注入资格：声明了注入但当前不注入的插件，在已安装列表里说明原因（终审 F4）；取不到时不显示。
+const injectInfo = ref<Record<string, PluginInjectEligibility>>({});
+async function loadInjectEligibility() {
+  const result = await fetchInjectEligibility();
+  injectInfo.value = Object.fromEntries(
+    (result.data?.plugins || []).map((p) => [p.plugin_id, p]),
+  );
+}
+// 不注入的原因：需要官方签名时单独说明；插件状态类原因（停用、授权、撤销）只在插件看起来正常启用时提示，
+// 否则状态标签已经说明了。
+function injectNotice(row: PluginStatus) {
+  const info = injectInfo.value[row.plugin_id];
+  if (!info || info.eligible || row.uninstalled) return "";
+  if (info.reason === "official_signature_required") return $t("plugin.injectOfficialRequired");
+  if (!row.desired_enabled || row.block_reasons?.length) return "";
+  return $t("plugin.injectUnavailable", { reason: reasonText(info.reason) });
 }
 async function loadPluginPages() {
   if (!canUse.value) {
@@ -241,7 +260,7 @@ async function refresh() {
     managementAllowed.value = result.data.instance_management_allowed;
     loadError.value = false;
     loadSettingsFlags();
-    await loadPluginPages();
+    await Promise.all([loadPluginPages(), loadInjectEligibility()]);
     impacts.value = {};
     driverImpacts.value = {};
     // 渠道驱动列表只用于补充提示，取不到时按空处理。
@@ -853,6 +872,9 @@ onBeforeUnmount(() => {
           class="mb-12px"
         >
           {{ reasonText(reason) }}
+        </NAlert>
+        <NAlert v-if="injectNotice(row)" type="info" class="mb-12px" data-inject-notice>
+          {{ injectNotice(row) }}
         </NAlert>
         <NSpace
           v-if="pagesOf(row).length || (canUse && canConfigure && settingsPlugins[row.plugin_id])"

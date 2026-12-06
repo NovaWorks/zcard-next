@@ -26,6 +26,8 @@ func init() {
 		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/InvokePluginRoute", Method: "GET", Path: "/api/v1/admin/plugins/{pluginId}/routes/{routeId}"},
 		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/InvokePluginRoute", Method: "POST", Path: "/api/v1/admin/plugins/{pluginId}/routes/{routeId}"},
 		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/ListPluginUI", Method: "GET", Path: "/api/v1/admin/plugins/ui"},
+		// 注入资格与原因（只读，后台已安装列表展示“为什么不注入”）。
+		Perm{Code: "plugin:read", Desc: "插件管理：注入资格", Domain: "plugin", AdminOnly: false, Op: "zcard.api.admin.v1.AdminPluginService/ListInjectEligibility", Method: "GET", Path: "/api/v1/admin/plugins/inject-eligibility"},
 		// 插件设置的读与写都要 plugin:configure：只有 plugin:use 的人能用插件页面，但看不到设置。
 		Perm{Code: "plugin:configure", Desc: "插件管理：读取插件设置", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/GetPluginSettings", Method: "GET", Path: "/api/v1/admin/plugins/{pluginId}/settings"},
 		Perm{Code: "plugin:configure", Desc: "插件管理：保存插件设置", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/SavePluginSettings", Method: "PUT", Path: "/api/v1/admin/plugins/{pluginId}/settings"},

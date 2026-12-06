@@ -166,6 +166,7 @@ func TestPluginHTTPRegistrationOrder(t *testing.T) {
 	srv.HandlePrefix("/", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) }))
 	for _, c := range []struct{ method, path, want string }{
 		{http.MethodGet, "/api/v1/admin/plugins/ui", `{"plugins":[]}`},
+		{http.MethodGet, "/api/v1/admin/plugins/inject-eligibility", `{"plugins":[]}`},
 		{http.MethodGet, "/api/v1/plugins/ui", `{"plugins":[]}`},
 		{http.MethodPost, "/api/v1/plugins/visitor", `"visitor_token"`},
 		{http.MethodPost, "/api/v1/plugins/none/routes/x", `plugin.ROUTE_NOT_FOUND`},

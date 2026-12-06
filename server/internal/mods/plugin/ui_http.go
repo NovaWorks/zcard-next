@@ -20,12 +20,14 @@ import (
 //
 //	GET /api/v1/plugins/ui         前台界面清单（公开；分站、拆分部署为空）
 //	GET /api/v1/admin/plugins/ui   后台界面清单（plugin:use）
+//	GET /api/v1/admin/plugins/inject-eligibility  声明了注入的已安装插件的注入资格与原因（plugin:read）
 //	GET /plugin-ui/loader.js       前台加载脚本（地址固定，短缓存）
 //	GET /plugin-ui/{pluginId}/{digest}/{path}  插件安装包 ui/ 下的文件（只给当前摘要，长缓存）
 func (s *AdminPluginService) RegisterUI(srv *khttp.Server) {
 	r := srv.Route("/")
 	r.GET("/api/v1/plugins/ui", s.uiManifestHTTP(UIStorefront))
 	r.GET("/api/v1/admin/plugins/ui", s.uiManifestHTTP(UIAdmin))
+	r.GET("/api/v1/admin/plugins/inject-eligibility", s.injectEligibilityHTTP)
 	srv.HandlePrefix("/plugin-ui/", http.HandlerFunc(s.serveUI))
 }
 
@@ -55,6 +57,27 @@ func (s *AdminPluginService) uiManifestHTTP(surface UISurface) khttp.HandlerFunc
 		c.Response().Header().Set("Cache-Control", "no-store")
 		return c.Result(http.StatusOK, out)
 	}
+}
+
+// injectEligibilityHTTP 返回声明了注入权限的已安装插件能否注入、不能时的原因（终审 F4），后台已安装列表展示。
+func (s *AdminPluginService) injectEligibilityHTTP(c khttp.Context) error {
+	khttp.SetOperation(c, "/zcard.api.admin.v1.AdminPluginService/ListInjectEligibility")
+	out, err := c.Middleware(func(ctx context.Context, _ any) (any, error) {
+		if _, err := s.authorize(ctx, "plugin:read", false, false); err != nil {
+			return nil, err
+		}
+		list, err := s.manager.InjectEligibilities(ctx)
+		if err != nil {
+			slog.Warn("plugin.inject_eligibility_failed", "err", err)
+			return nil, errors.ServiceUnavailable("plugin.UI_UNAVAILABLE", "插件注入资格暂不可用")
+		}
+		return map[string]any{"plugins": list}, nil
+	})(c, nil)
+	if err != nil {
+		return err
+	}
+	c.Response().Header().Set("Cache-Control", "no-store")
+	return c.Result(http.StatusOK, out)
 }
 
 // uiContentTypes 与 pc.UIFileAllowed 的扩展名白名单一一对应。

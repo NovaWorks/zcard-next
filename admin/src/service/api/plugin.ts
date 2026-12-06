@@ -398,6 +398,17 @@ export interface PluginUIPlugin {
 // 后台界面清单：只列正常状态的插件；需要 plugin:use。
 export const fetchAdminPluginUI = () =>
   request<{ plugins: PluginUIPlugin[] }>({ url: `${root}/plugins/ui`, silentError: true });
+// 声明了注入权限的已安装插件的注入资格；不能注入时 reason 为原因代码（如 official_signature_required）。需要 plugin:read。
+export interface PluginInjectEligibility {
+  plugin_id: string;
+  eligible: boolean;
+  reason: string;
+}
+export const fetchInjectEligibility = () =>
+  request<{ plugins: PluginInjectEligibility[] }>({
+    url: `${root}/plugins/inject-eligibility`,
+    silentError: true,
+  });
 // 插件界面文件地址（同源，地址带安装包摘要）。
 export const pluginUIPath = (p: PluginUIPlugin, entry: string) =>
   `/plugin-ui/${segment(p.plugin_id)}/${p.digest}/${entry.replace(/^ui\//, "")}`;

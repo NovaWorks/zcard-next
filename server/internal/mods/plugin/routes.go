@@ -299,6 +299,40 @@ func (m *Manager) InjectEligibility(ctx context.Context, pluginID string) (Injec
 	return InjectEligibility{Eligible: true}, nil
 }
 
+// PluginInjectEligibility 是一个声明了注入权限的已安装插件的注入资格，后台已安装列表据此展示不注入的原因。
+type PluginInjectEligibility struct {
+	PluginID string `json:"plugin_id"`
+	InjectEligibility
+}
+
+// InjectEligibilities 列出所有声明了注入权限（ui:inject:*）的已安装插件的注入资格；没声明注入、已卸载、
+// 安装包读不出来的插件不列出。安装包按摘要缓存。
+func (m *Manager) InjectEligibilities(ctx context.Context) ([]PluginInjectEligibility, error) {
+	ids, err := m.repo.installedIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []PluginInjectEligibility{}
+	for _, id := range ids {
+		f, a, _, err := m.inspect(ctx, id, true)
+		if errors.Is(err, errPackageUnreadable) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !f.Installed || !f.PackageOK || !declaresInject(a.Manifest) {
+			continue
+		}
+		e, err := m.InjectEligibility(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, PluginInjectEligibility{PluginID: id, InjectEligibility: e})
+	}
+	return out, nil
+}
+
 // officialSigned 报告已验签的安装包是否为官方签名；不是文件安装包存储（测试替身）时一律不是。
 func (m *Manager) officialSigned(a port.Artifact) bool {
 	p, ok := m.packages.(*FilePackages)
