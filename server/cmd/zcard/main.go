@@ -243,6 +243,23 @@ func runServe(args []string) (err error) {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	// 更新 pending 态：serve 任何启动失败（实例目录/配置/插件目录与实例锁/迁移/装配）自动回滚二进制，
+	// systemd 重启即旧版本（ 自动回滚；DB 只前滚，靠备份恢复）。必须在所有启动失败点之前判定。
+	// 配置加载前还没有正式 logger，先用默认 slog，加载后切到 bootLogger = logger。
+	bootLogger := slog.Default()
+	binPath := currentBinaryPath()
+	pending := false
+	if binPath != "" {
+		if st, lerr := updater.LoadState(binPath); lerr == nil && st.Status == updater.StatePending {
+			pending = true
+			bootLogger.Warn("update.pending", "from", st.FromVer, "to", st.ToVer)
+			defer func() {
+				if err != nil && updater.RollbackOnBootFailure(binPath) {
+					bootLogger.Error("update.rollback.applied", "reason", "boot_failure", "from", st.FromVer, "error", err)
+				}
+			}()
+		}
+	}
 	// 插件命令与 serve 必须解析到同一个实例目录（插件数据目录、实例锁都以它为准）。
 	if err := instancepath.Apply(fs, confDir); err != nil {
 		return err
@@ -263,6 +280,7 @@ func runServe(args []string) (err error) {
 	ensureSQLiteDir(bc)
 	logger := newLogger(bc)
 	log.SetDefault(logger)
+	bootLogger = logger
 
 	// 插件数据目录与实例锁：单进程独占；拆分部署（api/worker）多进程共享同一目录，用共享锁。
 	if bc.Data == nil {
@@ -284,22 +302,6 @@ func runServe(args []string) (err error) {
 		return fmt.Errorf("插件实例锁: %w", err)
 	}
 	defer pluginLock.Close()
-
-	// 更新 pending 态：serve 任何启动失败（配置/迁移/装配）自动回滚二进制，
-	// systemd 重启即旧版本（ 自动回滚；DB 只前滚，靠备份恢复）。
-	binPath := currentBinaryPath()
-	pending := false
-	if binPath != "" {
-		if st, lerr := updater.LoadState(binPath); lerr == nil && st.Status == updater.StatePending {
-			pending = true
-			logger.Warn("update.pending", "from", st.FromVer, "to", st.ToVer)
-			defer func() {
-				if err != nil && updater.RollbackOnBootFailure(binPath) {
-					logger.Error("update.rollback.applied", "reason", "boot_failure", "from", st.FromVer)
-				}
-			}()
-		}
-	}
 
 	if err := applyMigrationsIfEnabled(context.Background(), bc); err != nil {
 		return err
@@ -422,7 +424,11 @@ func runServe(args []string) (err error) {
 func startPluginHost(ctx context.Context, plugins *plugin.Manager, mode, root string) (func(), error) {
 	if mode != string(server.ModeAll) {
 		if err := plugins.ValidateSplitMode(ctx); err != nil {
-			return nil, fmt.Errorf("拆分部署（-mode %s）不运行插件，需要改用单进程部署（-mode all）: %w", mode, err)
+			// 只有确实检测到插件渠道或插件购买限制时才提示改部署方式；查库失败等原样返回。
+			if strings.Contains(err.Error(), "require single-process all mode") {
+				return nil, fmt.Errorf("拆分部署（-mode %s）不运行插件，需要改用单进程部署（-mode all）: %w", mode, err)
+			}
+			return nil, fmt.Errorf("拆分部署插件状态检查失败: %w", err)
 		}
 		return func() {}, nil
 	}

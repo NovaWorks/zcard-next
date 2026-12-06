@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/conf"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/plugin"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/settings"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/pluginstorage"
 	"github.com/NovaWorks/zcard-next/server/internal/server"
 )
@@ -99,5 +101,58 @@ func TestServeSplitModeRejectsPluginState(t *testing.T) {
 			}
 			closeHost()
 		})
+	}
+}
+
+// 经过 serve 的真实启动路径：-mode api 且库里有插件渠道时，runServe 必须在 app.Run 之前拒绝启动。
+func TestRunServeAPIModeRejectsPluginDriverConnection(t *testing.T) {
+	dir := t.TempDir()
+	confDir := filepath.Join(dir, "configs")
+	if _, err := ensureBootstrapConfig(confDir); err != nil {
+		t.Fatal(err)
+	}
+	// 引导配置的库路径相对工作目录，改成临时目录下的绝对路径。
+	path := filepath.Join(confDir, "config.yaml")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db := filepath.Join(dir, "zcard.db")
+	patched := strings.Replace(string(raw), "source: file:data/zcard.db", "source: file:"+db, 1)
+	if patched == string(raw) {
+		t.Fatal("引导配置模板的库路径已变化，需同步本用例")
+	}
+	if err := os.WriteFile(path, []byte(patched), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	oldMode, oldSplit, oldBuild := appMode, plugin.SplitMode, plugin.BuildVersion
+	t.Cleanup(func() {
+		appMode, plugin.SplitMode, plugin.BuildVersion = oldMode, oldSplit, oldBuild
+		settings.SetConfDir("configs")
+	})
+
+	ctx := context.Background()
+	bc, err := loadBootstrap(confDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := applyMigrationsIfEnabled(ctx, bc); err != nil {
+		t.Fatal(err)
+	}
+	d, closeDB, err := data.NewData(bc.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Client.SupplyConnection.Create().SetName("插件渠道").SetDriver("plugin:demo-driver").
+		SetBaseURL("https://upstream.example").SetCredentials([]byte("{}")).SaveX(ctx)
+	closeDB()
+
+	err = runServe([]string{"-conf", confDir, "-mode", "api"})
+	if err == nil || !strings.Contains(err.Error(), "需要改用单进程部署") {
+		t.Fatalf("api 模式下有插件渠道时 serve 应拒绝启动并说明需要单进程部署，得到: %v", err)
+	}
+	if appMode != string(server.ModeAPI) || !plugin.SplitMode {
+		t.Fatalf("serve 未按 -mode api 进入拆分部署: appMode=%s split=%v", appMode, plugin.SplitMode)
 	}
 }
