@@ -159,3 +159,12 @@ export function formatExactTransaction(row: {amount?:string;amount_cents:number;
  if(row.amount===undefined)return formatSignedMoney(transactionAmount(row));
  return (["out","debit","expense","sub","adjust_out"].includes(row.direction)?"-":"+")+formatExactMoney(row.amount,row.amount_cents);
 }
+
+// 插件市场报价使用远端契约的币种与 int64 分，与本店可配置的基础币种无关；
+// 以字符串保持 int64 精确，不经过浮点。
+export function formatMarketCents(value: string): string {
+  if (!/^-?[0-9]+$/.test(value)) return "—";
+  const cents = BigInt(value);
+  const amount = cents < 0n ? -cents : cents;
+  return `${cents < 0n ? "-" : ""}${amount / 100n}.${String(amount % 100n).padStart(2, "0")}`;
+}

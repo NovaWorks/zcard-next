@@ -41,6 +41,11 @@ export function setupElegantRouter() {
         meta.constant = true;
       }
 
+      if (key === "plugin") {
+        meta.icon = "mdi:puzzle-outline";
+        meta.order = 10.5;
+      }
+
       return meta;
     },
   });

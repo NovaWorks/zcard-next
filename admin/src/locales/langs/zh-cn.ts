@@ -1,4 +1,6 @@
+import plugin from "./plugin-zh-cn";
 const local: App.I18n.Schema = {
+  plugin,
   system: {
     title: "ZCard 管理系统",
     updateTitle: "系统版本更新通知",
@@ -239,6 +241,7 @@ const local: App.I18n.Schema = {
     user: "用户管理",
     wallet: "钱包管理",
     ticket: "工单管理",
+    plugin: "插件市场",
   },
   page: {
     login: {

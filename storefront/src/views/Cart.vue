@@ -1,5 +1,6 @@
 <template>
   <div class="cart-page">
+    <div v-if="checkoutError" class="cart-purchase-error" role="alert">{{ uiText(checkoutError) }}<p>{{ $t('本次结算：{0}。购物车与填写内容已保留。', [selectedItems.map(item => item.product_name).join('、')]) }}</p></div>
     <div v-if="cartSettingLoaded && !cartEnabled" class="cart-empty" role="status">
       <p class="cart-empty-text">{{ cartSettingError || $t('购物车已关闭，请前往商品详情页直接购买') }}</p>
       <button v-if="cartSettingError" class="btn secondary" :disabled="retrying" @click="retrySetting">{{ retrying ? $t('读取中…') : $t('重试') }}</button>
@@ -105,7 +106,8 @@
 </template>
 
 <script setup lang="ts">
-import { t as $t } from '@/i18n';
+import { purchaseError } from '@/api/purchase-error';
+import { uiText, t as $t } from '@/i18n';
 
 import ShippingCheckout from "@/components/ShippingCheckout.vue";
 const shippingCheckout=ref<InstanceType<typeof ShippingCheckout>>();
@@ -261,8 +263,10 @@ async function checkout() {
 }
 
 const checkoutCountries=ref<string[]|null>(null);
+const checkoutError = ref('');
 async function doCheckout() {
   if (checkingOut.value) return;
+  checkoutError.value = '';
   if (isGuestCart.value && captchaCfg.value.order && !captchaCode.value) {
     alert($t('请先完成安全验证'));
     return;
@@ -284,14 +288,15 @@ async function doCheckout() {
       captcha_code: (isGuestCart.value && captchaCfg.value.order) ? captchaCode.value : undefined,
       contact: contact.value.trim() || undefined,
     };
-    const { data, error } = checkoutCountries.value !== null || checkoutNeedsQuote.value
-      ? { data: await shippingCheckout.value!.open(input, checkoutCountries.value === null ? undefined : checkoutCountries.value), error: null }
+    const { data, error, reason } = checkoutCountries.value !== null || checkoutNeedsQuote.value
+      ? { data: await shippingCheckout.value!.open(input, checkoutCountries.value === null ? undefined : checkoutCountries.value), error: null, reason: undefined }
       : await createOrder(input);
     if (!data && !error) { captchaRef.value?.refresh(); return; }
     if (error || !data) {
       captchaRef.value?.refresh();
-      alert(error || $t("下单失败"));
-      await load();
+      checkoutError.value = error || $t("下单失败");
+      // 购买门禁拒绝（插件要求）不是购物车数据问题，保留购物车与已填内容
+      if (!purchaseError(reason)) await load();
       return;
     }
     // 下单成功后移除本次提交的商品，避免等待期间选择变化删掉其他商品。
@@ -329,6 +334,7 @@ const queryPwd = ref('');
 .cart-check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
 
 /* ── 商品行 ── */
+.cart-purchase-error { margin: 16px auto; padding: 16px; max-width: 1000px; border: 1px solid #b91c1c; color: #991b1b; border-radius: 8px; overflow-wrap: anywhere; }
 .cart-item {
   display: flex; align-items: center; gap: 14px;
   background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;

@@ -49,6 +49,8 @@ export const useAuthStore = defineStore(SetupStoreId.Auth, () => {
   async function clearSession() {
     recordUserId();
 
+    sessionStorage.removeItem("zcard-market-browser-view");
+    window.dispatchEvent(new Event("zcard-market-context-clear"));
     clearAuthStorage();
     recoveryTicket.value = "";
 

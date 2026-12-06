@@ -1561,5 +1561,9 @@
   "该数量范围内没有符合步长的数量": "No quantity in this range matches the required increment",
   "退款已确认，请凭订单号联系客服办理原支付渠道退款": "Your refund is confirmed. Contact support with your order number to arrange a refund through the original payment channel.",
   "此服务需填写完整资料，请使用单笔下单。": "This service needs additional details. Please place a single order.",
-  "第 {0} 条服务进度": "Service progress for link {0}"
+  "第 {0} 条服务进度": "Service progress for link {0}",
+  "此商品需要登录后购买，请先登录。": "Sign in before purchasing this product.",
+  "当前账号不符合此商品的购买条件，请联系商家。": "Your account does not meet this product\u2019s purchase requirements. Contact the merchant.",
+  "此商品的购买校验暂不可用，请稍后重试或联系商家。": "Purchase validation is temporarily unavailable. Try again later or contact the merchant.",
+  "本次结算：{0}。购物车与填写内容已保留。": "Checkout: {0}. Your cart and entered details have been preserved."
 }

@@ -18,6 +18,8 @@ onMounted(async () => {
  * + SKU 规格管理子表格 + 下单控件配置（独立弹窗）。
  */
 import ListingManagement from "./components/listing-management.vue";
+import ProductExtensions from "@/components/plugin/product-extensions.vue";
+import { $t } from "@/locales";
 import { ref, reactive, computed, onMounted, onBeforeUnmount, h, watch } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { NButton, NTag, NSpace, NPopconfirm, NInputNumber, NPopover, NDropdown } from "naive-ui";
@@ -72,6 +74,7 @@ const advancedFilterCount = computed(() => [
   supplyFilter.value !== null, lockFilter.value !== null, autoListingFilter.value !== null, restockedOnly.value,
 ].filter(Boolean).length);
 const skuPanel = ref<InstanceType<typeof SkuPanel> | null>(null);
+const pluginPanel = ref<InstanceType<typeof ProductExtensions> | null>(null);
 const editingId = ref(0);
 const copying = ref(false);
 const copySourceId = ref(0);
@@ -142,14 +145,15 @@ const controlPanel = ref<InstanceType<typeof ControlPanel> | null>(null);
 const initialProduct = ref("");
 const independentlySaved = ref(false);
 const editorBusy = computed(
-  () => saving.value || !!skuPanel.value?.saving || !!controlPanel.value?.saving,
+  () => saving.value || !!skuPanel.value?.saving || !!controlPanel.value?.saving || !!pluginPanel.value?.saving,
 );
 const hasUnsaved = computed(
   () =>
     !!initialProduct.value &&
     (JSON.stringify(buildPayload()) !== initialProduct.value ||
       !!skuPanel.value?.hasPending ||
-      !!controlPanel.value?.hasPending),
+      !!controlPanel.value?.hasPending ||
+      !!pluginPanel.value?.hasPending),
 );
 let discardPrompt: Promise<boolean> | undefined;
 function confirmDiscard(): Promise<boolean> {
@@ -676,7 +680,9 @@ const showCategory = ref(false);
 
 // 分步表单（大厂发布商品模式：基础 → 价格库存 → 商品描述 → 规格与控件 → 高级设置）
 const step = ref(1);
-const stepCount = computed(() => formData.product_kind === "social_service" ? 3 : formData.product_property === "physical" ? 4 : 5);
+// 末尾追加“插件扩展”步骤；前面的步骤数随商品形态变化
+const pluginStep = computed(() => (formData.product_kind === "social_service" ? 3 : formData.product_property === "physical" ? 4 : 5) + 1);
+const stepCount = pluginStep;
 
 const formData = reactive({
  product_kind:"standard",
@@ -1420,6 +1426,7 @@ async function handleSave() {
     window.$message?.warning("下单控件还有未保存输入，请先点击创建/更新控件或取消编辑");
     return;
   }
+  if (pluginPanel.value?.hasPending) { window.$message?.warning($t("plugin.saveDraftFirst")); return; }
   if (!formData.name.trim()) {
     step.value = 1;
     window.$message?.warning("请先填写商品名称");
@@ -1928,7 +1935,35 @@ onMounted(() => {
           <NStep title="图片与详情" description="商品描述" />
           <NStep v-if="!isSocialProduct" title="规格与控件" />
           <NStep v-if="formData.product_property !== 'physical' && !isSocialProduct" title="高级设置" />
+          <NStep :title="$t('plugin.extensions')" />
         </NSteps>
+
+        <div
+          v-if="showCreate"
+          v-show="step === pluginStep"
+          class="px-12px"
+          style="max-height: 60vh; overflow-y: auto"
+        >
+          <ProductExtensions
+            ref="pluginPanel"
+            :key="editingId"
+            :product-id="
+              editingId && Number.isSafeInteger(editingId)
+                ? String(editingId)
+                : ''
+            "
+            :readonly="editorLocked"
+            @persisted="independentlySaved = true"
+          />
+          <NButton
+            v-if="!editingId"
+            class="mt-12px"
+            type="primary"
+            :loading="saving"
+            @click="saveAndContinue"
+            >保存并配置插件扩展</NButton
+          >
+        </div>
 
         <!-- 商品描述步：完全展开（编辑器整高可见，不内滚）；其余步骤限高内滚 -->
         <NScrollbar v-if="step !== 3" class="max-h-460px px-12px">
@@ -2275,7 +2310,7 @@ onMounted(() => {
               >下一步</NButton
             >
             <NButton
-              v-if="!editorLocked && (step === stepCount || (editingId && step === 3))"
+              v-if="!editorLocked && (step === stepCount || step === pluginStep - 1 || (editingId && step === 3))"
               type="primary"
               :disabled="editorBusy"
               :loading="saving"

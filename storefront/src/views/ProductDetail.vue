@@ -127,7 +127,7 @@
           <input v-if="!smsProduct" v-model="couponCode" type="text" class="pd-input" :placeholder="$t('输入优惠券码')" />
         </div>
 
-        <div v-if="error" class="error" style="margin-bottom: 12px;">{{ uiText(error) }}</div>
+        <div v-if="error" role="alert" class="error" style="margin-bottom: 12px;">{{ uiText(error) }}</div>
 
         <div v-if="stockUnknown" class="pd-stock-notice" role="status">
           <div>

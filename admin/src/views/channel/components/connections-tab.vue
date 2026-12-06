@@ -14,12 +14,17 @@ import {
   pingSupplyConnection, createSupplySyncTask, fetchSupplySyncTasks, cancelSupplySyncTask, fetchCategories,
 } from "@/service/api";
 import { checkAuth } from "@/directives";
+import { $t } from "@/locales";
+import { fetchPluginDrivers, type PluginDriver } from "@/service/api/plugin";
 import { currencyUnit, formatMoney, yuanToFen } from "@/utils/money";
 import FilterTabs from "@/components/common/filter-tabs.vue";
 import TablePager from "@/components/common/table-pager.vue";
 const ImportTaskProgress = defineAsyncComponent(() => import("./import-task-progress.vue"));
 const ImportModal = defineAsyncComponent(() => import("./import-modal.vue"));
 import { useResponsiveTier, type TableTier } from "./use-responsive-tier";
+import {
+  PLUGIN_DRIVER_PREFIX, driverLabel, driverProblem, driverSelectOptions, isPluginDriver, pluginDriverOf,
+} from "./plugin-drivers";
 
 defineOptions({ name: "SupplyConnectionsTab" });
 
@@ -45,6 +50,33 @@ const driverMeta: Record<string, { label: string; tag: "success" | "info" | "war
 };
 
 const canWrite = () => checkAuth("supply:write");
+
+// ── 插件渠道驱动：进入页面取一次，不影响内置渠道；取不到时插件渠道显示“列表读取失败”，不冒充“未安装” ──
+const pluginDrivers = ref<PluginDriver[]>([]);
+const driversReady = ref(false);
+const driversFailed = ref(false);
+async function loadDrivers() {
+  try {
+    const { data, error } = await fetchPluginDrivers();
+    driversFailed.value = !!error || !data;
+    pluginDrivers.value = !error && data ? data.drivers || [] : [];
+  } catch {
+    driversFailed.value = true;
+  } finally {
+    driversReady.value = true;
+  }
+}
+// 加载完成前不判定，避免插件渠道闪现“未安装”。
+const driverProblemOf = (driver: string) => {
+  if (!driversReady.value) return "";
+  if (driversFailed.value && isPluginDriver(driver)) return $t("plugin.driverListFailed");
+  return driverProblem(driver, pluginDrivers.value);
+};
+const rowProblem = (row: any) => driverProblemOf(row.driver);
+const rowDriverLabel = (row: any) =>
+  isPluginDriver(row.driver)
+    ? driversReady.value && !driversFailed.value ? driverLabel(row.driver, pluginDrivers.value) : row.driver
+    : driverMeta[row.driver]?.label || row.driver;
 
 // ── 容器宽分档（full ≥1080 / mid ≥720 / compact）：窄屏收起非必要列，横向滚动保留操作入口 ──
 const wrapRef = ref<HTMLElement | null>(null);
@@ -140,7 +172,27 @@ const form = reactive({
   acgStockSource: "catalog",
 });
 
-const credFields = computed(() => {
+type CredField = { key: string; label: string; secret?: boolean; required?: boolean };
+const isPlugin = computed(() => isPluginDriver(form.driver));
+const pluginSpec = computed(() => pluginDriverOf(form.driver, pluginDrivers.value)?.spec);
+const pluginFormProblem = computed(() => (isPlugin.value ? driverProblemOf(form.driver) : ""));
+// 渠道类型下拉：内置选项之后追加“插件渠道”分组；编辑时当前驱动即使不可选也要能显示出来。
+const driverOptions = computed(() => {
+  const builtin = [
+    { label: 'ZCard（自有协议）', value: 'zcard' },
+    { label: '独角数卡 dujiao-next', value: 'dujiao_next' },
+    { label: '异次元 acg-faka', value: 'acg_faka' },
+    { label: '萌次元 mcy-shop', value: 'mcy_shop' },
+  ];
+  const plugin = driverSelectOptions(pluginDrivers.value);
+  if (isPlugin.value && !plugin.some((o) => o.value === form.driver))
+    plugin.push({ label: driverLabel(form.driver, pluginDrivers.value), value: form.driver, disabled: true });
+  if (!plugin.length) return builtin;
+  return [...builtin, { type: "group" as const, key: PLUGIN_DRIVER_PREFIX, label: $t("plugin.driverGroup"), children: plugin }];
+});
+
+const credFields = computed<CredField[]>(() => {
+  if (isPlugin.value) return pluginSpec.value?.credentials ?? [];
   switch (form.driver) {
     case "dujiao_next":
       return [
@@ -162,6 +214,9 @@ const credFields = computed(() => {
 });
 
 const credDraft = reactive<Record<string, string>>({});
+// 在插件驱动与其他驱动之间切换（任一方向）时清空草稿，免得另一种表单里填的键值被一并提交；内置驱动之间切换不变。
+// 输入框的 key 同样按插件与否区分，跨界切换时重新挂载，不留下已清空键的旧显示值。
+watch(isPlugin, () => Object.keys(credDraft).forEach((k) => delete credDraft[k]));
 
 function openCreate() {
   editingId.value = 0;
@@ -236,7 +291,17 @@ async function submitForm() {
     return;
   }
   let credentials = form.credentials;
-  if (editingId.value === 0 || Object.values(credDraft).some((v) => v !== "")) {
+  if (isPlugin.value) {
+    // 插件驱动：只按驱动声明的字段组装；凭据整体替换，所以一旦填写就必须齐全必填项。
+    if (editingId.value === 0 || credFields.value.some((f) => credDraft[f.key])) {
+      const missing = credFields.value.filter((f) => f.required && !credDraft[f.key]).map((f) => f.label);
+      if (missing.length) {
+        window.$message?.warning($t("plugin.driverCredentialRequired", { fields: missing.join("、") }));
+        return;
+      }
+      credentials = JSON.stringify(Object.fromEntries(credFields.value.filter((f) => credDraft[f.key]).map((f) => [f.key, credDraft[f.key]])));
+    }
+  } else if (editingId.value === 0 || Object.values(credDraft).some((v) => v !== "")) {
     credentials = JSON.stringify(credDraft);
   }
   saving.value = true;
@@ -296,6 +361,7 @@ async function submitForm() {
 const pinging = reactive<Record<number, boolean>>({});
 const connectionCurrencies = reactive<Record<number, string>>({});
 async function handlePing(row: any) {
+  if (rowProblem(row)) return;
   pinging[row.id] = true;
   try {
     const { data, error } = await pingSupplyConnection(row.id);
@@ -317,6 +383,7 @@ async function handlePing(row: any) {
 
 // ── 同步任务 ──
 function handleSync(row: any, scope: string, mode: string) {
+  if (rowProblem(row)) return;
   createSupplySyncTask({ connection_id: row.id, scope, mode }).then(({ error }) => {
     if (!error) {
       window.$message?.success("同步任务已创建");
@@ -467,13 +534,14 @@ function stageText(stage: string) {
 }
 
 function syncActions(row: any): DropdownOption[] {
+  const disabled = !canWrite() || !!rowProblem(row);
   return [
-    { label: "采集（增量）", key: "collect:incremental", disabled: !canWrite() },
-    { label: "采集（全量 + 删除对账）", key: "collect:full", disabled: !canWrite() },
-    { label: "仅补查库存", key: "stock:full", disabled: !canWrite() },
-    { label: "仅重试失败库存", key: "stock:failed", disabled: !canWrite() },
-    { label: "仅同步价格", key: "price:incremental", disabled: !canWrite() },
-    { label: "仅同步上下架/库存", key: "status:incremental", disabled: !canWrite() },
+    { label: "采集（增量）", key: "collect:incremental", disabled },
+    { label: "采集（全量 + 删除对账）", key: "collect:full", disabled },
+    { label: "仅补查库存", key: "stock:full", disabled },
+    { label: "仅重试失败库存", key: "stock:failed", disabled },
+    { label: "仅同步价格", key: "price:incremental", disabled },
+    { label: "仅同步上下架/库存", key: "status:incremental", disabled },
   ];
 }
 
@@ -481,6 +549,7 @@ function syncActions(row: any): DropdownOption[] {
 const showImport = ref(false);
 const importConn = ref<any>(null);
 function openImport(row: any) {
+  if (rowProblem(row)) return;
   importConn.value = row;
   showImport.value = true;
 }
@@ -617,14 +686,18 @@ function nameCol(t: TableTier) {
       // compact 下被裁掉的列信息并入悬停提示
       const tip =
         t === "compact"
-          ? `${row.name}${sch.on ? ` · ${sch.tip}` : ""}\n${driverMeta[row.driver]?.label || row.driver} · ${row.base_url}`
+          ? `${row.name}${sch.on ? ` · ${sch.tip}` : ""}\n${rowDriverLabel(row)} · ${row.base_url}`
           : sch.tip;
-      return h("div", { class: "flex min-w-0 items-center gap-4px" }, [
-        h("span", { class: "truncate", title: tip }, row.name),
-        row.last_ping_at > 0 && !row.last_ping_ok
-          ? h(NTag, { size: "small", type: "error", bordered: false, title: `最近测试：${fmtTime(row.last_ping_at)}\n${row.last_error || "连接失败"}` }, { default: () => "连接失败" })
-          : null,
-        sch.on ? h("span", { title: sch.tip, class: "cursor-help shrink-0" }, "⏰") : null,
+      const problem = rowProblem(row);
+      return h("div", { class: "min-w-0" }, [
+        h("div", { class: "flex min-w-0 items-center gap-4px" }, [
+          h("span", { class: "truncate", title: tip }, row.name),
+          row.last_ping_at > 0 && !row.last_ping_ok
+            ? h(NTag, { size: "small", type: "error", bordered: false, title: `最近测试：${fmtTime(row.last_ping_at)}\n${row.last_error || "连接失败"}` }, { default: () => "连接失败" })
+            : null,
+          sch.on ? h("span", { title: sch.tip, class: "cursor-help shrink-0" }, "⏰") : null,
+        ]),
+        problem ? h("div", { class: "text-12px text-warning", style: "white-space:normal;line-height:1.4", "data-driver-problem": "" }, problem) : null,
       ]);
     },
   };
@@ -635,7 +708,7 @@ function typeCol() {
     title: "类型",
     key: "driver",
     width: 176,
-    render: (row: any) => h(NTag, { size: "small", type: driverMeta[row.driver]?.tag || "default", bordered: false, style: "max-width:100%;overflow:hidden", title: driverMeta[row.driver]?.label || row.driver }, { default: () => driverMeta[row.driver]?.label || row.driver }),
+    render: (row: any) => h(NTag, { size: "small", type: rowProblem(row) ? "warning" : driverMeta[row.driver]?.tag || (isPluginDriver(row.driver) ? "info" : "default"), bordered: false, style: "max-width:100%;overflow:hidden", title: rowDriverLabel(row) }, { default: () => rowDriverLabel(row) }),
   };
 }
 
@@ -670,7 +743,7 @@ function moreMenu(row: any): DropdownOption[] {
   const opts: DropdownOption[] = [{ label: "⏰ 定时计划", key: "schedule" }];
   if (canWrite())
     opts.push(
-      { label: "导入商品", key: "import" },
+      { label: "导入商品", key: "import", disabled: !!rowProblem(row) },
       ...(row.driver === "csn19" ? [] : [{ label: "编辑", key: "edit" }]),
       { type: "divider", key: "dv" },
       { label: "删除", key: "delete" },
@@ -679,12 +752,13 @@ function moreMenu(row: any): DropdownOption[] {
 }
 
 function compactMenu(row: any): DropdownOption[] {
-  const opts: DropdownOption[] = [{ label: "测试连接", key: "ping" }];
+  const blocked = !!rowProblem(row);
+  const opts: DropdownOption[] = [{ label: "测试连接", key: "ping", disabled: blocked }];
   if (canWrite()) opts.push({ label: "同步", key: "sync", children: syncActions(row) });
   opts.push({ label: "同步任务", key: "tasks" }, { label: "⏰ 定时计划", key: "schedule" });
   if (canWrite())
     opts.push(
-      { label: "导入商品", key: "import" },
+      { label: "导入商品", key: "import", disabled: blocked },
       ...(row.driver === "csn19" ? [] : [{ label: "编辑", key: "edit" }]),
       { type: "divider", key: "dv" },
       { label: "删除", key: "delete" },
@@ -740,13 +814,13 @@ function actionsCol(t: TableTier) {
             { default: () => h(NButton, { size: "tiny", secondary: true }, { default: () => "操作 ▾" }) },
           )
         : h("div", { class: "flex flex-nowrap items-center gap-4px" }, [
-            h(NButton, { size: "tiny", loading: pinging[row.id], onClick: () => handlePing(row) }, { default: () => "测试" }),
-            canWrite() ? h(NButton, { size: "tiny", type: "primary", secondary: true, onClick: () => onRowAction(row, "import") }, { default: () => "导入商品" }) : null,
+            h(NButton, { size: "tiny", loading: pinging[row.id], disabled: !!rowProblem(row), onClick: () => handlePing(row) }, { default: () => "测试" }),
+            canWrite() ? h(NButton, { size: "tiny", type: "primary", secondary: true, disabled: !!rowProblem(row), onClick: () => onRowAction(row, "import") }, { default: () => "导入商品" }) : null,
             canWrite()
               ? h(
                   NDropdown,
                   { options: syncActions(row), trigger: "click", onSelect: (key: string) => onRowAction(row, key) },
-                  { default: () => h(NButton, { size: "tiny", type: "primary", quaternary: true }, { default: () => "同步 ▾" }) },
+                  { default: () => h(NButton, { size: "tiny", type: "primary", quaternary: true, disabled: !!rowProblem(row) }, { default: () => "同步 ▾" }) },
                 )
               : null,
             h(NButton, { size: "tiny", quaternary: true, onClick: () => openTasks(row.id) }, { default: () => "任务" }),
@@ -811,6 +885,7 @@ async function handleDelete(id: number) {
 }
 
 onMounted(load);
+onMounted(loadDrivers);
 </script>
 
 <template>
@@ -843,22 +918,19 @@ onMounted(load);
           <NSelect
             v-model:value="form.driver"
             :disabled="!!editingId"
-            :options="[
-              { label: 'ZCard（自有协议）', value: 'zcard' },
-              { label: '独角数卡 dujiao-next', value: 'dujiao_next' },
-              { label: '异次元 acg-faka', value: 'acg_faka' },
-              { label: '萌次元 mcy-shop', value: 'mcy_shop' },
-            ]"
+            :options="driverOptions"
           />
         </NFormItem>
+        <NAlert v-if="pluginFormProblem" type="warning" class="mb-16px">{{ pluginFormProblem }}</NAlert>
+        <NAlert v-if="pluginSpec?.instructions" type="info" class="mb-16px">{{ pluginSpec.instructions }}</NAlert>
         <NAlert v-if="form.driver === 'mcy_shop'" type="info" :bordered="false" class="mb-12px">
           上游需启用 OpenApi 插件，地址填写网站根地址。使用上游的对接 ID 和密钥；采购结果无法确认时转人工核对。
         </NAlert>
         <NFormItem label="上游地址" required>
           <NInput v-model:value="form.base_url" placeholder="https://up.example.com" />
         </NFormItem>
-        <NFormItem v-for="f in credFields" :key="f.key" :label="f.label" :required="editingId === 0">
-          <NInput v-model:value="credDraft[f.key]" :placeholder="editingId ? '留空 = 不修改' : ''" />
+        <NFormItem v-for="f in credFields" :key="(isPlugin ? PLUGIN_DRIVER_PREFIX : '') + f.key" :label="f.label" :required="f.required ?? editingId === 0">
+          <NInput v-model:value="credDraft[f.key]" :type="isPlugin && f.secret !== false ? 'password' : 'text'" :show-password-on="isPlugin && f.secret !== false ? 'click' : undefined" :placeholder="editingId ? '留空 = 不修改' : ''" />
         </NFormItem>
         <NFormItem label="汇率">
           <NInputNumber v-model:value="form.exchange_rate" :min="0.00000001" class="w-full" />

@@ -1,4 +1,5 @@
 import { exactDecimal } from "../../../packages/money/precise";
+import { purchaseError } from "./purchase-error";
 import { shallowRef } from 'vue';
 import { apiError, languageHeaders } from '@/i18n';
 import { t as $t } from '@/i18n';
@@ -89,7 +90,7 @@ async function request<T>(method: string, path: string, body?: unknown, params?:
           location.href = `/login?redirect=${redirect}`;
         }
       }
-      return { data: null, status: res.status, reason: typeof json?.reason === "string" ? json.reason : undefined, error: apiError(json, res.status) };
+      return { data: null, status: res.status, reason: typeof json?.reason === "string" ? json.reason : undefined, error: purchaseError(json?.reason) || apiError(json, res.status) };
     }
     return { data: json as T, error: null };
   } catch (e: any) {

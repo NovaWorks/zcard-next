@@ -52,10 +52,17 @@ export const request = createFlatRequest<App.Service.Response<any>, any, Request
       return response.status >= 200 && response.status < 300;
     },
     async onBackendFail(response: any, instance: any) {
+      // 插件市场账号过期独立于本地管理员会话，不触发刷新或登出
+      if (response.status === 401 && String(response.data?.reason || "").startsWith("market.")) return null;
       return recoverSession(response, instance);
     },
     onError(err: any) {
-      if (err.config?.silentError && err.response?.status !== 401) return;
+      if (
+        err.config?.silentError &&
+        (err.response?.status !== 401 ||
+          String(err.response?.data?.reason || "").startsWith("market."))
+      )
+        return;
       if (suppressUpdateRestartError(err)) return;
       // Closing an import preview intentionally aborts its in-flight quotes.
       if (err.code === "ERR_CANCELED" && err.config?.params?.quote_code
