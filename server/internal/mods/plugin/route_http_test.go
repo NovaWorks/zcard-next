@@ -230,9 +230,14 @@ func TestRouteHTTPCallers(t *testing.T) {
 	}
 	e = decodeEcho(t, h.do(httpCall{method: http.MethodPost, path: routePath(id, "sf"), body: `{"text":"hi"}`,
 		headers: map[string]string{"X-Zcard-Visitor": token, "Authorization": "Bearer user-42", "Cookie": "a=b", "X-Order-Access-Token": "oat", "Proxy-Authorization": "x"}}))
-	if e.Kind != "member" || e.Visitor != vid || e.Member == nil || e.Member.ID != 42 || e.Member.Nickname != "alice" ||
+	if e.Kind != "member" || e.Visitor != vid || e.Member == nil || e.Member.ID != 42 || e.Member.Nickname != "" ||
 		!noCredentialHeaders(e.Headers) {
-		t.Fatalf("会员（登录凭据与访客令牌不交给脚本）: %+v", e)
+		t.Fatalf("会员（登录凭据与访客令牌不交给脚本；用户表没有昵称字段，昵称为空）: %+v", e)
+	}
+	// 登录名（可能是邮箱或手机号）不交给脚本（R27 第 3 项）。
+	if w = h.do(httpCall{method: http.MethodPost, path: routePath(id, "sf"), body: `{}`,
+		headers: map[string]string{"X-Zcard-Visitor": token, "Authorization": "Bearer user-42"}}); strings.Contains(w.Body.String(), "alice") {
+		t.Fatalf("登录名交给了脚本: %s", w.Body.String())
 	}
 	// 前台悬浮窗的 bridge 接口走前台入口；后台入口调它被拒。
 	if e = decodeEcho(t, h.do(httpCall{method: http.MethodPost, path: routePath(id, "bf"), body: `{}`, headers: visitor})); e.Kind != "visitor" {

@@ -222,7 +222,11 @@ interface RouteCaller {
   kind: "visitor" | "member" | "admin" | "webhook";
   /** 前台访客标识（32 位 hex，不是令牌）；后台与 webhook 为空字符串。 */
   visitorId: string;
-  /** 只在清单声明 storefront:member:read、管理员确认且访客已登录（官方 Classic 主题）时给出。 */
+  /**
+   * 只在清单声明 storefront:member:read、管理员确认且访客已登录（官方 Classic 主题）时给出。
+   * nickname：会员自己设置的昵称；当前用户资料没有昵称字段，宿主一律给空字符串。宿主不会把登录名、邮箱、手机号放进这里；
+   * 插件把昵称发往第三方（如 Telegram）前仍应自行检查，昵称为空或像邮箱、手机号时改用不含个人信息的称呼。
+   */
   member: { id: number; nickname: string } | null;
   /** 后台调用方；role 是角色代码。 */
   admin: { id: number; role: string } | null;

@@ -168,7 +168,8 @@ func (s *AdminPluginService) invokeRouteHTTP(ctx context.Context, c khttp.Contex
 }
 
 // storefrontCaller 从 X-Zcard-Visitor 取访客；带有效的用户登录态（userAuthMiddleware 已解析）时另带会员，
-// 是否交给脚本由 Manager 按清单的 storefront:member:read 决定。会员昵称用登录名（用户表没有单独的昵称）。
+// 是否交给脚本由 Manager 按清单的 storefront:member:read 决定。用户表没有昵称或显示名字段，会员昵称一律为空；
+// 不得用登录名代替（登录名常是邮箱或手机号，插件会把昵称发往第三方，R27 第 3 项）。
 // 只验签名，不查库。
 func (s *AdminPluginService) storefrontCaller(ctx context.Context, req *http.Request) (pluginruntime.Caller, error) {
 	box := s.manager.bindingBox
@@ -185,7 +186,7 @@ func (s *AdminPluginService) storefrontCaller(ctx context.Context, req *http.Req
 	}
 	caller := pluginruntime.Caller{Kind: pluginruntime.CallerVisitor, VisitorID: id}
 	if claims := authn.ClaimsFromContext(ctx); claims != nil && claims.Realm == authn.RealmUser && claims.Subject != 0 {
-		caller.Kind, caller.Member = pluginruntime.CallerMember, &pluginruntime.Member{ID: claims.Subject, Nickname: claims.Username}
+		caller.Kind, caller.Member = pluginruntime.CallerMember, &pluginruntime.Member{ID: claims.Subject}
 	}
 	return caller, nil
 }
