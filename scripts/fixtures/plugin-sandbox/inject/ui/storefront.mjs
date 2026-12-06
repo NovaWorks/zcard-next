@@ -7,7 +7,7 @@ export function mount(host) {
   var api = Promise.all(probes.map(function (p) {
     return host.api(p).then(function () { return 'sent'; }, function () { return 'rejected'; });
   })).then(function (rs) {
-    return host.api('/api/v1/plugins/ui').then(function (r) { return rs.concat('same:' + r.status); });
+    return host.api('/api/v1/plugins/ui').then(function (r) { return r.text().then(function () { return rs.concat('same:' + r.status); }); });
   });
   host.registerSlot('storefront.product.after-buy', function (el, ctx) {
     var mark = document.createElement('p');
