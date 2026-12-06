@@ -32,7 +32,8 @@ type Engine struct {
 	// 渠道驱动与插件接口（含 onConfigure）各用一组名额与出站客户端，互不挤占，也与下单钩子的 workers、admission 无关。
 	driver, route *pool
 	watchdog      *heapWatchdog
-	cache         *hostCache // host.cache 的内存缓存，全引擎共用、按命名空间隔离
+	cache         *hostCache   // host.cache 的内存缓存，全引擎共用、按命名空间隔离
+	routeLog      *LogThrottle // 插件接口失败日志按“插件 + 接口 + 原因”限频（前台高频调用下不逐条记）
 }
 
 // pool 是一条调用路径的资源：在跑加排队的总名额 queue、在跑名额 workers、执行名额 executors
@@ -76,7 +77,8 @@ func NewEngineWith(d DriverLimits, r RouteLimits) *Engine {
 	d.Executors, rl.Executors = splitExecutors(d.Executors, d.Workers, rl.Executors, rl.Workers, runtime.GOMAXPROCS(0))
 	return &Engine{hookBudget: HookBudget, programs: map[string]*goja.Program{}, workers: make(chan struct{}, 16), admission: make(chan struct{}, 48),
 		driver: newPool("driver", d), route: newPool("route", rl),
-		watchdog: newHeapWatchdog(d.HeapGrowth, heapSampler(readHeapMetric)), cache: newHostCache()}
+		watchdog: newHeapWatchdog(d.HeapGrowth, heapSampler(readHeapMetric)), cache: newHostCache(),
+		routeLog: NewLogThrottle(RouteLogWindow)}
 }
 
 type Runtime struct {

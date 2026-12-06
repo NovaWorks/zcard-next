@@ -289,6 +289,12 @@ func routeAPIError(pluginID, routeID string, err error) error {
 		// 停用、授权到期、包缺失等插件状态（脚本失败运行时已记日志），前台轮询下不逐条记日志。
 		return errRouteUnavailable
 	}
-	slog.Warn("plugin.route_request_failed", "plugin_id", pluginID, "route", routeID, "err", err)
+	// 数据库等宿主故障时每个请求都会走到这里：按“插件 + 接口”限频，带被抑制的次数。
+	if ok, suppressed := routeErrorLog.Allow(pluginID + "\n" + routeID); ok {
+		slog.Warn("plugin.route_request_failed", "plugin_id", pluginID, "route", routeID, "err", err, "suppressed", suppressed)
+	}
 	return errRouteUnavailable
 }
+
+// routeErrorLog 是 routeAPIError 未归类错误日志的限频表。
+var routeErrorLog = pluginruntime.NewLogThrottle(pluginruntime.RouteLogWindow)

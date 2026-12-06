@@ -107,7 +107,12 @@ func (r *Runtime) InvokeRoute(ctx context.Context, routeID string, req RouteRequ
 			}
 		}
 	}
-	slog.Warn("plugin route call failed", "plugin_id", r.id, "digest", r.digest, "route", routeID, "reason", safeReason(err), "requests_sent", st.requests)
+	// 队列满、等名额超时、脚本失败等在前台高频调用下会成片出现：同一“插件 + 接口 + 原因”每个窗口只记一条，带被抑制的次数。
+	reason := safeReason(err)
+	if ok, suppressed := r.engine.routeLog.Allow(r.id + "\n" + routeID + "\n" + reason); ok {
+		slog.Warn("plugin route call failed", "plugin_id", r.id, "digest", r.digest, "route", routeID, "reason", reason,
+			"requests_sent", st.requests, "suppressed", suppressed)
+	}
 	return RouteReply{}, err
 }
 
