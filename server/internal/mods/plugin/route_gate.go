@@ -76,6 +76,7 @@ const routeViewTTL = 2 * time.Second
 // （按是否受限操作分开）。只缓存确定的结果（清单、*pc.Error 拒绝），数据库出错、上下文结束不缓存。
 type routeView struct {
 	mu      sync.Mutex
+	ttl     time.Duration
 	entries map[string]routeViewEntry
 }
 
@@ -83,10 +84,13 @@ type routeViewEntry struct {
 	epoch    uint64
 	expires  time.Time
 	manifest pc.Manifest
+	ui       UIManifest // 界面清单缓存（Manager.uiView）用
 	err      error
 }
 
-func newRouteView() *routeView { return &routeView{entries: map[string]routeViewEntry{}} }
+func newRouteView(ttl time.Duration) *routeView {
+	return &routeView{ttl: ttl, entries: map[string]routeViewEntry{}}
+}
 
 func (v *routeView) get(key string, epoch uint64) (routeViewEntry, bool) {
 	v.mu.Lock()
@@ -103,7 +107,7 @@ func (v *routeView) put(key string, epoch, current uint64, e routeViewEntry) {
 	if epoch != current {
 		return
 	}
-	e.epoch, e.expires = epoch, time.Now().Add(routeViewTTL)
+	e.epoch, e.expires = epoch, time.Now().Add(v.ttl)
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if len(v.entries) >= 1024 { // 插件 ID 来自请求地址：表满就整表重置，键数有界

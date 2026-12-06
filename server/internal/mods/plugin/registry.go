@@ -37,7 +37,7 @@ type Coordinator struct {
 	recoveryFailures map[string]int
 	// purging 标记正在删除数据的插件：期间拒绝该插件的生命周期操作（重新安装等），免得新数据被一并删掉。
 	purging map[string]bool
-	// epoch 每次发布加一；插件接口路径上按它作废查库得来的判定缓存（Manager.routeView）。
+	// epoch 每次发布、授权或撤销列表变化时加一；按它作废查库得来的判定缓存（Manager.routeView、uiView）。
 	epoch uint64
 }
 

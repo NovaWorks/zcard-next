@@ -29,7 +29,8 @@ func (s *AdminPluginService) RegisterUI(srv *khttp.Server) {
 	srv.HandlePrefix("/plugin-ui/", http.HandlerFunc(s.serveUI))
 }
 
-// uiManifestHTTP 返回“当前启用的插件界面清单”，实时取、不缓存（启停、换代后下次加载页面即生效）。
+// uiManifestHTTP 返回“当前启用的插件界面清单”：进程内短缓存（见 Manager.UIManifest），启停、换代、撤销后
+// 下次加载页面即生效；响应本身不让浏览器缓存。
 func (s *AdminPluginService) uiManifestHTTP(surface UISurface) khttp.HandlerFunc {
 	return func(c khttp.Context) error {
 		if surface == UIAdmin {

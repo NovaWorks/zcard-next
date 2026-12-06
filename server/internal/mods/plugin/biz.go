@@ -70,11 +70,13 @@ type Manager struct {
 	routeDB routeDBGate
 	// routeView 缓存插件接口路径上需要查库的判定（没有正常运行时的插件的清单与拒绝原因）。
 	routeView *routeView
+	// uiView 缓存前台、后台界面清单（uiManifestTTL）。
+	uiView *routeView
 }
 
 func NewManager(repo *Repo, packages port.PackageStore, loader port.RuntimeLoader) *Manager {
 	m := &Manager{repo: repo, packages: packages, loader: loader, coordinator: repo.coordinator,
-		pkgCache: newPackageCache(), settingsCache: map[string]decodedSettings{}, routeView: newRouteView()}
+		pkgCache: newPackageCache(), settingsCache: map[string]decodedSettings{}, routeView: newRouteView(routeViewTTL), uiView: newRouteView(uiManifestTTL)}
 	if repo.data != nil {
 		m.records = NewRecordStore(repo.data)
 		m.settingsReader = m.routeSettings

@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/mods/plugin/port"
 	pc "github.com/NovaWorks/zcard-next/server/internal/platform/plugincontract"
@@ -20,7 +21,18 @@ import (
 type packageCache struct {
 	mu    sync.Mutex
 	byID  map[string]*cachedPackage
-	reads map[string]int // 每个插件实际读包的次数（测试据此证明没有重复读包）
+	bad   map[string]badPackage // 读不出或验签失败的包（负缓存），键是插件 ID
+	reads map[string]int        // 每个插件实际读包的次数（测试据此证明没有重复读包）
+	now   func() time.Time
+}
+
+// badPackageTTL 是坏包负缓存的有效期：同一摘要在此期间不再反复读包验签；包放回或修好后最多晚这么久生效。
+const badPackageTTL = 10 * time.Second
+
+type badPackage struct {
+	digest string
+	err    error
+	until  time.Time
 }
 
 type cachedPackage struct {
@@ -37,21 +49,41 @@ func (c *packageCache) readCount(id string) int {
 }
 
 func newPackageCache() *packageCache {
-	return &packageCache{byID: map[string]*cachedPackage{}, reads: map[string]int{}}
+	return &packageCache{byID: map[string]*cachedPackage{}, bad: map[string]badPackage{}, reads: map[string]int{}, now: time.Now}
 }
 
-// get 返回插件 id 在摘要 digest 下的安装包；没有缓存时读包验签并缓存。只缓存成功的结果。
+// get 返回插件 id 在摘要 digest 下的安装包；没有缓存时读包验签并缓存。
+// 确定性的失败（契约错误含验签失败、包缺失）按摘要负缓存 badPackageTTL；暂时性失败不缓存。
 // 并发首次读取同一个包时可能各读一次，结果相同，后写入的覆盖先写入的。
 func (c *packageCache) get(ctx context.Context, store port.PackageStore, id, digest string) (*cachedPackage, error) {
 	c.mu.Lock()
 	hit := c.byID[id]
-	if hit == nil || hit.digest != digest {
-		c.reads[id]++
-	}
-	c.mu.Unlock()
 	if hit != nil && hit.digest == digest {
+		c.mu.Unlock()
 		return hit, nil
 	}
+	if b, ok := c.bad[id]; ok && b.digest == digest && c.now().Before(b.until) {
+		c.mu.Unlock()
+		return nil, b.err
+	}
+	c.reads[id]++
+	c.mu.Unlock()
+	entry, err := c.read(ctx, store, digest)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err != nil {
+		if packageGone(ctx, err) {
+			c.bad[id] = badPackage{digest: digest, err: err, until: c.now().Add(badPackageTTL)}
+		}
+		return nil, err
+	}
+	delete(c.bad, id)
+	c.byID[id] = entry
+	return entry, nil
+}
+
+// read 读包验签，取出清单与 ui/ 下的文件。
+func (c *packageCache) read(ctx context.Context, store port.PackageStore, digest string) (*cachedPackage, error) {
 	a, reader, err := store.Open(ctx, digest)
 	if err != nil {
 		return nil, err
@@ -81,9 +113,6 @@ func (c *packageCache) get(ctx context.Context, store port.PackageStore, id, dig
 		}
 		entry.ui[f.Name] = b
 	}
-	c.mu.Lock()
-	c.byID[id] = entry
-	c.mu.Unlock()
 	return entry, nil
 }
 
@@ -120,6 +149,9 @@ var ErrUINotFound = errors.New("plugin ui not found")
 // UIManifest 列出当前处于正常状态（已安装、启用、授权有效、未被撤销）的插件在 surface 一侧的界面。
 // 分站与拆分部署下为空（本切片插件界面只在主站生效）。没有该侧界面的插件不列出；
 // 安装包暂时读不出来的插件跳过。读包结果按安装包摘要缓存，每次请求只查安装状态。
+//
+// 结果在进程内缓存 uiManifestTTL（每次页面浏览都会取前台清单，终审 F2.5）：插件发布（安装、升级、卸载、启停）
+// 与授权、撤销列表变化时立即作废，其余（如授权自然到期）最多晚这么久生效。
 func (m *Manager) UIManifest(ctx context.Context, surface UISurface) (UIManifest, error) {
 	out := UIManifest{Plugins: []UIManifestPlugin{}}
 	if surface != UIStorefront && surface != UIAdmin {
@@ -129,6 +161,23 @@ func (m *Manager) UIManifest(ctx context.Context, surface UISurface) (UIManifest
 	if err != nil || tc.SubsiteID != tenancy.MainSubsiteID || m.coordinator.readOnly {
 		return out, nil
 	}
+	key := "ui\n" + string(surface)
+	epoch := m.coordinator.currentEpoch()
+	if e, ok := m.uiView.get(key, epoch); ok {
+		return e.ui, nil
+	}
+	if out, err = m.buildUIManifest(ctx, surface); err == nil {
+		m.uiView.put(key, epoch, m.coordinator.currentEpoch(), routeViewEntry{ui: out})
+	}
+	return out, err
+}
+
+// uiManifestTTL 是界面清单缓存的有效期。
+const uiManifestTTL = 3 * time.Second
+
+// buildUIManifest 查库组装界面清单（UIManifest 的未缓存版本）。
+func (m *Manager) buildUIManifest(ctx context.Context, surface UISurface) (UIManifest, error) {
+	out := UIManifest{Plugins: []UIManifestPlugin{}}
 	ids, err := m.repo.installedIDs(ctx)
 	if err != nil {
 		return out, err

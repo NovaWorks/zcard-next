@@ -98,6 +98,7 @@ func (m *Manager) loadLicensing(ctx context.Context) error {
 	}
 	p.state = next
 	p.ready = true
+	m.coordinator.epoch++ // 授权变了：作废插件接口与界面清单的判定缓存
 	return nil
 }
 func (m *Manager) licenseReason(a port.Artifact) pl.Reason {
@@ -159,6 +160,7 @@ func (m *Manager) installSecurity(ctx context.Context, raw []byte, safety bool, 
 		return err
 	}
 	p.state = next
+	m.coordinator.epoch++ // 授权或撤销列表变了：作废插件接口与界面清单的判定缓存
 	n, _ := pl.Revision(revision)
 	action := "plugin.license_install"
 	if safety {
