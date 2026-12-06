@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
+	"log/slog"
+	"strings"
 	"time"
 
 	catalogport "github.com/NovaWorks/zcard-next/server/internal/mods/catalog/port"
@@ -169,7 +171,11 @@ func (g *Gateway) Submit(ctx context.Context, req supplyport.PurchaseRequest) (*
 		case errors.Is(err, adapter.ErrPurchaseRetryable):
 			return nil, fmt.Errorf("%w: %w", supplyport.ErrUpstreamRetryable, err)
 		case errors.Is(err, adapter.ErrPurchaseUncertain):
-			return nil, supplyport.ErrUpstreamUncertain
+			reason, out := uncertainSubmitError(conn.Driver, err)
+			if reason != "" {
+				slog.Warn("supply.plugin_purchase_uncertain", "connection_id", conn.ID, "downstream_order_no", req.DownstreamOrderNo, "reason", reason)
+			}
+			return nil, out
 		}
 		return nil, err
 	}
@@ -181,6 +187,24 @@ func (g *Gateway) Submit(ctx context.Context, req supplyport.PurchaseRequest) (*
 	}, nil
 }
 
+// maxUncertainReasonRunes 是带出网关的未确认原因的字符数上限（Warn 日志与错误文本共用）。
+const maxUncertainReasonRunes = 256
+
+// uncertainSubmitError 把适配器的“结果未确认”转成端口哨兵。只有插件驱动把原因带出网关：这段文本是宿主固定串，
+// 或运行时已遮蔽凭据并截断的驱动消息；内置适配器的错误文本没有经过遮蔽审查，只给裸哨兵。
+// 契约解码失败的说明会带上驱动输出里的内容，所以原因在这里再按字符截断一次。
+func uncertainSubmitError(driver string, err error) (reason string, out error) {
+	if _, plugin := adapter.PluginDriverID(driver); plugin {
+		if reason, ok := strings.CutPrefix(err.Error(), adapter.ErrPurchaseUncertain.Error()+": "); ok && reason != "" {
+			if r := []rune(reason); len(r) > maxUncertainReasonRunes {
+				reason = string(r[:maxUncertainReasonRunes])
+			}
+			return reason, fmt.Errorf("%w: %s", supplyport.ErrUpstreamUncertain, reason)
+		}
+	}
+	return "", supplyport.ErrUpstreamUncertain
+}
+
 // Query 查询上游订单。
 func (g *Gateway) Query(ctx context.Context, connectionID uint64, upstreamOrderID string) (*supplyport.PurchaseOrderInfo, error) {
 	conn, err := g.gate(ctx, connectionID)
@@ -189,18 +213,26 @@ func (g *Gateway) Query(ctx context.Context, connectionID uint64, upstreamOrderI
 	}
 	a, err := g.adapterFor(ctx, connectionID)
 	if err != nil {
-		return nil, err
+		return nil, queryError(err)
 	}
 	detail, err := a.GetOrder(ctx, upstreamOrderID)
 	g.feedback(ctx, conn, err)
 	if err != nil {
-		return nil, err
+		return nil, queryError(err)
 	}
 	return &supplyport.PurchaseOrderInfo{
 		Status: detail.Status,
 		Amount: detail.Amount,
 		Cards:  detail.Cards,
 	}, nil
+}
+
+// queryError 渠道驱动插件被停止执行时，查单无法再推进，标记为需人工处理。
+func queryError(err error) error {
+	if errors.Is(err, adapter.ErrDriverBlocked) {
+		return fmt.Errorf("%w: %w", supplyport.ErrUpstreamDriverBlocked, err)
+	}
+	return err
 }
 
 // CheckStock 实时库存：-1 仅表示上游明确不限；错误不可伪装成不限。

@@ -13,6 +13,7 @@ package adapter
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/cardpurchase"
@@ -55,7 +56,24 @@ type Credentials struct {
 	APISecret string `json:"api_secret"`
 	AppID     string `json:"app_id"`
 	AppKey    string `json:"app_key"`
+
+	raw string // 解出时的原始 JSON（插件驱动按清单声明的键取值）；不参与序列化
 }
+
+// UnmarshalJSON 照常解出各字段，同时保留原始 JSON。
+func (c *Credentials) UnmarshalJSON(b []byte) error {
+	type plain Credentials
+	var p plain
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	*c = Credentials(p)
+	c.raw = string(b)
+	return nil
+}
+
+// Raw 返回解出时的原始 JSON；不是经 JSON 解出的值返回空串。
+func (c Credentials) Raw() string { return c.raw }
 
 // PingResult 连通性探测结果。
 type PingResult struct {
@@ -212,6 +230,9 @@ type Adapter interface {
 func New(driver, baseURL string, creds Credentials, retryIntervals []int) (Adapter, error) {
 	if baseURL == "" {
 		return nil, errors.New("adapter: base_url 不能为空")
+	}
+	if IsPluginDriver(driver) {
+		return newPluginAdapter(driver, baseURL, creds.Raw())
 	}
 	switch driver {
 	case "zcard":

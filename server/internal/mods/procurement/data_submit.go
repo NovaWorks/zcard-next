@@ -256,6 +256,33 @@ func (s *ProcureService) finalizeDelivered(ctx context.Context, poID, orderID, o
 	return err
 }
 
+// retryExhaustedReason 是重试耗尽转人工的固定文案；maxManualCauseRunes 是其后所附原因的字符上限。
+const (
+	retryExhaustedReason = "采购提交重试已耗尽，请检查库存、规格和余额后人工处理"
+	maxManualCauseRunes  = 200
+)
+
+// withCause 把原因按字符截断到 maxManualCauseRunes 后拼在固定文案后面；没有原因时只给固定文案。
+func withCause(fixed, cause string) string {
+	cause = strings.TrimSpace(cause)
+	if cause == "" {
+		return fixed
+	}
+	if r := []rune(cause); len(r) > maxManualCauseRunes {
+		cause = string(r[:maxManualCauseRunes])
+	}
+	return fixed + "；原因：" + cause
+}
+
+// uncertainCause 取未确认错误在哨兵之后的原因。网关只对插件驱动带出原因（宿主固定串或已遮蔽凭据并截断的驱动消息），
+// 内置适配器给的是裸哨兵，这里得到空串。
+func uncertainCause(err error) string {
+	if cause, ok := strings.CutPrefix(err.Error(), supplyport.ErrUpstreamUncertain.Error()+": "); ok {
+		return cause
+	}
+	return ""
+}
+
 // handleSubmitError 提交失败分流：永久错误 → rejected → 失败策略；其余 → 退避重试。
 func (s *ProcureService) handleSubmitError(ctx context.Context, poID uint64, err error) error {
 	var cardRejection *supplyport.CardPurchaseRejection
@@ -274,13 +301,13 @@ func (s *ProcureService) handleSubmitError(ctx context.Context, poID uint64, err
 		reason := "采购请求编号被上游判定重复，无法确认本单是否成交；请核实原上游订单后处理，系统不会重新采购"
 		strategy := "manual_duplicate_submit"
 		if errors.Is(err, supplyport.ErrUpstreamUncertain) {
-			reason = "上游采购结果无法确认，可能已扣款或发货；请核实原上游订单后处理，系统不会重新采购或自动退款"
+			reason = withCause("上游采购结果无法确认，可能已扣款或发货；请核实原上游订单后处理，系统不会重新采购或自动退款", uncertainCause(err))
 			strategy = "manual_uncertain_submit"
 		}
 		if merr := s.repo.MarkManual(ctx, poID, reason); merr != nil {
 			return merr
 		}
-		s.log.Warn("procurement.submit_requires_review", "id", poID, "strategy", strategy)
+		s.log.Warn("procurement.submit_requires_review", "id", poID, "strategy", strategy, "reason", reason)
 		s.publish(ctx, events.ProcurementFailed, poID, map[string]any{
 			"procurement_id": poID, "reason": reason, "strategy": strategy,
 		})
@@ -315,7 +342,8 @@ func (s *ProcureService) handleSubmitError(ctx context.Context, poID uint64, err
 		return getErr
 	}
 	if int(po.RetryCount) >= len(pollIntervals) {
-		return s.repo.MarkManual(ctx, poID, "采购提交重试已耗尽，请检查库存、规格和余额后人工处理")
+		// 本次失败的原因就是最后一次重试要记下的原因（认领重试时 last_error 已被清空）。
+		return s.repo.MarkManual(ctx, poID, withCause(retryExhaustedReason, err.Error()))
 	}
 	delay := time.Duration(pollIntervals[po.RetryCount]) * time.Second
 	s.log.Warn("procurement.submit_retryable", "id", poID, "err", err)

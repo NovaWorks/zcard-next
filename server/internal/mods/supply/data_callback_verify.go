@@ -20,11 +20,14 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/NovaWorks/zcard-next/server/internal/mods/supply/adapter"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 )
 
@@ -66,6 +69,9 @@ func (g *Gateway) VerifyUpstreamCallback(ctx context.Context, connectionID uint6
 	if err != nil {
 		return nil, supplyport.ErrCallbackVerifyFailed
 	}
+	if adapter.IsPluginDriver(conn.Driver) {
+		return verifyPluginCallback(ctx, conn.ID, conn.Driver, conn.BaseURL, credsJSON, auth)
+	}
 	var creds struct {
 		APIKey    string `json:"api_key"`
 		APISecret string `json:"api_secret"`
@@ -90,6 +96,48 @@ func (g *Gateway) VerifyUpstreamCallback(ctx context.Context, connectionID uint6
 		return nil, supplyport.ErrCallbackVerifyFailed
 	}
 	return result, nil
+}
+
+// maxPluginCallbackBody 交给插件驱动验签的回调请求体上限（内置驱动不受此限）。
+const maxPluginCallbackBody = 1 << 20
+
+// maxPluginCallbackVerifies 同时在跑的插件回调验签数上限（进程内所有插件渠道共用）。
+const maxPluginCallbackVerifies = 2
+
+var pluginCallbackSlots = make(chan struct{}, maxPluginCallbackVerifies)
+
+// verifyPluginCallback 插件驱动的回调交给驱动验签；驱动给出 replayKey 时按连接短窗去重。
+// 请求头键转成小写（与 host.http.request 响应头的约定一致）；请求体超限时不调用驱动。
+func verifyPluginCallback(ctx context.Context, connectionID uint64, driver, baseURL, credsJSON string, auth *supplyport.UpstreamCallbackAuth) (*supplyport.UpstreamCallbackResult, error) {
+	if len(auth.Body) > maxPluginCallbackBody {
+		return nil, supplyport.ErrCallbackVerifyFailed
+	}
+	// 回调端点不认证：插件验签单独限并发，满了立即按验签失败返回，灌入的请求占不满驱动的共享并发池。
+	select {
+	case pluginCallbackSlots <- struct{}{}:
+		defer func() { <-pluginCallbackSlots }()
+	default:
+		return nil, supplyport.ErrCallbackVerifyFailed
+	}
+	headers := make(map[string]string, len(auth.Headers))
+	for name, value := range auth.Headers {
+		headers[strings.ToLower(name)] = value
+	}
+	res, err := adapter.VerifyPluginCallback(ctx, driver, baseURL, credsJSON, adapter.CallbackInput{
+		Method: auth.Method, Path: auth.Path, RawQuery: auth.RawQuery, Headers: headers, Body: auth.Body,
+	})
+	if errors.Is(err, adapter.ErrNotSupported) {
+		return nil, supplyport.ErrCallbackNotSupported
+	}
+	if err != nil || res.DownstreamOrderNo == "" {
+		return nil, supplyport.ErrCallbackVerifyFailed
+	}
+	if res.ReplayKey != "" && !replayOnce(driver+"|"+strconv.FormatUint(connectionID, 10)+"|"+res.ReplayKey) {
+		return nil, supplyport.ErrCallbackVerifyFailed
+	}
+	return &supplyport.UpstreamCallbackResult{
+		DownstreamOrderNo: res.DownstreamOrderNo, Status: res.Status, Cards: res.Cards, Amount: res.Amount,
+	}, nil
 }
 
 // verifyZcardCallback zcard 四头双口径验签 + 载荷解析。

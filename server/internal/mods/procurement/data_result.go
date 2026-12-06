@@ -61,6 +61,9 @@ func (s *ProcureService) PollOne(ctx context.Context, poID uint64) error {
 	if err != nil {
 		return s.handlePollError(ctx, po.ID, err)
 	}
+	if err := s.repo.markPollAnswered(ctx, po.ID); err != nil {
+		return err
+	}
 	return s.confirmResult(ctx, po.ID, info.Status, info.Cards, info.Amount)
 }
 
@@ -110,6 +113,10 @@ func (s *ProcureService) confirmResult(ctx context.Context, poID uint64, status 
 
 // handlePollError 轮询查询失败：可重试退避；永久错误 → rejected 分流。
 func (s *ProcureService) handlePollError(ctx context.Context, poID uint64, err error) error {
+	if errors.Is(err, supplyport.ErrUpstreamDriverBlocked) {
+		// 驱动无法再查单，上游订单状态未知：不退款、不再轮询，交人工核对。
+		return s.repo.MarkManual(ctx, poID, "渠道驱动插件已被停止执行（安全撤销、不兼容或安装包缺失），请人工核对上游订单后处理")
+	}
 	if errors.Is(err, supplyport.ErrUpstreamDeleted) || errors.Is(err, supplyport.ErrUpstreamUnavailable) {
 		reason := err.Error()
 		if merr := s.repo.MarkRejected(ctx, poID, reason); merr != nil {
@@ -135,7 +142,8 @@ func (s *ProcureService) handlePollError(ctx context.Context, poID uint64, err e
 	return s.schedulePoll(ctx, poID, delay)
 }
 
-// Patrol 巡检：拉 polling/submitted 单逐个查上游；超 24h 卡死 → manual + 事件。
+// Patrol 巡检：拉 polling/submitted 单逐个查上游；距最近一次查到上游超过 24h → manual + 事件。
+// 上游持续答“处理中”的单会一直查下去；查单持续失败的单不刷新计时，满 24h 转人工（不退款）。
 // cron 每 15 秒扫描到期单；慢查询在有界后台任务中执行。
 func (s *ProcureService) Patrol(ctx context.Context) {
 	if err := s.repo.reconcileMissing(ctx); err != nil {
@@ -154,7 +162,7 @@ func (s *ProcureService) Patrol(ctx context.Context) {
 			anchor = po.CreatedAt
 		}
 		if now.Sub(anchor) > 24*time.Hour {
-			reason := fmt.Sprintf("采购单 %d 超过 24h 未推进，转人工处理", po.ID)
+			reason := fmt.Sprintf("采购单 %d 超过 24 小时没有从上游查到结果，转人工处理；请核实上游订单后处理，系统不会自动退款", po.ID)
 			if err := s.repo.MarkManual(ctx, po.ID, reason); err != nil {
 				s.log.Warn("procurement.patrol_manual_failed", "po_id", po.ID, "err", err)
 				continue

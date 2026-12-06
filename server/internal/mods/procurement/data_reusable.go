@@ -2,6 +2,7 @@ package procurement
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
@@ -156,6 +157,10 @@ func (s *ProcureService) processReusable(ctx context.Context, id uint64) error {
 		bounded, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		res, e := s.gw.Query(bounded, src.ConnectionID, src.UpstreamOrderID)
+		if errors.Is(e, supplyport.ErrUpstreamDriverBlocked) {
+			// 驱动无法再查单，上游结果未知：与普通采购单一致，交人工核对，不再轮询。
+			return s.markReusable(ctx, id, "uncertain", "渠道驱动插件已被停止执行，无法继续查单，请人工核对原上游订单", "polling")
+		}
 		if e != nil || res == nil {
 			return e
 		}

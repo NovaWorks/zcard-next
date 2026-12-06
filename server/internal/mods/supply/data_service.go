@@ -60,6 +60,9 @@ func (s *AdminSupplyService) createConnection(ctx context.Context, req *adminv1.
 	if req.GetDriver() == "" {
 		return nil, errors.New("supply.DRIVER_REQUIRED: 请选择驱动")
 	}
+	if len(req.GetDriver()) > maxDriverLen {
+		return nil, fmt.Errorf("supply.DRIVER_INVALID: 驱动标识不能超过 %d 个字符", maxDriverLen)
+	}
 	if req.GetBaseUrl() == "" {
 		return nil, errors.New("supply.BASE_URL_REQUIRED")
 	}
@@ -68,6 +71,11 @@ func (s *AdminSupplyService) createConnection(ctx context.Context, req *adminv1.
 	}
 	if req.GetCredentials() == "" {
 		return nil, errors.New("supply.CREDENTIALS_REQUIRED: 凭据必填（仅创建时可设置）")
+	}
+	if adapter.IsPluginDriver(req.GetDriver()) {
+		if err := validatePluginConnection(ctx, req.GetDriver(), req.GetCredentials()); err != nil {
+			return nil, err
+		}
 	}
 	enc, err := s.repo.SealCredentials(req.GetDriver(), req.GetBaseUrl(), req.GetCredentials())
 	if err != nil {
@@ -113,6 +121,21 @@ func (s *AdminSupplyService) createConnection(ctx context.Context, req *adminv1.
 	return toProtoConnection(conn), nil
 }
 
+// maxDriverLen 渠道驱动字段的列宽上限。
+const maxDriverLen = 30
+
+// validatePluginConnection 插件驱动的渠道：插件须是已安装的驱动，凭据须符合驱动声明。
+func validatePluginConnection(ctx context.Context, driver, credentials string) error {
+	err := adapter.ValidatePluginConnection(ctx, driver, credentials)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, adapter.ErrCredentialsInvalid):
+		return fmt.Errorf("supply.CREDENTIALS_INVALID: %w", err)
+	}
+	return fmt.Errorf("supply.DRIVER_INVALID: %w", err)
+}
+
 // UpdateConnection 更新连接（credentials 留空 = 不更新凭据）。
 func (s *AdminSupplyService) UpdateConnection(ctx context.Context, req *adminv1.UpdateConnectionRequest) (*adminv1.SupplyConnection, error) {
 	var result *adminv1.SupplyConnection
@@ -140,6 +163,11 @@ func (s *AdminSupplyService) updateConnection(ctx context.Context, req *adminv1.
 	if req.GetBaseUrl() != "" && req.GetBaseUrl() != conn.BaseURL {
 		if err := httpx.ValidateURL(req.GetBaseUrl()); err != nil {
 			return nil, fmt.Errorf("supply.SSRF_REJECTED: %w", err)
+		}
+	}
+	if req.GetCredentials() != "" && adapter.IsPluginDriver(conn.Driver) {
+		if err := validatePluginConnection(ctx, conn.Driver, req.GetCredentials()); err != nil {
+			return nil, err
 		}
 	}
 	rate, percent, amount := conn.ExchangeRate, conn.PriceMarkupPercent, conn.PriceMarkupAmount
@@ -644,6 +672,8 @@ func (s *AdminSupplyService) SetSocialPageAdminPath(read func(context.Context) (
 // External SMS/social providers are available only through the signed ZCard
 // boundary. Ordinary card protocols, including MCY OpenApi, remain available
 // for both existing and new card catalogs.
+// 已安装插件提供的渠道驱动（plugin:<id>）同样放行；其余私有驱动仍被拒。
 func publicSupplyDriver(driver string) bool {
-	return driver == "zcard" || driver == "dujiao_next" || driver == "acg_faka" || driver == "mcy_shop"
+	return driver == "zcard" || driver == "dujiao_next" || driver == "acg_faka" || driver == "mcy_shop" ||
+		adapter.IsPluginDriver(driver)
 }

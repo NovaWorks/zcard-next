@@ -1,0 +1,82 @@
+[
+  {
+    "name": "dujiao 交付事件带多行卡密",
+    "driver": "dujiao",
+    "path": "/api/v1/supply/callback/12",
+    "body": "{\"event\":\"order.delivered\",\"downstream_order_no\":\"DN-CB-1\",\"status\":\"paid\",\"fulfillment\":{\"status\":\"delivered\",\"payload\":\"CARD-1\\r\\n CARD-2\\t\\n\\nCARD-3\"}}",
+    "signature": "valid",
+    "want": {"orderNo": "DN-CB-1", "status": "delivered", "cards": ["CARD-1", "CARD-2", "CARD-3"]}
+  },
+  {
+    "name": "dujiao 已退款状态不发货",
+    "driver": "dujiao",
+    "path": "/api/v1/supply/callback/12",
+    "body": "{\"event\":\"order.refunded\",\"downstream_order_no\":\"DN-CB-2\",\"status\":\"refunded\",\"fulfillment\":{\"status\":\"delivered\",\"payload\":\"OLD-CARD\"}}",
+    "signature": "valid",
+    "want": {"orderNo": "DN-CB-2", "status": "refunded"}
+  },
+  {
+    "name": "dujiao 处理中",
+    "driver": "dujiao",
+    "path": "/api/v1/supply/callback/12",
+    "body": "{\"event\":\"order.updated\",\"downstream_order_no\":\"DN-CB-3\",\"status\":\"pending\"}",
+    "signature": "valid",
+    "want": {"orderNo": "DN-CB-3", "status": "pending"}
+  },
+  {
+    "name": "dujiao 签名错误",
+    "driver": "dujiao",
+    "path": "/api/v1/supply/callback/12",
+    "body": "{\"event\":\"order.delivered\",\"downstream_order_no\":\"DN-CB-4\",\"status\":\"paid\"}",
+    "signature": "wrong-secret"
+  },
+  {
+    "name": "dujiao 时间偏差 61 秒",
+    "driver": "dujiao",
+    "path": "/api/v1/supply/callback/12",
+    "body": "{\"event\":\"order.delivered\",\"downstream_order_no\":\"DN-CB-5\",\"status\":\"paid\"}",
+    "signature": "valid",
+    "skew": 61
+  },
+  {
+    "name": "zcard 新口径签名",
+    "driver": "zcard",
+    "path": "/api/v1/supply/callback/9",
+    "rawQuery": "conn=9",
+    "body": "{\"downstream_order_no\":\"DN-ZC-1\",\"status\":\"delivered\",\"amount\":1234}",
+    "signature": "valid",
+    "want": {"orderNo": "DN-ZC-1", "status": "delivered", "amount": 1234}
+  },
+  {
+    "name": "zcard 旧口径签名",
+    "driver": "zcard",
+    "path": "/api/v1/supply/callback/9",
+    "rawQuery": "conn=9",
+    "body": "{\"downstream_order_no\":\"DN-ZC-2\",\"status\":\"refunded\",\"amount\":500}",
+    "signature": "legacy",
+    "want": {"orderNo": "DN-ZC-2", "status": "refunded", "amount": 500}
+  },
+  {
+    "name": "zcard 改动请求体一个字节",
+    "driver": "zcard",
+    "path": "/api/v1/supply/callback/9",
+    "body": "{\"downstream_order_no\":\"DN-ZC-3\",\"status\":\"delivered\",\"amount\":1234}",
+    "signature": "valid",
+    "tamper": true
+  },
+  {
+    "name": "zcard 时间偏差 301 秒",
+    "driver": "zcard",
+    "path": "/api/v1/supply/callback/9",
+    "body": "{\"downstream_order_no\":\"DN-ZC-4\",\"status\":\"delivered\",\"amount\":1234}",
+    "signature": "valid",
+    "skew": 301
+  },
+  {
+    "name": "zcard 签名错误",
+    "driver": "zcard",
+    "path": "/api/v1/supply/callback/9",
+    "body": "{\"downstream_order_no\":\"DN-ZC-5\",\"status\":\"delivered\",\"amount\":1234}",
+    "signature": "wrong-secret"
+  }
+]

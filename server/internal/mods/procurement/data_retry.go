@@ -30,7 +30,8 @@ func (s *ProcureService) retrySubmission(ctx context.Context, po *ent.Procuremen
 		return s.repo.MarkManual(ctx, po.ID, "上游单号缺失，请核实上游扣款和出货结果后人工补发")
 	}
 	if int(po.RetryCount) >= len(pollIntervals) {
-		return s.repo.MarkManual(ctx, po.ID, "采购提交重试已耗尽，请检查库存、规格和余额后人工处理")
+		// 重试期间原因已写在 last_error 里（带内部前缀），去掉前缀后附在固定文案后面。
+		return s.repo.MarkManual(ctx, po.ID, withCause(retryExhaustedReason, strings.TrimPrefix(po.LastError, submitRetryPrefix)))
 	}
 	it, claimed, err := s.repo.claimSubmissionRetry(ctx, po)
 	if errors.Is(err, ErrOrderNotPurchasable) {
@@ -89,10 +90,20 @@ func (r *ProcureRepo) claimSubmissionRetry(ctx context.Context, po *ent.Procurem
 	return
 }
 
+// touchPollAttempt 查单前推后下一次巡检（查单失败或超时也不会被立刻重复拉起）。
+// 不刷新 last_poll_at：它记的是最近一次查到上游的时间，巡检的 24 小时兜底按它计，见 markPollAnswered。
+// 例外是提交后头约 30 分钟的退避重试（BumpRetry 次数有上限），所以兜底最晚约 24.5 小时触发。
 func (r *ProcureRepo) touchPollAttempt(ctx context.Context, id uint64) error {
-	now := time.Now().UTC()
 	_, err := data.Client(ctx, r.data).ProcurementOrder.Update().Where(procurementorder.ID(id),
 		procurementorder.StatusIn(procurementorder.StatusPending, procurementorder.StatusSubmitted, procurementorder.StatusPolling),
-	).SetLastPollAt(now).SetNextRetryAt(now.Add(30 * time.Minute)).Save(ctx)
+	).SetNextRetryAt(time.Now().UTC().Add(30 * time.Minute)).Save(ctx)
+	return err
+}
+
+// markPollAnswered 查到上游（哪怕仍在处理中）时刷新 last_poll_at。查单持续失败时它不再前移，满 24 小时由巡检转人工。
+func (r *ProcureRepo) markPollAnswered(ctx context.Context, id uint64) error {
+	_, err := data.Client(ctx, r.data).ProcurementOrder.Update().Where(procurementorder.ID(id),
+		procurementorder.StatusIn(procurementorder.StatusPending, procurementorder.StatusSubmitted, procurementorder.StatusPolling),
+	).SetLastPollAt(time.Now().UTC()).Save(ctx)
 	return err
 }

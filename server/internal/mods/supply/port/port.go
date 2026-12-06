@@ -99,6 +99,9 @@ var (
 	ErrCallbackNotSupported = errorsNew("supply: callback not supported by upstream")
 	// ErrCallbackVerifyFailed 回调验签失败（统一 401 防枚举口径）。
 	ErrCallbackVerifyFailed = errorsNew("supply: callback verify failed")
+	// ErrUpstreamDriverBlocked 渠道驱动插件已被停止执行（安全撤销、不兼容、包缺失、未安装）：
+	// 查单无法继续，在途采购单转人工核对。
+	ErrUpstreamDriverBlocked = errorsNew("supply: channel driver plugin blocked, manual review required")
 )
 
 func errorsNew(s string) error { return &sentinelError{s} }

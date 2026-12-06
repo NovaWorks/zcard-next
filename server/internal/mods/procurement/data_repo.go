@@ -309,8 +309,26 @@ func (r *ProcureRepo) MarkManual(ctx context.Context, id uint64, reason string) 
 		if err := client.OrderItem.UpdateOneID(it.ID).SetFulfillmentStatus("manual").Exec(ctx); err != nil {
 			return err
 		}
-		return client.OrderStatusEvent.Create().SetOrderID(o.ID).SetFromStatus(string(o.Status)).SetToStatus(string(o.Status)).SetEvent("fulfillment_manual").SetOperator("system").SetReason(reason).Exec(ctx)
+		return client.OrderStatusEvent.Create().SetOrderID(o.ID).SetFromStatus(string(o.Status)).SetToStatus(string(o.Status)).SetEvent("fulfillment_manual").SetOperator("system").SetReason(fitEventReason(reason)).Exec(ctx)
 	})
+}
+
+// maxEventReasonBytes 是订单状态事件 reason 列的字节上限。
+const maxEventReasonBytes = 255
+
+// fitEventReason 转人工的原因可能带着上游原因（last_error 保留全文），写进订单状态事件时按字节截断，不切坏多字节字符。
+func fitEventReason(reason string) string {
+	if len(reason) <= maxEventReasonBytes {
+		return reason
+	}
+	end := 0
+	for i := range reason {
+		if i > maxEventReasonBytes {
+			break
+		}
+		end = i
+	}
+	return reason[:end]
 }
 
 func (r *ProcureRepo) markManual(ctx context.Context, id uint64, reason string) error {

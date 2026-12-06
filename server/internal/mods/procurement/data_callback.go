@@ -27,6 +27,9 @@ import (
 // callback_url——运营应填 <本站公网地址>/api/v1/procurement/callback）。
 const UpstreamCallbackPath = "/api/v1/procurement/callback"
 
+// maxCallbackBody 回调请求体上限（所有驱动；插件驱动在验签前另有 1 MiB 的检查）。
+const maxCallbackBody = 4 << 20
+
 // RegisterUpstreamCallback 挂载回调接收路由（须在 SPA 兜底前注册）。
 func RegisterUpstreamCallback(srv *khttp.Server, svc *ProcureService, gw supplyport.UpstreamGateway) {
 	srv.HandleFunc(UpstreamCallbackPath, func(w http.ResponseWriter, r *http.Request) {
@@ -39,15 +42,17 @@ func RegisterUpstreamCallback(srv *khttp.Server, svc *ProcureService, gw supplyp
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
-		body, _ := io.ReadAll(r.Body)
-		headers := map[string]string{
-			"X-Supply-Key":          r.Header.Get("X-Supply-Key"),
-			"X-Supply-Timestamp":    r.Header.Get("X-Supply-Timestamp"),
-			"X-Supply-Nonce":        r.Header.Get("X-Supply-Nonce"),
-			"X-Supply-Signature":    r.Header.Get("X-Supply-Signature"),
-			"Dujiao-Next-Api-Key":   r.Header.Get("Dujiao-Next-Api-Key"),
-			"Dujiao-Next-Timestamp": r.Header.Get("Dujiao-Next-Timestamp"),
-			"Dujiao-Next-Signature": r.Header.Get("Dujiao-Next-Signature"),
+		// 未认证端点：请求体超过上限不读完、不验签，按验签失败返回（不区分原因）。
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxCallbackBody))
+		if err != nil {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		// 转发全部请求头：规范头名 → 第一个值。内置驱动按规范头名取固定的键（缺失得空串），
+		// 插件驱动可以使用自定义签名头。
+		headers := make(map[string]string, len(r.Header))
+		for name := range r.Header {
+			headers[name] = r.Header.Get(name)
 		}
 		result, err := gw.VerifyUpstreamCallback(r.Context(), connID, &supplyport.UpstreamCallbackAuth{
 			Method: r.Method, Path: r.URL.Path, RawQuery: r.URL.RawQuery, Headers: headers, Body: body,

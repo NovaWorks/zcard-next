@@ -42,6 +42,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/reseller"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/settings"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/supplier"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/supply/adapter"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/update"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/wallet"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/events"
@@ -442,6 +443,8 @@ func startPluginHost(ctx context.Context, plugins *plugin.Manager, mode, root st
 	if err != nil {
 		return nil, err
 	}
+	// 渠道驱动插件只在单进程部署下可用；分离部署不登记，插件驱动的渠道报“暂不可用”。
+	adapter.RegisterPluginHost(plugins)
 	return closeControl, nil
 }
 
