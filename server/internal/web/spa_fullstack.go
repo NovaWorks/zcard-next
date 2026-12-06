@@ -8,6 +8,7 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"io/fs"
@@ -45,11 +46,14 @@ type Handler struct {
 	indexBytes  []byte
 	activeTheme func(context.Context) *theme.Theme
 	bot         BotRenderer // 爬虫动态渲染（storefront 专属；admin 为 nil）
+	// pluginLoader 前台页面注入插件加载脚本（P9，只有前台开启；后台页面不注入）。
+	pluginLoader bool
 }
 
 // NewStorefrontHandler 前台 SPA（兜底根，无前缀；botRenderer 可为 nil）。
 func NewStorefrontHandler(botRenderer BotRenderer, activeTheme ...func(context.Context) *theme.Theme) *Handler {
 	h := newHandler(storefrontFS, "", botRenderer)
+	h.pluginLoader = true
 	if len(activeTheme) > 0 {
 		h.activeTheme = activeTheme[0]
 	}
@@ -159,22 +163,30 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // serveStaticHTML SSG 静态页：短缓存（内容随发布更新）。
 func (h *Handler) serveStaticHTML(w http.ResponseWriter, r *http.Request, f fs.File, st fs.FileInfo) {
-	if theme.RuntimeFromContext(r.Context()) != nil {
-		b, err := io.ReadAll(f)
-		if err != nil {
-			http.Error(w, "page unavailable", 500)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		if r.Method != http.MethodHead {
-			_, _ = w.Write(theme.InjectRuntime(b, r.Context()))
-		}
+	b, err := io.ReadAll(f)
+	if err != nil {
+		http.Error(w, "page unavailable", 500)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if theme.RuntimeFromContext(r.Context()) != nil {
+		w.Header().Set("Cache-Control", "no-store")
+		if r.Method != http.MethodHead {
+			_, _ = w.Write(h.page(theme.InjectRuntime(b, r.Context()), r.Context()))
+		}
+		return
+	}
+	// 无运行时：加载脚本标签固定不变，页面仍可短缓存，条件请求照旧按文件修改时间判断。
 	w.Header().Set("Cache-Control", "public, max-age=300")
-	http.ServeContent(w, r, st.Name(), st.ModTime(), f.(io.ReadSeeker))
+	http.ServeContent(w, r, st.Name(), st.ModTime(), bytes.NewReader(h.page(b, r.Context())))
+}
+
+// page 给前台页面加插件加载脚本（后台处理器不加；预览时 InjectPluginLoader 自行跳过）。
+func (h *Handler) page(b []byte, ctx context.Context) []byte {
+	if !h.pluginLoader {
+		return b
+	}
+	return theme.InjectPluginLoader(b, ctx)
 }
 
 // serveIndex SPA 回落：index.html 永不缓存（新版本发布即生效）。
@@ -189,7 +201,7 @@ func (h *Handler) serveIndex(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		return
 	}
-	_, _ = w.Write(theme.InjectRuntime(h.indexBytes, r.Context()))
+	_, _ = w.Write(h.page(theme.InjectRuntime(h.indexBytes, r.Context()), r.Context()))
 }
 
 func themePagePath(p string) bool {

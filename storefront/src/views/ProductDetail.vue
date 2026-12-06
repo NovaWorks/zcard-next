@@ -161,6 +161,8 @@
             {{ stockUnknown ? $t('库存待确认') : soldOut ? $t('已兑完') : $t('积分兑换（{0} 分）', [p.points_required]) }}
           </button>
         </div>
+        <!-- 插件注入挂载点 storefront.product.after-buy：只有官方签名插件经 /plugin-ui/loader.js 渲染；按商品 ID 换元素，换商品时重新渲染 -->
+        <div :key="p.id" data-zcard-slot="storefront.product.after-buy" :data-product-id="p.id"></div>
         <p v-if="p.points_required && minimumQty > 1" class="muted">{{ $t('此商品起购数量大于一，不能单份积分兑换') }}</p>
       </div>
     </div>

@@ -48,7 +48,7 @@ func TestUIHTTP(t *testing.T) {
 	w := h.do(httpCall{method: http.MethodGet, path: "/api/v1/plugins/ui"})
 	if w.Code != 200 || w.Header().Get("Cache-Control") != "no-store" || strings.Join(ids(w.Body.Bytes()), ",") != x ||
 		!strings.Contains(w.Body.String(), `"plugin_id":"`+x+`"`) || !strings.Contains(w.Body.String(), `"digest":"`+fx.artifact.Descriptor.ArchiveSHA256+`"`) ||
-		!strings.Contains(w.Body.String(), `"mount":"storefront.floating"`) {
+		!strings.Contains(w.Body.String(), `"mount":"storefront.floating"`) || !strings.Contains(w.Body.String(), `"bridge":["send"]`) {
 		t.Fatalf("前台清单: %d %v %s", w.Code, w.Header(), w.Body.String())
 	}
 	if w = h.do(httpCall{method: http.MethodGet, path: "/api/v1/plugins/ui", host: "sub.test"}); w.Code != 200 || w.Body.String() != `{"plugins":[]}` {

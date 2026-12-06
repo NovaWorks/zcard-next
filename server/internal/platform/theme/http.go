@@ -64,7 +64,8 @@ func ServePage(w http.ResponseWriter, r *http.Request, t *Theme, renderers ...Pa
 			w.Header().Set("Retry-After", "60")
 		}
 	}
-	b = InjectRuntime(b, r.Context())
+	// 第三方主题一律带插件加载脚本（含没有设置结构、运行时为空的主题）；预览时 InjectPluginLoader 自行跳过。
+	b = InjectPluginLoader(InjectRuntime(b, r.Context()), r.Context())
 	pos, err := indexHeadEnd(b)
 	if err != nil {
 		return false

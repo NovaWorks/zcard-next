@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data"
@@ -97,6 +98,11 @@ func TestUIManifestAndFiles(t *testing.T) {
 		}
 		if _, ok = uiPlugin(t, ad, z); ok {
 			t.Fatalf("停用的插件不该出现在后台清单: %+v", ad)
+		}
+		// 每个页面带上属于它的 bridge 接口 ID（宿主通道只代发这些接口）；没有时是空数组而不是 null。
+		sx, _ := uiPlugin(t, sf, x)
+		if strings.Join(sx.Pages[0].Bridge, ",") != "send" || strings.Join(px.Pages[0].Bridge, ",") != "records" || strings.Join(py.Pages[0].Bridge, ",") != "br" {
+			t.Fatalf("页面 bridge 接口: %+v %+v %+v", sx.Pages, px.Pages, py.Pages)
 		}
 		raw, _ := json.Marshal(ad)
 		var shape struct {

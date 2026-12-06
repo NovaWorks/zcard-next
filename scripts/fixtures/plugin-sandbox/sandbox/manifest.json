@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 3,
+  "id": "t6-sandbox",
+  "version": "0.1.0",
+  "runtime": "goja-v1",
+  "entry": "main.js",
+  "hostApiVersion": "3",
+  "core": {"minInclusive": "1.2.89", "maxExclusive": "3.0.0"},
+  "requiredCapabilities": ["http.route.v1"],
+  "scopes": ["storefront:member:read"],
+  "configSchemaVersion": 1,
+  "uiContributions": [],
+  "entitlement": {"mode": "free"},
+  "routes": [
+    {"id": "echo", "audience": "bridge", "page": "chat"},
+    {"id": "adminping", "audience": "bridge", "page": "panel"},
+    {"id": "status", "audience": "storefront"}
+  ],
+  "uiPages": [
+    {"id": "chat", "mount": "storefront.floating", "entry": "ui/chat/index.html", "title": "沙箱客服", "icon": "ui/chat/icon.svg", "width": 360, "height": 480},
+    {"id": "panel", "mount": "admin.page", "entry": "ui/admin/index.html", "title": "沙箱面板"}
+  ]
+}

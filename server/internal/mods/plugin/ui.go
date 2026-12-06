@@ -102,10 +102,16 @@ type UIManifest struct {
 
 // UIManifestPlugin 是一个插件在某一侧的界面：页面地址为 /plugin-ui/{pluginId}/{digest}/{entry 去掉 ui/ 前缀}。
 type UIManifestPlugin struct {
-	PluginID string        `json:"plugin_id"`
-	Digest   string        `json:"digest"`
-	Pages    []pc.UIPage   `json:"pages"`  // 前台只有 storefront.floating，后台只有 admin.page
-	Inject   []pc.UIInject `json:"inject"` // 只在注入资格有效时列出，前台只有 storefront.*，后台只有 admin.*
+	PluginID string           `json:"plugin_id"`
+	Digest   string           `json:"digest"`
+	Pages    []UIManifestPage `json:"pages"`  // 前台只有 storefront.floating，后台只有 admin.page
+	Inject   []pc.UIInject    `json:"inject"` // 只在注入资格有效时列出，前台只有 storefront.*，后台只有 admin.*
+}
+
+// UIManifestPage 是清单里的一个沙箱页面，另带属于它的 bridge 接口 ID：宿主通道只代发这些接口（R8）。
+type UIManifestPage struct {
+	pc.UIPage
+	Bridge []string `json:"bridge"`
 }
 
 // ErrUINotFound：插件不在正常状态、摘要不是当前生效的摘要，或文件不存在。HTTP 层映射为 404。
@@ -142,10 +148,16 @@ func (m *Manager) UIManifest(ctx context.Context, surface UISurface) (UIManifest
 		if state, _ := classifyPlugin(f); state != DriverActive {
 			continue
 		}
-		v := UIManifestPlugin{PluginID: id, Digest: st.DesiredDigest, Pages: []pc.UIPage{}, Inject: []pc.UIInject{}}
+		v := UIManifestPlugin{PluginID: id, Digest: st.DesiredDigest, Pages: []UIManifestPage{}, Inject: []pc.UIInject{}}
 		for _, p := range a.Manifest.UIPages {
 			if p.Mount == mount {
-				v.Pages = append(v.Pages, p)
+				page := UIManifestPage{UIPage: p, Bridge: []string{}}
+				for _, r := range a.Manifest.Routes {
+					if r.Audience == pc.AudienceBridge && r.Page == p.ID {
+						page.Bridge = append(page.Bridge, r.ID)
+					}
+				}
+				v.Pages = append(v.Pages, page)
 			}
 		}
 		if declaresInject(a.Manifest) && m.officialSigned(a) {
