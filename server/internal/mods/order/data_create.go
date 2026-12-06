@@ -42,6 +42,7 @@ import (
 	settingsport "github.com/NovaWorks/zcard-next/server/internal/mods/notify/port"
 	orderport "github.com/NovaWorks/zcard-next/server/internal/mods/order/port"
 	paymentport "github.com/NovaWorks/zcard-next/server/internal/mods/payment/port"
+	pluginport "github.com/NovaWorks/zcard-next/server/internal/mods/plugin/port"
 	resellerport "github.com/NovaWorks/zcard-next/server/internal/mods/reseller/port"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	walletport "github.com/NovaWorks/zcard-next/server/internal/mods/wallet/port"
@@ -74,6 +75,7 @@ type OrderUsecase struct {
 	SlowPay      paymentport.SlowPaymentChecker // ：慢通道顺延探测（nil = 不顺延直接取消；newApp 破环点注入）
 	StockGate    orderport.UpstreamStockGate    // ：上游代发项下单前实时库存预检（nil = 跳过；newApp 破环点注入）
 	AccessCipher *inventory.CardCipher
+	PluginGate   pluginport.PurchaseGate // 插件购买门禁（nil 时仅靠持久化要求判定：有必需要求即拒绝）
 }
 
 // ttlMinutes 订单超时分钟数（settings trade.order_ttl_minutes；缺省/非法回落 30）。
@@ -164,6 +166,13 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 	if in.SubsiteID == 0 {
 		in.SubsiteID = tc.SubsiteID
 	}
+	// 显式租户上下文必须与下单子站一致；随后把子站写回上下文，门禁按同一范围校验。
+	if explicit, e := tenancy.Require(ctx); e == nil && explicit.SubsiteID != in.SubsiteID {
+		return nil, fmt.Errorf("PLUGIN_FORBIDDEN")
+	}
+	tc.SubsiteID = in.SubsiteID
+	tc.IsMain = in.SubsiteID == tenancy.MainSubsiteID
+	ctx = tenancy.WithContext(ctx, tc)
 
 	// Stable lock ordering for carts containing the same products in a different order.
 	in.Items = append([]OrderItemInput(nil), in.Items...)
@@ -178,6 +187,20 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 	}
 	if prev, e := uc.ReplayOrder(ctx, in); e != nil || prev != nil {
 		return prev, e
+	}
+	// 插件门禁会话必须先于任何商品行锁取得；会话持有运行时租约直到事务结束。
+	var pluginSession pluginport.PurchaseSession
+	if uc.PluginGate != nil {
+		var err error
+		pluginSession, err = uc.PluginGate.Begin(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer pluginSession.Release()
+	}
+	productIDs := make([]uint64, 0, len(in.Items))
+	for _, it := range in.Items {
+		productIDs = append(productIDs, it.ProductID)
 	}
 	// 下单风控闸门（事务前快速失败；事务内 pending 计数复查见 Gate 实现说明）
 	if uc.Gate != nil && in.ClientIP != "" {
@@ -334,8 +357,15 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 	}
 	requestHash := orderRequestHash(in)
 	var result *CreateOrderResult
-	err = data.Tx(ctx, uc.Data, func(txCtx context.Context) error {
+	err = data.PurchaseRetry(ctx, uc.Data, func(txCtx context.Context) error {
 		client := data.Client(txCtx, uc.Data)
+		// 先锁商品行再做第一次一致性读（含幂等查询），与首条插件规则写入串行。
+		if err := data.LockPurchaseProducts(txCtx, uc.Data, in.SubsiteID, productIDs); err != nil {
+			if ent.IsNotFound(err) {
+				return fmt.Errorf("order.PRODUCT_NOT_FOUND")
+			}
+			return err
+		}
 		baseCurrency, err := data.BaseCurrency(txCtx, uc.Data)
 		if err != nil {
 			return err
@@ -361,6 +391,40 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 				}
 				result.ExpiresAt = exp
 				return nil // 幂等快路径：重复请求返回首次结果
+			}
+		}
+
+		// 会员等级在门禁前于同一快照解析一次，门禁与计价共用同一结果。
+		// 解析失败：涉及必需插件规则时按 PLUGIN_UNAVAILABLE 拒绝；否则保留到原计价位置按原错误码中止。
+		var memberRate int32
+		var memberLevelID uint64
+		var memberErr error
+		if uc.MemberRate != nil && in.UserID > 0 {
+			memberRate, memberLevelID, memberErr = uc.MemberRate.EffectiveRate(txCtx, in.UserID)
+		}
+		// 插件门禁：只有可靠读到“无必需要求”才走原下单路径；要求存在但门禁不可用时拒绝。
+		var pluginDecisions []map[string]any
+		required, err := data.HasPurchaseRequirements(txCtx, uc.Data, in.SubsiteID, productIDs)
+		if err != nil {
+			return fmt.Errorf("PLUGIN_UNAVAILABLE: requirement read failed: %w", err)
+		}
+		if required {
+			if memberErr != nil {
+				return fmt.Errorf("PLUGIN_UNAVAILABLE: member resolution failed: %w", memberErr)
+			}
+			if pluginSession == nil {
+				return fmt.Errorf("PLUGIN_UNAVAILABLE")
+			}
+			if err := validatePurchaseItems(in); err != nil {
+				return err
+			}
+			gateItems := make([]pluginport.PurchaseItem, 0, len(in.Items))
+			for _, it := range in.Items {
+				gateItems = append(gateItems, pluginport.PurchaseItem{ProductID: it.ProductID, SKUID: it.SkuID, Quantity: it.Quantity})
+			}
+			pluginDecisions, err = pluginSession.Check(txCtx, pluginport.PurchaseInput{SubsiteID: in.SubsiteID, UserID: in.UserID, LevelID: memberLevelID, Channel: "storefront", Items: gateItems})
+			if err != nil {
+				return err
 			}
 		}
 
@@ -440,15 +504,9 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 		}
 		orderNo := id.FormatNo("S", snowflakeID)
 
-		// 3) 会员折扣（万分比，按用户累计消费匹配；解析失败则中止，避免指定等级失效时以错误价格成交）
-		var memberRate int32
-		var memberLevelID uint64
-		if uc.MemberRate != nil && in.UserID > 0 {
-			r, lvl, err := uc.MemberRate.EffectiveRate(txCtx, in.UserID)
-			if err != nil {
-				return fmt.Errorf("order.MEMBER_LEVEL_INVALID: %w", err)
-			}
-			memberRate, memberLevelID = r, lvl
+		// 3) 会员折扣（万分比，按用户累计消费匹配；已在门禁前解析，解析失败则中止，避免指定等级失效时以错误价格成交）
+		if memberErr != nil {
+			return fmt.Errorf("order.MEMBER_LEVEL_INVALID: %w", memberErr)
 		}
 
 		// 4) 算价管线（每商品行独立跑管线；会员折扣逐行，优惠券整单后置）
@@ -802,6 +860,9 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 		}
 		if idemHash != "" {
 			create.SetIdempotencyKey(idemHash)
+		}
+		if len(pluginDecisions) > 0 {
+			create.SetPluginDecisions(pluginDecisions)
 		}
 		o, err := create.Save(txCtx)
 
@@ -1425,4 +1486,25 @@ func (uc *OrderUsecase) contactScope(ctx context.Context) string {
 		}
 	}
 	return "guest"
+}
+
+// validatePurchaseItems 拒绝同一商品规格重复成行或数量非法，避免拆行绕过插件按行的数量判定。
+// 仅在涉及必需插件规则时调用；商品行数上限沿用 CreateOrder 原有校验与错误码。
+func validatePurchaseItems(in CreateOrderInput) error {
+	seen := map[[2]uint64]bool{}
+	for _, it := range in.Items {
+		k := itemKey(it.ProductID, it.SkuID)
+		if it.ProductID == 0 || it.Quantity < 1 || seen[k] {
+			return fmt.Errorf("order.FORM_INVALID: 商品规格重复或数量无效")
+		}
+		seen[k] = true
+	}
+	return nil
+}
+
+// ProvideOrderUsecase 在 wire 注入依赖版构造之上接入插件购买门禁。
+func ProvideOrderUsecase(d *data.Data, inv port.Inventory, gen *id.Generator, memberRate memberlevelport.RateResolver, coupon couponport.CouponResolver, cat catalogport.PricingResolver, outbox events.Writer, gate auditport.RiskGate, flash couponport.FlashResolver, promos couponport.PromotionResolver, settings settingsport.SettingsReader, reseller resellerport.Pricer, points walletport.PointsDebiter, cipher *inventory.CardCipher, plugins pluginport.PurchaseGate) *OrderUsecase {
+	uc := NewOrderUsecaseDep(d, inv, gen, memberRate, coupon, cat, outbox, gate, flash, promos, settings, reseller, points, cipher)
+	uc.PluginGate = plugins
+	return uc
 }

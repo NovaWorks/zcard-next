@@ -69,7 +69,8 @@ func TestTelegramManualOrderLifecycle(t *testing.T) {
 		t.Fatal("quote left an event or order")
 	}
 	rollback := fmt.Errorf("rollback test")
-	if err := data.Tx(ctx, d, func(tx context.Context) error {
+	// 下单走 PurchaseRetry，嵌套时要求外层是同隔离级别的购买事务（不能是裸 data.Tx）。
+	if err := data.PurchaseTx(ctx, d, func(tx context.Context) error {
 		if _, err := uc.CreateOrder(tx, input); err != nil {
 			return err
 		}

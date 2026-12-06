@@ -288,6 +288,14 @@ func (s *SupplyAPIService) fulfillOrderTx(ctx context.Context, accountID, produc
 	if !errors.Is(err, ErrNotFound) {
 		return nil, false, err
 	}
+	// 插件门禁只服务前台渠道：下游供货命中必需要求时一律拒绝；要求读取失败不能放行。
+	required, gateErr := data.HasPurchaseRequirements(ctx, s.repo.data, 0, []uint64{productID})
+	if gateErr != nil {
+		return nil, false, kerrors.ServiceUnavailable("PLUGIN_UNAVAILABLE", "购买校验暂不可用")
+	}
+	if required {
+		return &fulfillOutcome{rejected: true, errCode: "SUPPLY_RESTRICTED", errMsg: "当前资格不可购买"}, false, nil
+	}
 	// 与商品删除共用商品行锁；等待删除提交后不能再按旧目录售出库存。
 	exists, err := s.repo.lockCatalogProduct(ctx, productID, true)
 	if err != nil {

@@ -10,6 +10,8 @@ import (
 
 	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
+	pluginport "github.com/NovaWorks/zcard-next/server/internal/mods/plugin/port"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
@@ -76,6 +78,35 @@ func RegisterCardHTTPServer(srv *khttp.Server, s *StoreOrderService) {
 			}
 			if _, e = s.uc.Catalog.ResolvePrice(ctx, p.ID, sku); e != nil {
 				return nil, mapOrderErr(e)
+			}
+			// 插件门禁：只有可靠读到“无必需要求”才保持原流程；有要求时按购买同一口径校验。
+			required, e := data.HasPurchaseRequirements(ctx, s.uc.Data, subsite, []uint64{p.ID})
+			if e != nil {
+				return nil, e
+			}
+			if required {
+				if s.uc.PluginGate == nil {
+					return nil, mapOrderErr(kerrors.ServiceUnavailable("PLUGIN_UNAVAILABLE", "购买校验暂不可用"))
+				}
+				var uid uint64
+				if claims := identity.ClaimsFromContext(ctx); claims != nil {
+					uid = claims.Subject
+				}
+				session, e := s.uc.PluginGate.Begin(ctx)
+				if e != nil {
+					return nil, mapOrderErr(e)
+				}
+				defer session.Release()
+				var level uint64
+				if uid > 0 && s.uc.MemberRate != nil {
+					_, level, e = s.uc.MemberRate.EffectiveRate(ctx, uid)
+					if e != nil {
+						return nil, e
+					}
+				}
+				if _, e = session.Check(ctx, pluginport.PurchaseInput{SubsiteID: subsite, UserID: uid, LevelID: level, Channel: "storefront", Items: []pluginport.PurchaseItem{{ProductID: p.ID, SKUID: sku, Quantity: 1}}}); e != nil {
+					return nil, mapOrderErr(e)
+				}
 			}
 			selected, e := data.DeliverySKU(ctx, data.Client(ctx, s.uc.Data), p, sku)
 			if e != nil {

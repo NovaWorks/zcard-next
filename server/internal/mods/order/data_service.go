@@ -95,6 +95,7 @@ func (s *StoreOrderService) createOrder(ctx context.Context, req *storefrontv1.C
 		// ：Idempotency-Key 头（同 key 双击返回首单，）
 		IdempotencyKey: idempotencyKeyFromContext(ctx),
 	}
+	input.SubsiteID = tenancy.FromContext(ctx).SubsiteID
 	if replay, e := s.uc.ReplayOrder(ctx, input); e != nil {
 		return nil, mapOrderErr(e)
 	} else if replay != nil {
@@ -616,6 +617,16 @@ func mapOrderErr(err error) error {
 		return errors.BadRequest("order.QUOTE_EXPIRED", "报价已过期，请重新确认金额")
 	case contains(msg, "QUOTE_UNAVAILABLE"):
 		return errors.BadRequest("order.QUOTE_UNAVAILABLE", strings.TrimPrefix(msg, "order.QUOTE_UNAVAILABLE: "))
+	case contains(msg, "CONCURRENT_UPDATE"):
+		return errors.Conflict("order.CONCURRENT_UPDATE", "交易状态已变化，请重试")
+	case contains(msg, "PLUGIN_UNAVAILABLE"):
+		return errors.ServiceUnavailable("PLUGIN_UNAVAILABLE", "购买校验暂不可用，请稍后重试")
+	case msg == "LOGIN_REQUIRED":
+		return errors.Unauthorized("LOGIN_REQUIRED", "请登录后购买")
+	case msg == "MEMBER_LEVEL_DENIED" || msg == "SUPPLY_RESTRICTED":
+		return errors.Forbidden(msg, "当前资格不可购买")
+	case contains(msg, "PLUGIN_FORBIDDEN"):
+		return errors.Forbidden("PLUGIN_FORBIDDEN", "资源不在当前范围")
 	case contains(msg, "FORM_INVALID"):
 		return errors.BadRequest("order.FORM_INVALID", strings.TrimPrefix(msg, "order.FORM_INVALID: "))
 	case stderrors.Is(err, couponport.ErrFlashReserved):

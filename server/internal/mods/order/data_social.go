@@ -13,6 +13,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/socialtask"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplymapping"
 	auditport "github.com/NovaWorks/zcard-next/server/internal/mods/audit/port"
+	pluginport "github.com/NovaWorks/zcard-next/server/internal/mods/plugin/port"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/id"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
@@ -114,6 +115,16 @@ func (uc *OrderUsecase) createSocialOrder(ctx context.Context, in CreateOrderInp
 			return nil, e
 		}
 	}
+	// 插件门禁会话先于商品行锁取得，事务结束后释放。
+	var pluginSession pluginport.PurchaseSession
+	if uc.PluginGate != nil {
+		session, err := uc.PluginGate.Begin(ctx)
+		if err != nil {
+			return nil, err
+		}
+		pluginSession = session
+		defer pluginSession.Release()
+	}
 	var out *CreateOrderResult
 	e := data.Tx(ctx, uc.Data, func(ctx context.Context) error {
 		c := data.Client(ctx, uc.Data)
@@ -150,6 +161,26 @@ func (uc *OrderUsecase) createSocialOrder(ctx context.Context, in CreateOrderInp
 		}
 		if currency != "CNY" {
 			return fmt.Errorf("order.FORM_INVALID: 服务购买仅支持人民币基础币种")
+		}
+		// 插件门禁：只有可靠读到“无必需要求”才保持原流程；要求存在但门禁不可用时拒绝。
+		required, e := data.HasPurchaseRequirements(ctx, uc.Data, 0, []uint64{p.ID})
+		if e != nil {
+			return e
+		}
+		if required {
+			if pluginSession == nil {
+				return fmt.Errorf("PLUGIN_UNAVAILABLE")
+			}
+			var level uint64
+			if uc.MemberRate != nil {
+				_, level, e = uc.MemberRate.EffectiveRate(ctx, in.UserID)
+				if e != nil {
+					return e
+				}
+			}
+			if _, e := pluginSession.Check(ctx, pluginport.PurchaseInput{SubsiteID: 0, UserID: in.UserID, LevelID: level, Channel: "storefront", Items: []pluginport.PurchaseItem{{ProductID: p.ID, Quantity: int32(len(quoteIDs))}}}); e != nil {
+				return e
+			}
 		}
 		quotes := make([]*ent.SocialQuote, 0, len(quoteIDs))
 		var amount, cost, amountUnits, costUnits int64
