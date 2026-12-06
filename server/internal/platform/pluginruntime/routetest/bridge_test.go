@@ -139,17 +139,19 @@ func TestBridgeNotEmbedded(t *testing.T) {
 	expect(t, vm, `[settled.x.code, posted.length]`, `["bridge.NOT_EMBEDDED",0]`)
 }
 
-// 骨架里的副本必须与 SDK 原件逐字节相同（插件把 SDK 复制进 ui/）。
+// 骨架与示例插件里的副本必须与 SDK 原件逐字节相同（插件把 SDK 复制进 ui/）。
 func TestBridgeCopiesMatch(t *testing.T) {
 	want, err := os.ReadFile(examples + "sdk/zcard-bridge.js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := os.ReadFile(examples + "sdk/ui-skeleton/ui/zcard-bridge.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(got, want) {
-		t.Fatal("sdk/ui-skeleton/ui/zcard-bridge.js 与 sdk/zcard-bridge.js 不一致，请重新复制")
+	for _, name := range []string{"sdk/ui-skeleton/ui/zcard-bridge.js", "telegram-support/ui/zcard-bridge.js"} {
+		got, err := os.ReadFile(examples + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Fatalf("%s 与 sdk/zcard-bridge.js 不一致，请重新复制", name)
+		}
 	}
 }

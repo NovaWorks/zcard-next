@@ -201,6 +201,7 @@ func TestHostV3(t *testing.T) {
 		"../../../../examples/plugins/sdk/driver-skeleton/manifest.json",
 		"../../../../examples/plugins/sdk/ui-skeleton/manifest.json",
 		"../../../../examples/plugins/inject-demo/manifest.json",
+		"../../../../examples/plugins/telegram-support/manifest.json",
 	} {
 		if _, err := CheckCompatibility(mustManifest(t, path), now); err != nil {
 			t.Fatalf("%s: %v", path, err)
