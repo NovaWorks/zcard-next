@@ -137,6 +137,15 @@ func TestRouteRejectionsDoNotTouchDatabase(t *testing.T) {
 		t.Fatal("限流前", r.StatusCode)
 	}
 	wantStatus(t, h.do(httpCall{method: http.MethodPost, path: routePath(active, "sf"), body: `{}`, headers: visitor, ip: "10.0.0.1"}), 429, "plugin.RATE_LIMITED")
+	// 按 IP 的总量闸门（R27）：同一 IP 换新访客标识被拦下，同样不查库。
+	h.svc.routeLimit = newRateLimiter(1000, 1000, 100)
+	h.svc.ipLimit = newRateLimiter(0.001, 1, 100)
+	fresh, _ := h.visitor("10.0.0.3")
+	if r := h.do(httpCall{method: http.MethodPost, path: routePath(active, "sf"), body: `{}`, headers: map[string]string{"X-Zcard-Visitor": fresh}, ip: "10.0.0.3"}).Result(); r.StatusCode != 200 {
+		t.Fatal("IP 闸门之前", r.StatusCode)
+	}
+	other, _ := h.visitor("10.0.0.3")
+	wantStatus(t, h.do(httpCall{method: http.MethodPost, path: routePath(active, "sf"), body: `{}`, headers: map[string]string{"X-Zcard-Visitor": other}, ip: "10.0.0.3"}), 429, "plugin.RATE_LIMITED")
 	// 访客签发本来就不查库。
 	h.visitor("10.0.0.2")
 }

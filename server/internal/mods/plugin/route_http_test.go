@@ -410,3 +410,114 @@ func noCredentialHeaders(h map[string]string) bool {
 	}
 	return true
 }
+
+// 按 IP 的总量闸门（R27 第 1 项）：前台插件接口（storefront 与前台 bridge）在按访客限流之外，
+// 再按“插件 + 来源 IP”限流，同一 IP 换访客标识也绕不过；webhook 不受影响；别的 IP、别的插件各自一桶。
+func TestRouteHTTPIPLimit(t *testing.T) {
+	m, ctx, key := sqliteManager(t)
+	ui := []zipEntry{{"ui/panel.html", []byte("<!doctype html>")}, {"ui/chat.html", []byte("<!doctype html>")}}
+	id, other := uniqueDriverID("ri"), uniqueDriverID("ro")
+	installDriver(t, ctx, m, signedV3Package(t, key, httpRouteManifest(t, id), okDriverScript+httpEchoRoutes, ui...))
+	installDriver(t, ctx, m, signedV3Package(t, key, httpRouteManifest(t, other), okDriverScript+httpEchoRoutes, ui...))
+	h := newHTTPHarness(t, m, testAuthorizer{"plugin:use": true})
+	now := time.Unix(1_800_000_000, 0)
+	h.svc.visitorLimit = newRateLimiter(1000, 1000, 100)
+	h.svc.ipLimit = newRateLimiter(1, 4, 100)
+	h.svc.ipLimit.now = func() time.Time { return now }
+
+	call := func(plugin, route, token, ip string) *httptest.ResponseRecorder {
+		var hd map[string]string
+		if token != "" {
+			hd = map[string]string{"X-Zcard-Visitor": token}
+		}
+		return h.do(httpCall{method: http.MethodPost, path: routePath(plugin, route), body: `{}`, headers: hd, ip: ip})
+	}
+	// 同一 IP 每次换一个新访客标识：前 4 次（突发）放行，第 5 次 429；前台 bridge 与 storefront 共用这一桶。
+	for i := 0; i < 4; i++ {
+		tok, _ := h.visitor("10.1.0.1")
+		route := "sf"
+		if i%2 == 1 {
+			route = "bf"
+		}
+		if w := call(id, route, tok, "10.1.0.1"); w.Code != 200 {
+			t.Fatalf("第 %d 个访客 = %d %s", i+1, w.Code, w.Body.String())
+		}
+	}
+	fresh, _ := h.visitor("10.1.0.1")
+	w := call(id, "sf", fresh, "10.1.0.1")
+	wantStatus(t, w, 429, "plugin.RATE_LIMITED")
+	if w.Header().Get("Retry-After") == "" {
+		t.Fatalf("429 缺 Retry-After: %v", w.Header())
+	}
+	wantStatus(t, call(id, "bf", fresh, "10.1.0.1"), 429, "plugin.RATE_LIMITED")
+	// IPv6 同一 /64 共用一桶。
+	h.svc.ipLimit = newRateLimiter(1, 1, 100)
+	h.svc.ipLimit.now = func() time.Time { return now }
+	if w = call(id, "sf", fresh, "2001:db8:1:2::1"); w.Code != 200 {
+		t.Fatalf("IPv6 第一次 = %d", w.Code)
+	}
+	wantStatus(t, call(id, "sf", fresh, "2001:db8:1:2::ffff"), 429, "plugin.RATE_LIMITED")
+	h.svc.ipLimit = newRateLimiter(1, 4, 100)
+	h.svc.ipLimit.now = func() time.Time { return now }
+	for i := 0; i < 4; i++ {
+		tok, _ := h.visitor("10.1.0.1")
+		if w = call(id, "sf", tok, "10.1.0.1"); w.Code != 200 {
+			t.Fatalf("重置后第 %d 个访客 = %d", i+1, w.Code)
+		}
+	}
+	wantStatus(t, call(id, "sf", fresh, "10.1.0.1"), 429, "plugin.RATE_LIMITED")
+	// 别的 IP、同 IP 的别的插件不受影响；webhook 不叠加这一层。
+	if w = call(id, "sf", fresh, "10.1.0.2"); w.Code != 200 {
+		t.Fatalf("别的 IP = %d", w.Code)
+	}
+	if w = call(other, "sf", fresh, "10.1.0.1"); w.Code != 200 {
+		t.Fatalf("同 IP 别的插件 = %d", w.Code)
+	}
+	for i := 0; i < 6; i++ {
+		if w = call(id, "wh", "", "10.1.0.1"); w.Code != 200 {
+			t.Fatalf("webhook 第 %d 次 = %d", i+1, w.Code)
+		}
+	}
+	// 时间过去后恢复。
+	now = now.Add(2 * time.Second)
+	if w = call(id, "sf", fresh, "10.1.0.1"); w.Code != 200 {
+		t.Fatalf("恢复后 = %d", w.Code)
+	}
+}
+
+// 默认取值下，同一 NAT（同一出口 IP）后 50 个正常访客各开着聊天窗按 3 秒轮询、偶尔发消息，持续 1 分钟，全部放行；
+// 不同 IP 互不影响。
+func TestRouteHTTPIPLimitDefaultsAllowNAT(t *testing.T) {
+	m, ctx, key := sqliteManager(t)
+	id := uniqueDriverID("rn")
+	installDriver(t, ctx, m, signedV3Package(t, key, httpRouteManifest(t, id), okDriverScript+httpEchoRoutes,
+		zipEntry{"ui/panel.html", []byte("<!doctype html>")}, zipEntry{"ui/chat.html", []byte("<!doctype html>")}))
+	h := newHTTPHarness(t, m, testAuthorizer{"plugin:use": true})
+	now := time.Unix(1_800_000_000, 0)
+	clock := func() time.Time { return now }
+	h.svc.routeLimit.now, h.svc.ipLimit.now, h.svc.visitorLimit.now = clock, clock, clock
+	const visitors = 50
+	tokens := make([]string, visitors)
+	for i := range tokens {
+		tokens[i], _ = h.visitor("10.2.0.1")
+		now = now.Add(2 * time.Second) // 签发按 IP 每 2 秒 1 个（每个浏览器只签一次）
+	}
+	// 每 100 毫秒一个时间片；第 i 个访客在 i*60ms 相位上每 3 秒轮询一次，每 15 秒另发一条消息。
+	for tick := 0; tick < 600; tick++ {
+		ms := tick * 100
+		for i, tok := range tokens {
+			phase := (i * 60) % 3000
+			if ms%3000 == phase-phase%100 {
+				if w := h.do(httpCall{method: http.MethodPost, path: routePath(id, "bf"), body: `{}`, headers: map[string]string{"X-Zcard-Visitor": tok}, ip: "10.2.0.1"}); w.Code != 200 {
+					t.Fatalf("第 %d 毫秒访客 %d 轮询 = %d", ms, i, w.Code)
+				}
+				if ms%15000 == phase-phase%100 {
+					if w := h.do(httpCall{method: http.MethodPost, path: routePath(id, "sf"), body: `{}`, headers: map[string]string{"X-Zcard-Visitor": tok}, ip: "10.2.0.1"}); w.Code != 200 {
+						t.Fatalf("第 %d 毫秒访客 %d 发消息 = %d", ms, i, w.Code)
+					}
+				}
+			}
+		}
+		now = now.Add(100 * time.Millisecond)
+	}
+}

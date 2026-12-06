@@ -93,7 +93,8 @@ func (s *AdminPluginService) routeHTTP(entry RouteEntry) khttp.HandlerFunc {
 }
 
 // invokeRouteHTTP 认定调用方（后台：管理员；前台：访客标识，另有用户登录态时带会员；webhook：无身份），
-// 按“插件 + 接口 + 调用方”限流，按接口声明的上限读请求体，再交给 Manager.InvokeRoute。
+// 按“插件 + 接口 + 调用方”限流（带访客标识的前台请求另按“插件 + 来源 IP”限流），按接口声明的上限读请求体，
+// 再交给 Manager.InvokeRoute。
 //
 // 顺序保证被拒绝的请求不碰数据库（终审 F2）：限流（内存）→ 读请求体（全局上限）→ 占插件接口排队名额 →
 // 接口声明（有运行时时只读内存）→ 调用方与请求体上限 → 调用。前台调用方在限流前只验访客令牌（只算签名）：
@@ -119,6 +120,13 @@ func (s *AdminPluginService) invokeRouteHTTP(ctx context.Context, c khttp.Contex
 		who = "admin:" + strconv.FormatUint(a.AdminID, 10)
 	} else if caller, visitorErr = s.storefrontCaller(ctx, req); visitorErr == nil {
 		who = "visitor:" + caller.VisitorID
+		// 总量闸门（R27）：带有效访客标识的前台请求（storefront 与前台 bridge）另按“插件 + 来源 IP”限流，
+		// 同一 IP 不停换访客标识也绕不过。此时还不知道接口声明（读声明可能查库），所以按“带访客标识”判定：
+		// webhook 不带访客标识（Telegram 等外部回调），不受这一层影响。
+		if !s.ipLimit.allow(pluginID + "\n" + routeClientIP(req)) {
+			c.Response().Header().Set("Retry-After", "1")
+			return nil, errRateLimited
+		}
 	} else {
 		who = "ip:" + routeClientIP(req)
 	}

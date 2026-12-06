@@ -23,14 +23,17 @@ type AdminPluginService struct {
 	adminv1.UnimplementedAdminPluginServiceServer
 	manager *Manager
 	az      authzport.Authorizer
-	// routeLimit 按“插件 + 接口 + 调用方”限流插件接口；visitorLimit 按客户端 IP 限流访客标识签发（ratelimit.go）。
+	// routeLimit 按“插件 + 接口 + 调用方”限流插件接口；ipLimit 按“插件 + 来源 IP”给前台插件接口叠加总量闸门；
+	// visitorLimit 按客户端 IP 限流访客标识签发（ratelimit.go）。
 	routeLimit   *rateLimiter
+	ipLimit      *rateLimiter
 	visitorLimit *rateLimiter
 }
 
 func NewAdminPluginService(m *Manager, az authzport.Authorizer) *AdminPluginService {
 	return &AdminPluginService{manager: m, az: az,
 		routeLimit:   newRateLimiter(routeRatePerSecond, routeBurst, rateLimitMaxKeys),
+		ipLimit:      newRateLimiter(routeIPRatePerSecond, routeIPBurst, rateLimitMaxKeys),
 		visitorLimit: newRateLimiter(visitorRatePerSecond, visitorBurst, rateLimitMaxKeys)}
 }
 func (s *AdminPluginService) authorize(ctx context.Context, permission string, instance, product bool) (port.Actor, error) {
