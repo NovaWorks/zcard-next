@@ -27,6 +27,8 @@
 **/*update-key*
 **/backups
 server/configs
+# 官方插件市场公开档案只含公钥，镜像构建时按需注入（见 deploy/Dockerfile）。
+!server/configs/official-market-profile.json
 server/data
 server/web/admin
 server/web/storefront

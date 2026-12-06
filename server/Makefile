@@ -2,6 +2,13 @@ GOHOSTOS:=$(shell go env GOHOSTOS)
 GOPATH:=$(shell go env GOPATH)
 VERSION?=$(shell git describe --tags --always 2>/dev/null || echo dev)
 
+# 官方插件市场公开档案（只含公钥）。发布构建（release）要求它存在且校验通过；
+# 本地 build / build-fullstack 仅在文件存在时注入（校验失败即失败），不存在时照常构建、不信任任何市场。
+MARKET_PROFILE?=configs/official-market-profile.json
+# 校验并生成官方市场 -X 注入，结果放在 shell 变量 market 中（校验逻辑只在 tools/official-market）。
+MARKET_LDFLAGS_REQUIRED=market=$$(ZCARD_MARKET_PROFILE="$(MARKET_PROFILE)" go run ./tools/official-market -print-ldflags) || { echo "ERROR: 官方市场档案 $(MARKET_PROFILE) 缺失或校验失败，发布构建中止"; exit 1; }
+MARKET_LDFLAGS_OPTIONAL=market=""; if [ -f "$(MARKET_PROFILE)" ]; then market=$$(ZCARD_MARKET_PROFILE="$(MARKET_PROFILE)" go run ./tools/official-market -print-ldflags) || exit 1; fi
+
 # 三方言迁移线（ADR-D18：每方言独立版本线）
 DEV_MYSQL_PORT?=13306
 DEV_PG_PORT?=15432
@@ -47,7 +54,8 @@ check-gen: generate
 .PHONY: build
 # 构建单二进制（API-only；前端经外部静态服务部署）
 build:
-	mkdir -p bin/ && go build -ldflags "-X main.Version=$(VERSION)" -o ./bin/zcard ./cmd/zcard
+	mkdir -p bin/ && $(MARKET_LDFLAGS_OPTIONAL); \
+	go build -ldflags "-X main.Version=$(VERSION) $$market" -o ./bin/zcard ./cmd/zcard
 
 .PHONY: web-dist
 # 前端产物 → web/（embed 锚点；go:embed 无法引用模块外路径）。
@@ -68,7 +76,8 @@ build-fullstack:
 ifndef SKIP_WEB_DIST
 	make web-dist
 endif
-	mkdir -p bin/ && go build -tags fullstack -ldflags "-X main.Version=$(VERSION)" -o ./bin/zcard ./cmd/zcard
+	mkdir -p bin/ && $(MARKET_LDFLAGS_OPTIONAL); \
+	go build -tags fullstack -ldflags "-X main.Version=$(VERSION) $$market" -o ./bin/zcard ./cmd/zcard
 
 .PHONY: run
 # 本地运行（SQLite 起步；默认读取 configs/config.yaml）
@@ -109,17 +118,19 @@ NOTES?=CHANGELOG.md
 
 .PHONY: release
 # 发行一套在线更新产物到 dist/：双架构裸二进制 + SHA256SUMS + 签名 update.json。
-# 前置：HEAD 必须已打 vX.Y.Z tag（防版本号落后）；私钥 .zcard-update-key（或 ZCARD_SIGN_KEY）。
+# 前置：HEAD 必须已打 vX.Y.Z tag（防版本号落后）；私钥 .zcard-update-key（或 ZCARD_SIGN_KEY）；
+# 官方市场档案 $(MARKET_PROFILE) 必须存在且校验通过（缺失即失败，见 configs/official-market-profile.README.txt）。
 # 产物上传 GitHub Release（tag 对应，全部文件平铺）或自建静态源目录。
 release:
 	@tag=$$(git describe --tags --exact-match 2>/dev/null) || { echo "ERROR: HEAD 未打 vX.Y.Z tag——先提交并 git tag，再发行"; exit 1; }; \
 	echo "$$tag" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "ERROR: tag 须为纯 vX.Y.Z（sign 拒绝预发布后缀），得到 $$tag"; exit 1; }; \
+	$(MARKET_LDFLAGS_REQUIRED); \
 	echo "==> release $$tag"; \
 	rm -rf dist && mkdir -p dist && \
 	cp ../LICENSE ../NOTICE ../LICENSE.zh-CN.txt dist/ && cp ../admin/LICENSE dist/LICENSE.admin && \
 	make web-dist && \
-	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags fullstack -trimpath -ldflags "-X main.Version=$$tag" -o dist/zcard-linux-amd64 ./cmd/zcard && \
-	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags fullstack -trimpath -ldflags "-X main.Version=$$tag" -o dist/zcard-linux-arm64 ./cmd/zcard && \
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -tags fullstack -trimpath -ldflags "-X main.Version=$$tag $$market" -o dist/zcard-linux-amd64 ./cmd/zcard && \
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -tags fullstack -trimpath -ldflags "-X main.Version=$$tag $$market" -o dist/zcard-linux-arm64 ./cmd/zcard && \
 	(cd dist && shasum -a 256 zcard-linux-amd64 zcard-linux-arm64 > SHA256SUMS) && \
 	notes=""; [ -f "$(NOTES)" ] && notes="--notes-file $(NOTES)"; \
 	if [ -z "$$notes" ] && [ -f "CHANGELOG.json" ]; then \
@@ -180,7 +191,7 @@ migrate-apply: build
 # 构建带官方插件市场公开信任档案的二进制（本地公开档案必须存在）；
 # 先 make web-dist 再加 FULLSTACK=true 得到内嵌前端的二进制。
 build-official-market:
-	VERSION=$(VERSION) go run ./tools/official-market
+	ZCARD_MARKET_PROFILE="$(MARKET_PROFILE)" VERSION=$(VERSION) go run ./tools/official-market
 
 # show help
 help:

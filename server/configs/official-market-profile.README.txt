@@ -1,0 +1,64 @@
+官方插件市场公开档案（official-market-profile.json）说明
+====================================================
+
+本目录下的 official-market-profile.json 是官方插件市场的“公开信任档案”，只含公钥，
+不含任何私钥。仓库目前不提交该文件：生产市场尚未部署，公钥必须由负责人从生产市场
+配置推导后提供，任何人不得编造或用测试密钥占位。
+
+一、字段
+--------
+JSON 对象，字段名区分大小写（对应 server/internal/platform/marketaccount.PublicProfile）：
+
+  profileId          档案标识，匹配 ^[a-z0-9][a-z0-9._-]{0,63}$（例如 "official"）；
+                     各 keyId 同此规则。
+  origin             官方市场源，固定为 "https://store.zcard.dev"。
+                     必须是 https、无端口、无路径、全小写的域名；不得是 IP，
+                     也不得是 test / invalid / example / localhost / local 及
+                     example.com / example.net / example.org 等保留域名（官方模式强制）。
+  licenseIssuer      许可签发者，必须与 origin 完全相同。
+  distributionRoots  对象：keyId -> ed25519 公钥（32 字节原始公钥的标准 base64）。
+                     1–32 个；用于校验市场分发的插件包签名。
+  licenseRoots       对象：keyId -> ed25519 公钥（同上格式）。1–32 个；用于校验插件许可证。
+                     同一把公钥不得同时出现在 distributionRoots 与 licenseRoots 中。
+
+示例结构（公钥与 keyId 均为占位说明，不是可用值）：
+
+  {
+    "profileId": "official",
+    "origin": "https://store.zcard.dev",
+    "licenseIssuer": "https://store.zcard.dev",
+    "distributionRoots": { "<分发签名 keyId>": "<signing_key 对应公钥的 base64>" },
+    "licenseRoots":      { "<许可签名 keyId>": "<license_key 对应公钥的 base64>" }
+  }
+
+二、取值来源
+------------
+  distributionRoots  生产市场配置中的 signing_key（ed25519 私钥）推导出的公钥，
+                     keyId 使用生产市场为该签名密钥配置的 keyId。
+  licenseRoots       生产市场配置中的 license_key（ed25519 私钥）推导出的公钥，
+                     keyId 使用生产市场为该许可密钥配置的 keyId。
+  origin / licenseIssuer  https://store.zcard.dev
+
+私钥（signing_key、license_key）与更新签名私钥 .zcard-update-key 一律不得进入本仓库
+或开源 CI；本文件只记录由私钥推导出的公钥。
+
+三、校验与注入
+--------------
+校验规则只在一处：server/tools/official-market（复用 marketprofile.Load 的官方模式校验）。
+
+  cd server
+  ZCARD_MARKET_PROFILE=configs/official-market-profile.json \
+    go run ./tools/official-market -print-ldflags
+
+成功时输出两条 -X 注入（marketprofile.RequireOfficial=true 与
+marketprofile.EmbeddedBase64=<档案 base64>），失败时非零退出。各构建入口的行为：
+
+  .github/workflows/release.yml   必需：档案缺失或校验失败即发版失败。
+  server/Makefile  make release    必需：同上（MARKET_PROFILE 可覆盖路径）。
+  server/Makefile  make build-official-market  必需（本机架构，输出 bin/zcard-official）。
+  server/Makefile  make build / build-fullstack  可选：文件存在时注入，校验失败即失败；
+                                   文件不存在时照常构建，不信任任何市场。
+  deploy/Dockerfile               可选：同上（官方发行镜像由 release.yml 的 dist 二进制
+                                   + deploy/Dockerfile.packaged 构建，不走此文件）。
+
+在档案提交到仓库之前，release.yml 与 make release 会按设计失败，这是预期行为。

@@ -1,6 +1,6 @@
 name: Release
 
-# 发版流水线（）：tag push → 双架构构建（版本/更新公钥 -X 注入）
+# 发版流水线（）：tag push → 双架构构建（版本/更新公钥/官方市场档案 -X 注入）
 # → self-update sign 生成签名清单 → GitHub Release 上传。
 # 私钥在 Secrets（ZCARD_SIGN_KEY，hex）；泄露即换钥发版，旧版本 -pubkey 过渡。
 on:
@@ -34,20 +34,23 @@ jobs:
       - name: 前端产物 → embed 锚点（fullstack 单二进制，§10.1）
         run: make -C server web-dist
 
-      - name: 构建双架构（fullstack + 版本/更新公钥注入）
+      - name: 构建双架构（fullstack + 版本/更新公钥/官方市场档案注入）
         env:
           UPDATE_PUBKEY: ${{ secrets.ZCARD_UPDATE_PUBKEY }}
         run: |
           set -e
           cd server
           VERSION="${GITHUB_REF_NAME}"
+          # 官方插件市场公开档案（只含公钥）：缺失或校验失败即中止发版；校验逻辑只在 tools/official-market。
+          MARKET_LDFLAGS="$(ZCARD_MARKET_PROFILE=configs/official-market-profile.json go run ./tools/official-market -print-ldflags)"
           mkdir -p ../dist
           cp ../LICENSE ../NOTICE ../LICENSE.zh-CN.txt ../dist/
           cp ../admin/LICENSE ../dist/LICENSE.admin
           for arch in amd64 arm64; do
             CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -tags fullstack \
               -ldflags "-s -w -X main.Version=${VERSION} \
-                -X github.com/NovaWorks/zcard-next/server/internal/platform/updater.DefaultPublicKeyHex=${UPDATE_PUBKEY}" \
+                -X github.com/NovaWorks/zcard-next/server/internal/platform/updater.DefaultPublicKeyHex=${UPDATE_PUBKEY} \
+                ${MARKET_LDFLAGS}" \
               -o "../dist/zcard-linux-${arch}" ./cmd/zcard
           done
 

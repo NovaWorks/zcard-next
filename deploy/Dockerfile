@@ -25,8 +25,14 @@ COPY server/ ./
 COPY --from=frontend /fe/storefront/dist ./web/storefront
 COPY --from=frontend /fe/admin/dist ./web/admin
 COPY --from=version /version/version /build-version
-RUN VERSION="$(cat /build-version)" && CGO_ENABLED=0 go build -trimpath -tags fullstack \
-    -ldflags "-s -w -X main.Version=${VERSION}" -o /out/zcard ./cmd/zcard
+# 官方插件市场公开档案（只含公钥）存在时注入、校验失败即构建失败；不存在时照常构建，不信任任何市场。
+# 官方发行镜像不走本文件（release.yml 的 dist 二进制 + Dockerfile.packaged，那里档案为必需）。
+RUN VERSION="$(cat /build-version)" && MARKET_LDFLAGS="" && \
+    if [ -f configs/official-market-profile.json ]; then \
+      MARKET_LDFLAGS="$(ZCARD_MARKET_PROFILE=configs/official-market-profile.json CGO_ENABLED=0 go run ./tools/official-market -print-ldflags)"; \
+    fi && \
+    CGO_ENABLED=0 go build -trimpath -tags fullstack \
+    -ldflags "-s -w -X main.Version=${VERSION} ${MARKET_LDFLAGS}" -o /out/zcard ./cmd/zcard
 RUN mkdir -p /runtime/configs /runtime/data /runtime/backups
 
 # 二进制随镜像更新；全部运行文件（含安装向导生成的配置）写入 /app 卷。
