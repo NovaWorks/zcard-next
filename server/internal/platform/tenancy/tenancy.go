@@ -50,3 +50,13 @@ func FromContext(ctx context.Context) Context {
 
 // Main 主站上下文（worker/定时任务的兜底）。
 func Main() Context { return Context{SubsiteID: MainSubsiteID, IsMain: true} }
+
+// Require 只返回显式建立过的租户范围。管理端的插件操作不得继承
+// worker 隐式回落到主站的行为。
+func Require(ctx context.Context) (Context, error) {
+	tc, ok := ctx.Value(ctxKey{}).(Context)
+	if !ok {
+		return Context{}, ErrNoTenant
+	}
+	return tc, nil
+}

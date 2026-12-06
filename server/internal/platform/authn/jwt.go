@@ -30,6 +30,7 @@ type Claims struct {
 	RoleID      uint64 `json:"role,omitempty"` // admin realm：角色 ID
 	Realm       Realm  `json:"realm"`          // admin | user（校验时必须匹配）
 	TokenType   string `json:"typ"`            // access | refresh
+	SessionID   uint64 `json:"session_id,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -67,7 +68,7 @@ func (s *Signer) Issue(realm Realm, subject uint64, username string, roleID uint
 }
 
 // IssueUntil caps the final access token at the original session deadline.
-func (s *Signer) IssueUntil(realm Realm, subject uint64, username string, roleID uint64, version int, deadline time.Time) (token string, expiresAt time.Time, err error) {
+func (s *Signer) IssueUntil(realm Realm, subject uint64, username string, roleID uint64, version int, deadline time.Time, sessionID ...uint64) (token string, expiresAt time.Time, err error) {
 	now := time.Now()
 	expiresAt = now.Add(s.ttl)
 	if !deadline.IsZero() && deadline.Before(expiresAt) {
@@ -89,6 +90,9 @@ func (s *Signer) IssueUntil(realm Realm, subject uint64, username string, roleID
 		},
 	}
 	claims.AuthVersion = version
+	if len(sessionID) > 0 {
+		claims.SessionID = sessionID[0]
+	}
 	t := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	key := s.adminKey
 	if realm == RealmUser {

@@ -58,6 +58,16 @@ message Data {
   Redis redis = 2;
   // 工作进程模式（worker）独立队列并发度
   int32 worker_concurrency = 3;
+  // 稳定的实例数据根；相对路径基于配置目录解析。
+  string plugin_data_dir = 4;
+  // 显式的 Ed25519 公钥信任表（标准 base64）；默认不含任何开发密钥。
+  map<string, string> plugin_trusted_keys = 5;
+  // 独立的授权信任根；工件签名密钥不隐含授权签发权。
+  message PluginLicenseRoot { string issuer = 1; string public_key = 2; }
+  map<string, PluginLicenseRoot> plugin_license_roots = 6;
+  string plugin_license_issuer = 7;
+  // 受信任的部署域名，绝不从 HTTP Host 头推断。
+  string plugin_license_domain = 8;
 }
 
 // 四把钥匙解耦（铁律 §4.11.6）：env 注入优先，此处仅作兜底。

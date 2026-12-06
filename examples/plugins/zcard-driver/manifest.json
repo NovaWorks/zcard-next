@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 2,
+  "id": "zcard-driver",
+  "version": "0.1.0",
+  "runtime": "goja-v1",
+  "entry": "main.js",
+  "hostApiVersion": "2",
+  "core": {"minInclusive": "1.2.89", "maxExclusive": "3.0.0"},
+  "requiredCapabilities": ["supply.adapter.v1"],
+  "scopes": ["supply:adapter", "net:outbound"],
+  "configSchemaVersion": 1,
+  "uiContributions": [],
+  "entitlement": {"mode": "free"},
+  "driver": {
+    "displayName": "ZCard 供货（插件）",
+    "instructions": "填写上游供货后台生成的 API Key 与 API Secret。",
+    "credentials": [
+      {"key": "api_key", "label": "API Key", "secret": false, "required": true},
+      {"key": "api_secret", "label": "API Secret", "secret": true, "required": true}
+    ],
+    "optional": ["categories", "refund", "callback"]
+  }
+}
