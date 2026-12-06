@@ -27,8 +27,11 @@ type Reply struct {
 
 // CapabilityGlobal 返回能力对应的脚本全局对象名。
 func CapabilityGlobal(capability string) (name string, ok bool) {
-	if capability == CapabilitySupplyAdapter {
+	switch capability {
+	case CapabilitySupplyAdapter:
 		return "driver", true
+	case CapabilityHTTPRoute:
+		return "routes", true
 	}
 	return "", false
 }

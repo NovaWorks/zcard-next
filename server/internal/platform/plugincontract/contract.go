@@ -43,6 +43,11 @@ type Manifest struct {
 	UIContributions      []UIContribution `json:"uiContributions"`
 	Entitlement          Entitlement      `json:"entitlement"`
 	Driver               *DriverSpec      `json:"driver,omitempty"`
+	// 以下为第三代（v3）可选字段，第一、二代清单不得出现。
+	Routes   []Route        `json:"routes,omitempty"`
+	UIPages  []UIPage       `json:"uiPages,omitempty"`
+	UIInject []UIInject     `json:"uiInject,omitempty"`
+	Settings []SettingField `json:"settings,omitempty"`
 }
 
 type CoreRange struct {

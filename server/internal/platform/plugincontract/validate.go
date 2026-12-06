@@ -18,6 +18,7 @@ import (
 var schemas embed.FS
 var compiled map[Kind]*jsonschema.Schema
 var compiledManifestV2 *jsonschema.Schema
+var compiledManifestV3 *jsonschema.Schema
 var compileErr error
 var compileOnce sync.Once
 
@@ -54,32 +55,46 @@ func compileSchemas() {
 		}
 		compiled[kind] = s
 	}
-	b, err := schemas.ReadFile("schema/manifest.v2.json")
-	if err != nil {
-		compileErr = err
+	if compiledManifestV2, compileErr = compileManifest(c, "v2"); compileErr != nil {
 		return
+	}
+	compiledManifestV3, compileErr = compileManifest(c, "v3")
+}
+
+// compileManifest 编译 schema/manifest.<gen>.json（v2 起每代清单一份结构定义）。
+func compileManifest(c *jsonschema.Compiler, gen string) (*jsonschema.Schema, error) {
+	b, err := schemas.ReadFile("schema/manifest." + gen + ".json")
+	if err != nil {
+		return nil, err
 	}
 	v, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
 	if err != nil {
-		compileErr = err
-		return
+		return nil, err
 	}
-	const urlV2 = "https://zcard.invalid/plugin/v2/manifest.json"
-	if err = c.AddResource(urlV2, v); err != nil {
-		compileErr = err
-		return
+	url := "https://zcard.invalid/plugin/" + gen + "/manifest.json"
+	if err = c.AddResource(url, v); err != nil {
+		return nil, err
 	}
-	compiledManifestV2, compileErr = c.Compile(urlV2)
+	return c.Compile(url)
 }
 
-// manifestIsV2 按已解析文档的 schemaVersion 选择结构定义；其余一律走 v1，由 v1 结构定义拒绝。
-func manifestIsV2(v any) bool {
+// manifestGeneration 按已解析文档的 schemaVersion 选择结构定义（2 或 3）；其余一律走 v1，由 v1 结构定义拒绝。
+func manifestGeneration(v any) int {
 	m, ok := v.(map[string]any)
 	if !ok {
-		return false
+		return SchemaVersion
 	}
 	n, ok := m["schemaVersion"].(json.Number)
-	return ok && n.String() == strconv.Itoa(SchemaVersionV2)
+	if !ok {
+		return SchemaVersion
+	}
+	switch n.String() {
+	case strconv.Itoa(SchemaVersionV2):
+		return SchemaVersionV2
+	case strconv.Itoa(SchemaVersionV3):
+		return SchemaVersionV3
+	}
+	return SchemaVersion
 }
 
 // Validate applies the embedded JSON schema and cross-field semantics. It never
@@ -107,9 +122,15 @@ func Validate(kind Kind, raw []byte) error {
 	if _, err = d.Token(); err != io.EOF {
 		return invalid("trailing JSON or malformed document")
 	}
-	v2 := kind == ManifestKind && manifestIsV2(v)
-	if v2 {
+	gen := SchemaVersion
+	if kind == ManifestKind {
+		gen = manifestGeneration(v)
+	}
+	switch gen {
+	case SchemaVersionV2:
 		s = compiledManifestV2
+	case SchemaVersionV3:
+		s = compiledManifestV3
 	}
 	if err = s.Validate(v); err != nil {
 		return invalid(err.Error())
@@ -140,17 +161,23 @@ func Validate(kind Kind, raw []byte) error {
 		if err = checkCoreRange(m); err != nil {
 			return err
 		}
-		if v2 {
-			if err = checkManifestV2(m); err != nil {
-				return err
-			}
-		} else {
+		if gen != SchemaVersionV3 && m.hasV3Fields() {
+			return invalid("routes, UI pages, UI inject and settings require manifest v3")
+		}
+		switch gen {
+		case SchemaVersionV3:
+			err = checkManifestV3(m)
+		case SchemaVersionV2:
+			err = checkManifestV2(m)
+		default:
 			if !m.HasCapability(HookOrderPreCreate) {
-				return invalid("required order hook missing")
+				err = invalid("required order hook missing")
+			} else if m.Driver != nil {
+				err = invalid("driver requires manifest v2")
 			}
-			if m.Driver != nil {
-				return invalid("driver requires manifest v2")
-			}
+		}
+		if err != nil {
+			return err
 		}
 		if err = checkUIContributions(m); err != nil {
 			return err
@@ -314,6 +341,9 @@ func CheckCompatibility(m Manifest, h Host) ([]string, error) {
 	}
 	if m.Entitlement.Mode != "free" && !h.PaidEntitlements {
 		return nil, &Error{Code: PaidUnsupported, Detail: "paid activation requires P6"}
+	}
+	if len(m.Settings) > 0 && !h.UIExtensions[SettingsEditor] {
+		return nil, &Error{Code: Incompatible, Detail: "required UI: " + SettingsEditor}
 	}
 	var skipped []string
 	for _, ui := range m.UIContributions {

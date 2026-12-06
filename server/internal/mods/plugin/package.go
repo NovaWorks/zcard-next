@@ -83,19 +83,18 @@ func (s *FilePackages) verify(desc, sig, archive []byte) (port.Artifact, map[str
 	if err != nil {
 		return a, nil, contractError(pc.InvalidContract, "invalid ZIP")
 	}
-	if len(z.File) != 2 {
-		return a, nil, contractError(pc.InvalidContract, "v1 ZIP requires exactly manifest.json and main.js")
+	if len(z.File) > 2+pc.MaxUIFiles {
+		return a, nil, contractError(pc.InvalidContract, "too many ZIP entries")
 	}
 	files := make(map[string][]byte)
-	total := 0
+	total, uiFiles, uiBytes := 0, 0, 0
 	for _, f := range z.File {
-		limit := pc.MaxScriptBytes
-		if f.Name == "manifest.json" {
-			limit = pc.MaxJSONBytes
-		} else if f.Name != "main.js" {
+		limit := entryLimit(f.Name)
+		if limit == 0 {
 			return a, nil, contractError(pc.InvalidContract, "unexpected ZIP entry")
 		}
-		if !f.Mode().IsRegular() || f.Flags&1 != 0 || files[f.Name] != nil || f.UncompressedSize64 > uint64(limit) {
+		_, dup := files[f.Name]
+		if !f.Mode().IsRegular() || f.Flags&1 != 0 || dup || f.UncompressedSize64 > uint64(limit) {
 			return a, nil, contractError(pc.InvalidContract, "unsafe or oversized ZIP entry")
 		}
 		r, err := f.Open()
@@ -114,7 +113,17 @@ func (s *FilePackages) verify(desc, sig, archive []byte) (port.Artifact, map[str
 		if len(b) > limit || total > pc.MaxExpandedBytes {
 			return a, nil, contractError(pc.InvalidContract, "expanded ZIP exceeds limit")
 		}
+		if strings.HasPrefix(f.Name, "ui/") {
+			uiFiles++
+			uiBytes += len(b)
+			if uiFiles > pc.MaxUIFiles || uiBytes > pc.MaxUIBytes {
+				return a, nil, contractError(pc.InvalidContract, "ui/ exceeds file count or size limit")
+			}
+		}
 		files[f.Name] = b
+	}
+	if files["manifest.json"] == nil || files["main.js"] == nil {
+		return a, nil, contractError(pc.InvalidContract, "ZIP requires manifest.json and main.js")
 	}
 	if digest(files["manifest.json"]) != a.Descriptor.ManifestSHA256 {
 		return a, nil, contractError(pc.InvalidContract, "manifest digest mismatch")
@@ -128,10 +137,53 @@ func (s *FilePackages) verify(desc, sig, archive []byte) (port.Artifact, map[str
 	if a.Manifest.ID != a.Descriptor.PluginID || a.Manifest.Version != a.Descriptor.Version {
 		return a, nil, contractError(pc.InvalidContract, "descriptor identity mismatch")
 	}
+	if err = checkUIFiles(a.Manifest, files, uiFiles); err != nil {
+		return a, nil, err
+	}
 	if _, err = pc.CheckCompatibility(a.Manifest, s.host); err != nil {
 		return a, nil, err
 	}
 	return a, files, nil
+}
+
+// entryLimit 返回 ZIP 内某个路径允许的最大字节数；0 表示不允许出现该路径。
+func entryLimit(name string) int {
+	switch {
+	case name == "manifest.json":
+		return pc.MaxJSONBytes
+	case name == "main.js":
+		return pc.MaxScriptBytes
+	case pc.UIFileAllowed(name):
+		return pc.MaxUIBytes
+	}
+	return 0
+}
+
+// checkUIFiles 校验 ui/ 目录与清单的对应关系：第一、二代包只能是 manifest.json + main.js；
+// 第三代包声明的页面入口、图标与注入入口必须都在包内。官方签名等按包来源的判定在调用方另做。
+func checkUIFiles(m pc.Manifest, files map[string][]byte, uiFiles int) error {
+	if m.SchemaVersion < pc.SchemaVersionV3 {
+		if uiFiles > 0 {
+			return contractError(pc.InvalidContract, "ui/ requires manifest v3")
+		}
+		return nil
+	}
+	var refs []string
+	for _, p := range m.UIPages {
+		refs = append(refs, p.Entry)
+		if p.Icon != "" {
+			refs = append(refs, p.Icon)
+		}
+	}
+	for _, in := range m.UIInject {
+		refs = append(refs, in.Entry)
+	}
+	for _, ref := range refs {
+		if files[ref] == nil {
+			return contractError(pc.InvalidContract, "declared UI file missing: "+ref)
+		}
+	}
+	return nil
 }
 func (s *FilePackages) Stage(ctx context.Context, desc, sig []byte, r io.Reader) (port.Artifact, error) {
 	var empty port.Artifact
@@ -217,10 +269,9 @@ func (s *FilePackages) Stage(ctx context.Context, desc, sig []byte, r io.Reader)
 		return empty, err
 	}
 	defer os.RemoveAll(temp)
-	files["archive.zip"] = b
-	files["descriptor.json"] = desc
-	files["signature.ed25519"] = sig
-	for name, content := range files {
+	// ui/ 文件只保存在 archive.zip 里，不单独落盘。
+	staged := map[string][]byte{"manifest.json": files["manifest.json"], "main.js": files["main.js"], "archive.zip": b, "descriptor.json": desc, "signature.ed25519": sig}
+	for name, content := range staged {
 		if err = writeSynced(filepath.Join(temp, name), content); err != nil {
 			return empty, err
 		}

@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 3,
+  "id": "telegram-support",
+  "version": "0.1.0",
+  "runtime": "goja-v1",
+  "entry": "main.js",
+  "hostApiVersion": "3",
+  "core": {"minInclusive": "1.2.89", "maxExclusive": "3.0.0"},
+  "requiredCapabilities": ["http.route.v1"],
+  "scopes": ["net:outbound", "net:host:api.telegram.org", "storefront:member:read", "ui:inject:storefront", "ui:inject:admin"],
+  "configSchemaVersion": 1,
+  "uiContributions": [],
+  "entitlement": {"mode": "free"},
+  "routes": [
+    {"id": "webhook", "audience": "webhook", "maxBodyBytes": 65536},
+    {"id": "send", "audience": "bridge", "page": "chat"},
+    {"id": "records", "audience": "bridge", "page": "records", "maxBodyBytes": 262144},
+    {"id": "status", "audience": "storefront"},
+    {"id": "stats", "audience": "admin"}
+  ],
+  "uiPages": [
+    {"id": "chat", "mount": "storefront.floating", "entry": "ui/chat/index.html", "title": "在线客服", "icon": "ui/chat/icon.svg", "width": 360, "height": 520},
+    {"id": "records", "mount": "admin.page", "entry": "ui/records/index.html", "title": "客服记录"}
+  ],
+  "uiInject": [
+    {"target": "storefront.product.after-buy", "entry": "ui/inject/storefront.mjs"},
+    {"target": "admin.order.detail.actions", "entry": "ui/inject/admin.js"}
+  ],
+  "settings": [
+    {"key": "botToken", "type": "secret", "label": "机器人 Token", "required": true},
+    {"key": "chatId", "type": "text", "label": "群 ID", "required": true},
+    {"key": "greeting", "type": "text", "label": "欢迎语", "required": false, "default": "您好"},
+    {"key": "keepDays", "type": "number", "label": "保留天数", "required": false, "default": 30},
+    {"key": "notify", "type": "switch", "label": "新消息提醒", "required": false, "default": true},
+    {"key": "lang", "type": "select", "label": "语言", "required": false, "default": "zh", "options": [{"value": "zh", "label": "中文"}, {"value": "en", "label": "English"}]}
+  ]
+}

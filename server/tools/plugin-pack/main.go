@@ -1,4 +1,4 @@
-// plugin-pack signs an offline first-party plugin artifact (v1 or v2 manifest). No keys are generated or embedded.
+// plugin-pack signs an offline first-party plugin artifact (v1, v2 or v3 manifest; --ui only for v3). No keys are generated or embedded.
 package main
 
 import (
@@ -12,26 +12,73 @@ import (
 	"encoding/pem"
 	"flag"
 	"fmt"
-	pc "github.com/NovaWorks/zcard-next/server/internal/platform/plugincontract"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
+
+	pc "github.com/NovaWorks/zcard-next/server/internal/platform/plugincontract"
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
-func run() error {
-	manifest := flag.String("manifest", "", "manifest.json")
-	script := flag.String("script", "", "main.js")
-	keyPath := flag.String("key", "", "Ed25519 PKCS8 PEM private key, mode 0600")
-	keyID := flag.String("key-id", "", "approved key ID")
-	out := flag.String("out", "", "new output directory")
-	flag.Parse()
+
+type entry struct {
+	name string
+	raw  []byte
+}
+
+// collectUI 读取 --ui 目录，按路径排序返回 ui/** 条目；只收普通文件，路径、扩展名与上限按契约校验。
+func collectUI(dir string) ([]entry, error) {
+	var out []entry
+	total := 0
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if !d.Type().IsRegular() {
+			return fmt.Errorf("ui: not a regular file: %s", p)
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		name := "ui/" + filepath.ToSlash(rel)
+		if !pc.UIFileAllowed(name) {
+			return fmt.Errorf("ui: path or extension not allowed: %s", name)
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		total += len(raw)
+		if len(out) >= pc.MaxUIFiles || total > pc.MaxUIBytes {
+			return fmt.Errorf("ui: more than %d files or %d bytes", pc.MaxUIFiles, pc.MaxUIBytes)
+		}
+		out = append(out, entry{name, raw})
+		return nil
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
+	return out, err
+}
+
+func run(args []string) error {
+	fl := flag.NewFlagSet("plugin-pack", flag.ContinueOnError)
+	manifest := fl.String("manifest", "", "manifest.json")
+	script := fl.String("script", "", "main.js")
+	uiDir := fl.String("ui", "", "optional ui/ directory (manifest v3 only)")
+	keyPath := fl.String("key", "", "Ed25519 PKCS8 PEM private key, mode 0600")
+	keyID := fl.String("key-id", "", "approved key ID")
+	out := fl.String("out", "", "new output directory")
+	if err := fl.Parse(args); err != nil {
+		return err
+	}
 	mraw, err := os.ReadFile(*manifest)
 	if err != nil {
 		return err
@@ -49,6 +96,17 @@ func run() error {
 	}
 	if len(js) > pc.MaxScriptBytes {
 		return fmt.Errorf("script too large")
+	}
+	entries := []entry{{"manifest.json", mraw}, {"main.js", js}}
+	if *uiDir != "" {
+		if m.SchemaVersion < pc.SchemaVersionV3 {
+			return fmt.Errorf("--ui requires manifest v3")
+		}
+		ui, err := collectUI(*uiDir)
+		if err != nil {
+			return err
+		}
+		entries = append(entries, ui...)
 	}
 	st, err := os.Stat(*keyPath)
 	if err != nil {
@@ -75,10 +133,7 @@ func run() error {
 	}
 	var b bytes.Buffer
 	zw := zip.NewWriter(&b)
-	for _, f := range []struct {
-		name string
-		raw  []byte
-	}{{"manifest.json", mraw}, {"main.js", js}} {
+	for _, f := range entries {
 		w, e := zw.Create(f.name)
 		if e != nil {
 			return e

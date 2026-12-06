@@ -58,8 +58,13 @@ func (m Manifest) AllowedHosts() []string {
 	return hosts
 }
 
-// checkManifestV2 做 v2 清单的交叉校验（结构定义之外的规则）。
+// checkManifestV2 做 v2 清单的交叉校验（结构定义之外的规则）：只有货源驱动可以出站。
 func checkManifestV2(m *Manifest) error {
+	return checkCapabilityScopes(m, m.HasCapability(CapabilitySupplyAdapter))
+}
+
+// checkCapabilityScopes 校验能力、权限与 driver 的一致性（v2、v3 共用）；outbound 表示本清单是否允许声明出站。
+func checkCapabilityScopes(m *Manifest, outbound bool) error {
 	scopes := map[string]bool{}
 	hasHost := false
 	for _, s := range m.Scopes {
@@ -80,7 +85,7 @@ func checkManifestV2(m *Manifest) error {
 		return invalid("UI contributions require the order hook")
 	}
 	supply := m.HasCapability(CapabilitySupplyAdapter)
-	if supply != scopes[ScopeSupplyAdapter] || supply != scopes[ScopeNetOutbound] || supply != (m.Driver != nil) {
+	if supply != scopes[ScopeSupplyAdapter] || supply != (m.Driver != nil) || (supply && !scopes[ScopeNetOutbound]) || (scopes[ScopeNetOutbound] && !outbound) {
 		return invalid("supply adapter capability, scopes and driver mismatch")
 	}
 	if supply && len(m.ID) > MaxDriverPluginIDLen {
