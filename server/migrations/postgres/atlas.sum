@@ -1,4 +1,4 @@
-h1:hRUs6u5jOPc+eKKMnFtbwphN9pky8lvE00WgSz0PSzM=
+h1:iCPVjjUBqiCrwSzhhq6wU8Vf/KPimKpjgV1Guzzyuio=
 20260815190726_init.sql h1:GXVlyZMy8rSWuQjzK1/sNKrbne6jIvQO3XNHN/eXhU0=
 20260815195912_add_failed_tasks.sql h1:wu1QwVZdSy5uW3lMD8TAej8SwE2sGL2dQbpw8udAXk4=
 20260815201554_v1_full_schema.sql h1:bP/kFN9FpThTsu1cQPXp3l7zAvafT2DRWypR1MuLYDQ=
@@ -55,3 +55,4 @@ h1:hRUs6u5jOPc+eKKMnFtbwphN9pky8lvE00WgSz0PSzM=
 20261123044716_tghao_card_purchase.sql h1:TZGDSOuElbEiwE0vKgMPtTIIgRVLzFywtgWq4txcl/0=
 20261123160615_upstream_navigation.sql h1:5AmBQRZxOTClS8//n1AqyubXPYomB12DYQT+YVgw2Ns=
 20261205024737_social_five_decimal.sql h1:TiUUhOmR8fXpLa2FSONeAXy7y3M1YVJwPNGY/kV6AuY=
+20261206061609_plugin_foundation.sql h1:CP59u6eRyChX34E26tDAeNxnMNphdLhTqmijO4sVPWs=

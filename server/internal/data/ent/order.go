@@ -94,6 +94,8 @@ type Order struct {
 	InviteL3 uint64 `json:"invite_l3,omitempty"`
 	// 扩展预留（控件答案等，加字段先进 extra）
 	Extra map[string]interface{} `json:"extra,omitempty"`
+	// 插件门禁决定快照
+	PluginDecisions []map[string]interface{} `json:"plugin_decisions,omitempty"`
 	// 下单幂等键哈希（P1-03：同 key 返回首单）
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 	// PaidAt holds the value of the "paid_at" field.
@@ -196,7 +198,7 @@ func (*Order) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case order.FieldOrderAccessTokenSecret, order.FieldShippingAddress, order.FieldRiskFlags, order.FieldExtra:
+		case order.FieldOrderAccessTokenSecret, order.FieldShippingAddress, order.FieldRiskFlags, order.FieldExtra, order.FieldPluginDecisions:
 			values[i] = new([]byte)
 		case order.FieldProfitEligible, order.FieldExpiryReview:
 			values[i] = new(sql.NullBool)
@@ -463,6 +465,14 @@ func (_m *Order) assignValues(columns []string, values []any) error {
 					return fmt.Errorf("unmarshal field extra: %w", err)
 				}
 			}
+		case order.FieldPluginDecisions:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field plugin_decisions", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.PluginDecisions); err != nil {
+					return fmt.Errorf("unmarshal field plugin_decisions: %w", err)
+				}
+			}
 		case order.FieldIdempotencyKey:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field idempotency_key", values[i])
@@ -697,6 +707,9 @@ func (_m *Order) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("extra=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Extra))
+	builder.WriteString(", ")
+	builder.WriteString("plugin_decisions=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PluginDecisions))
 	builder.WriteString(", ")
 	builder.WriteString("idempotency_key=")
 	builder.WriteString(_m.IdempotencyKey)

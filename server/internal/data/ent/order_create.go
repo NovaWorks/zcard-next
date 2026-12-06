@@ -520,6 +520,12 @@ func (_c *OrderCreate) SetExtra(v map[string]interface{}) *OrderCreate {
 	return _c
 }
 
+// SetPluginDecisions sets the "plugin_decisions" field.
+func (_c *OrderCreate) SetPluginDecisions(v []map[string]interface{}) *OrderCreate {
+	_c.mutation.SetPluginDecisions(v)
+	return _c
+}
+
 // SetIdempotencyKey sets the "idempotency_key" field.
 func (_c *OrderCreate) SetIdempotencyKey(v string) *OrderCreate {
 	_c.mutation.SetIdempotencyKey(v)
@@ -1171,6 +1177,10 @@ func (_c *OrderCreate) createSpec() (*Order, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Extra(); ok {
 		_spec.SetField(order.FieldExtra, field.TypeJSON, value)
 		_node.Extra = value
+	}
+	if value, ok := _c.mutation.PluginDecisions(); ok {
+		_spec.SetField(order.FieldPluginDecisions, field.TypeJSON, value)
+		_node.PluginDecisions = value
 	}
 	if value, ok := _c.mutation.IdempotencyKey(); ok {
 		_spec.SetField(order.FieldIdempotencyKey, field.TypeString, value)
@@ -2025,6 +2035,24 @@ func (u *OrderUpsert) UpdateExtra() *OrderUpsert {
 // ClearExtra clears the value of the "extra" field.
 func (u *OrderUpsert) ClearExtra() *OrderUpsert {
 	u.SetNull(order.FieldExtra)
+	return u
+}
+
+// SetPluginDecisions sets the "plugin_decisions" field.
+func (u *OrderUpsert) SetPluginDecisions(v []map[string]interface{}) *OrderUpsert {
+	u.Set(order.FieldPluginDecisions, v)
+	return u
+}
+
+// UpdatePluginDecisions sets the "plugin_decisions" field to the value that was provided on create.
+func (u *OrderUpsert) UpdatePluginDecisions() *OrderUpsert {
+	u.SetExcluded(order.FieldPluginDecisions)
+	return u
+}
+
+// ClearPluginDecisions clears the value of the "plugin_decisions" field.
+func (u *OrderUpsert) ClearPluginDecisions() *OrderUpsert {
+	u.SetNull(order.FieldPluginDecisions)
 	return u
 }
 
@@ -3010,6 +3038,27 @@ func (u *OrderUpsertOne) UpdateExtra() *OrderUpsertOne {
 func (u *OrderUpsertOne) ClearExtra() *OrderUpsertOne {
 	return u.Update(func(s *OrderUpsert) {
 		s.ClearExtra()
+	})
+}
+
+// SetPluginDecisions sets the "plugin_decisions" field.
+func (u *OrderUpsertOne) SetPluginDecisions(v []map[string]interface{}) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetPluginDecisions(v)
+	})
+}
+
+// UpdatePluginDecisions sets the "plugin_decisions" field to the value that was provided on create.
+func (u *OrderUpsertOne) UpdatePluginDecisions() *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdatePluginDecisions()
+	})
+}
+
+// ClearPluginDecisions clears the value of the "plugin_decisions" field.
+func (u *OrderUpsertOne) ClearPluginDecisions() *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.ClearPluginDecisions()
 	})
 }
 
@@ -4186,6 +4235,27 @@ func (u *OrderUpsertBulk) UpdateExtra() *OrderUpsertBulk {
 func (u *OrderUpsertBulk) ClearExtra() *OrderUpsertBulk {
 	return u.Update(func(s *OrderUpsert) {
 		s.ClearExtra()
+	})
+}
+
+// SetPluginDecisions sets the "plugin_decisions" field.
+func (u *OrderUpsertBulk) SetPluginDecisions(v []map[string]interface{}) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetPluginDecisions(v)
+	})
+}
+
+// UpdatePluginDecisions sets the "plugin_decisions" field to the value that was provided on create.
+func (u *OrderUpsertBulk) UpdatePluginDecisions() *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdatePluginDecisions()
+	})
+}
+
+// ClearPluginDecisions clears the value of the "plugin_decisions" field.
+func (u *OrderUpsertBulk) ClearPluginDecisions() *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.ClearPluginDecisions()
 	})
 }
 

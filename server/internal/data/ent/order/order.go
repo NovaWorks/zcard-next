@@ -91,6 +91,8 @@ const (
 	FieldInviteL3 = "invite_l3"
 	// FieldExtra holds the string denoting the extra field in the database.
 	FieldExtra = "extra"
+	// FieldPluginDecisions holds the string denoting the plugin_decisions field in the database.
+	FieldPluginDecisions = "plugin_decisions"
 	// FieldIdempotencyKey holds the string denoting the idempotency_key field in the database.
 	FieldIdempotencyKey = "idempotency_key"
 	// FieldPaidAt holds the string denoting the paid_at field in the database.
@@ -208,6 +210,7 @@ var Columns = []string{
 	FieldInviteL2,
 	FieldInviteL3,
 	FieldExtra,
+	FieldPluginDecisions,
 	FieldIdempotencyKey,
 	FieldPaidAt,
 	FieldClosedAt,

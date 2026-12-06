@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/orderamountline"
@@ -757,6 +758,24 @@ func (_u *OrderUpdate) ClearExtra() *OrderUpdate {
 	return _u
 }
 
+// SetPluginDecisions sets the "plugin_decisions" field.
+func (_u *OrderUpdate) SetPluginDecisions(v []map[string]interface{}) *OrderUpdate {
+	_u.mutation.SetPluginDecisions(v)
+	return _u
+}
+
+// AppendPluginDecisions appends value to the "plugin_decisions" field.
+func (_u *OrderUpdate) AppendPluginDecisions(v []map[string]interface{}) *OrderUpdate {
+	_u.mutation.AppendPluginDecisions(v)
+	return _u
+}
+
+// ClearPluginDecisions clears the value of the "plugin_decisions" field.
+func (_u *OrderUpdate) ClearPluginDecisions() *OrderUpdate {
+	_u.mutation.ClearPluginDecisions()
+	return _u
+}
+
 // SetIdempotencyKey sets the "idempotency_key" field.
 func (_u *OrderUpdate) SetIdempotencyKey(v string) *OrderUpdate {
 	_u.mutation.SetIdempotencyKey(v)
@@ -1494,6 +1513,17 @@ func (_u *OrderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.ExtraCleared() {
 		_spec.ClearField(order.FieldExtra, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.PluginDecisions(); ok {
+		_spec.SetField(order.FieldPluginDecisions, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedPluginDecisions(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, order.FieldPluginDecisions, value)
+		})
+	}
+	if _u.mutation.PluginDecisionsCleared() {
+		_spec.ClearField(order.FieldPluginDecisions, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.IdempotencyKey(); ok {
 		_spec.SetField(order.FieldIdempotencyKey, field.TypeString, value)
@@ -2556,6 +2586,24 @@ func (_u *OrderUpdateOne) ClearExtra() *OrderUpdateOne {
 	return _u
 }
 
+// SetPluginDecisions sets the "plugin_decisions" field.
+func (_u *OrderUpdateOne) SetPluginDecisions(v []map[string]interface{}) *OrderUpdateOne {
+	_u.mutation.SetPluginDecisions(v)
+	return _u
+}
+
+// AppendPluginDecisions appends value to the "plugin_decisions" field.
+func (_u *OrderUpdateOne) AppendPluginDecisions(v []map[string]interface{}) *OrderUpdateOne {
+	_u.mutation.AppendPluginDecisions(v)
+	return _u
+}
+
+// ClearPluginDecisions clears the value of the "plugin_decisions" field.
+func (_u *OrderUpdateOne) ClearPluginDecisions() *OrderUpdateOne {
+	_u.mutation.ClearPluginDecisions()
+	return _u
+}
+
 // SetIdempotencyKey sets the "idempotency_key" field.
 func (_u *OrderUpdateOne) SetIdempotencyKey(v string) *OrderUpdateOne {
 	_u.mutation.SetIdempotencyKey(v)
@@ -3323,6 +3371,17 @@ func (_u *OrderUpdateOne) sqlSave(ctx context.Context) (_node *Order, err error)
 	}
 	if _u.mutation.ExtraCleared() {
 		_spec.ClearField(order.FieldExtra, field.TypeJSON)
+	}
+	if value, ok := _u.mutation.PluginDecisions(); ok {
+		_spec.SetField(order.FieldPluginDecisions, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedPluginDecisions(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, order.FieldPluginDecisions, value)
+		})
+	}
+	if _u.mutation.PluginDecisionsCleared() {
+		_spec.ClearField(order.FieldPluginDecisions, field.TypeJSON)
 	}
 	if value, ok := _u.mutation.IdempotencyKey(); ok {
 		_spec.SetField(order.FieldIdempotencyKey, field.TypeString, value)

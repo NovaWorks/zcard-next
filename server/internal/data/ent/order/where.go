@@ -2155,6 +2155,16 @@ func ExtraNotNil() predicate.Order {
 	return predicate.Order(sql.FieldNotNull(FieldExtra))
 }
 
+// PluginDecisionsIsNil applies the IsNil predicate on the "plugin_decisions" field.
+func PluginDecisionsIsNil() predicate.Order {
+	return predicate.Order(sql.FieldIsNull(FieldPluginDecisions))
+}
+
+// PluginDecisionsNotNil applies the NotNil predicate on the "plugin_decisions" field.
+func PluginDecisionsNotNil() predicate.Order {
+	return predicate.Order(sql.FieldNotNull(FieldPluginDecisions))
+}
+
 // IdempotencyKeyEQ applies the EQ predicate on the "idempotency_key" field.
 func IdempotencyKeyEQ(v string) predicate.Order {
 	return predicate.Order(sql.FieldEQ(FieldIdempotencyKey, v))

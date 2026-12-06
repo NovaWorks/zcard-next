@@ -2,12 +2,12 @@ package data
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"sort"
 	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pluginrequirement"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/product"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/db"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
@@ -26,7 +26,7 @@ func LockPurchaseProducts(ctx context.Context, d *Data, subsite uint64, ids []ui
 			continue
 		}
 		if d.Dialect == db.SQLite {
-			if _, err := c.Product.Update().Where(product.ID(id), product.SubsiteID(subsite)).AddLockVersion(0).Save(ctx); err != nil {
+			if _, err := c.Product.Update().Where(product.ID(id), product.SubsiteID(subsite)).AddPluginRuleRevision(0).Save(ctx); err != nil {
 				return err
 			}
 		}
@@ -41,13 +41,18 @@ func LockPurchaseProducts(ctx context.Context, d *Data, subsite uint64, ids []ui
 	return nil
 }
 
+// HasPurchaseRequirements 判断商品是否存在必需的插件门禁；缺失注入时只有可靠读到“无要求”才允许走旧路径。
+func HasPurchaseRequirements(ctx context.Context, d *Data, subsite uint64, ids []uint64) (bool, error) {
+	return Client(ctx, d).PluginRequirement.Query().Where(pluginrequirement.SubsiteID(subsite), pluginrequirement.ProductIDIn(ids...), pluginrequirement.Required(true)).Exist(ctx)
+}
+
 func PurchaseRetry(ctx context.Context, d *Data, fn func(context.Context) error) error {
 	if _, nested := ctx.Value(txKey{}).(*ent.Tx); nested {
-		return fn(ctx)
+		return PurchaseTx(ctx, d, fn)
 	}
 	var err error
 	for attempt := 0; attempt < 3; attempt++ {
-		if err = purchaseTx(ctx, d, fn); err == nil || !purchaseRetryable(err) {
+		if err = PurchaseTx(ctx, d, fn); err == nil || !purchaseRetryable(err) {
 			return err
 		}
 		if attempt < 2 {
@@ -76,22 +81,4 @@ func purchaseRetryable(err error) bool {
 		return sq.Code()&255 == 5 || sq.Code()&255 == 6
 	}
 	return false
-}
-
-// purchaseTx uses a consistent snapshot after acquiring product admission locks.
-func purchaseTx(ctx context.Context, d *Data, fn func(context.Context) error) error {
-	opts := &sql.TxOptions{Isolation: sql.LevelRepeatableRead}
-	if d.Dialect == db.SQLite {
-		opts.Isolation = sql.LevelDefault
-	}
-	tx, err := d.Client.BeginTx(ctx, opts)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	ctx = context.WithValue(ctx, txKey{}, tx)
-	if err = fn(ctx); err != nil {
-		return err
-	}
-	return tx.Commit()
 }
