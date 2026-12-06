@@ -50,6 +50,8 @@ security:
   # 四把钥匙解耦（§4.11.6）：生产经 env 注入（ZCARD_JWT_ADMIN_KEY / ZCARD_JWT_USER_KEY
   # / ZCARD_CARD_KEY / ZCARD_DATA_KEY），此处仅作兜底；密钥永不进 DB/日志/git。
   # card_key / data_key 为 32 字节 hex（64 个字符）。
+  # data_key 同时用于签发插件前台的匿名访客标识（X-Zcard-Visitor）。开发环境不配置时每次启动换一把
+  # 临时密钥：已签发的访客标识随之失效，插件聊天窗等前台功能会按新访客重新开始（前台自动重新签发）。
   jwt_admin_key: ""
   jwt_user_key: ""
   card_key: ""

@@ -265,6 +265,10 @@ func NewHTTPServer(
 	pluginAdminSvc.RegisterImport(srv)
 	pluginAdminSvc.RegisterDrivers(srv)
 	pluginAdminSvc.RegisterSettings(srv)
+	// 插件接口、访客标识、界面清单与 /plugin-ui/ 托管：前台与回调路由不挂 JWT（webhook 由插件自己验签，
+	// 前台接口凭访客标识）；/api/v1/admin/plugins/ui 须先于生成的 /plugins/{plugin_id}，/plugin-ui/ 须先于 SPA 兜底。
+	pluginAdminSvc.RegisterRoutes(srv)
+	pluginAdminSvc.RegisterUI(srv)
 	adminv1.RegisterAdminPluginServiceHTTPServer(srv, pluginAdminSvc)
 	adminv1.RegisterAdminResellerServiceHTTPServer(srv, resellerAdminSvc)
 	storefrontv1.RegisterStoreUserServiceHTTPServer(srv, userStoreSvc)
@@ -429,7 +433,7 @@ func corsFilter(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,PATCH,OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Authorization,Content-Type,X-Requested-With,Accept-Language,Idempotency-Key,X-Order-Access-Token")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization,Content-Type,X-Requested-With,Accept-Language,Idempotency-Key,X-Order-Access-Token,X-Zcard-Visitor")
 		w.Header().Set("Access-Control-Max-Age", "86400")
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(http.StatusOK)

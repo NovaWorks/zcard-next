@@ -121,7 +121,7 @@ func (s *AdminSettingsService) runtime(ctx context.Context) (*theme.Runtime, err
 func (s *AdminSettingsService) ThemeMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		for _, prefix := range []string{"/api", "/assets", "/templates", "/uploads", "/health", "/install", "/payments"} {
+		for _, prefix := range []string{"/api", "/assets", "/templates", "/uploads", "/health", "/install", "/payments", "/plugin-ui"} {
 			if p == prefix || strings.HasPrefix(p, prefix+"/") {
 				next.ServeHTTP(w, r)
 				return

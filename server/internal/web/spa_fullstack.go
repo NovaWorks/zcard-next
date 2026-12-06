@@ -193,7 +193,7 @@ func (h *Handler) serveIndex(w http.ResponseWriter, r *http.Request) {
 }
 
 func themePagePath(p string) bool {
-	for _, prefix := range []string{"/api", "/uploads", "/health", "/payments", "/install", "/templates", "/assets"} {
+	for _, prefix := range []string{"/api", "/uploads", "/health", "/payments", "/install", "/templates", "/assets", "/plugin-ui"} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return false
 		}

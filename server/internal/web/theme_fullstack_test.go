@@ -74,3 +74,12 @@ func TestResponsiveThemeRouting(t *testing.T) {
 		t.Fatal("broken active theme did not fall back")
 	}
 }
+
+// /plugin-ui 是宿主保留前缀：已装第三方主题不得截走插件界面文件与加载脚本。
+func TestThemeReservedPrefixes(t *testing.T) {
+	for p, page := range map[string]bool{"/plugin-ui": false, "/plugin-ui/loader.js": false, "/plugin-ui/x/" + strings.Repeat("a", 64) + "/chat/index.html": false, "/plugin-uix": true, "/products": true} {
+		if themePagePath(p) != page {
+			t.Fatalf("themePagePath(%q) = %v", p, !page)
+		}
+	}
+}
