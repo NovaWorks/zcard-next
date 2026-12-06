@@ -106,7 +106,7 @@
 | `bridge.BAD_REQUEST` | 参数类型不对、请求体过大、`query` 值不是字符串 |
 | `bridge.ROUTE_NOT_ALLOWED` | 接口不属于本插件本页面的 `bridge` 接口 |
 | `bridge.BUSY` | 同一页面同时进行的 `call` 超过 16 个 |
-| `bridge.NETWORK` | 网络错误 |
+| `bridge.NETWORK` | 网络错误；后台宿主等待超过 35 秒（服务端请求时限 30 秒）也报此码，message 为“请求超时” |
 | `bridge.BAD_RESPONSE` | 服务端返回的不是 JSON |
 | `bridge.HTTP_{状态码}` | 服务端返回错误但没有 `reason`（如反代返回的 502），例如 `bridge.HTTP_502` |
 

@@ -280,6 +280,19 @@ function pack(name, official) {
     assert.doesNotMatch(supportPage.url(), /login/);
     await supportPage.context().close();
     pass('客服：插件页面可用（通道调用以客服身份执行），没有“设置”入口，读写设置接口 403');
+    // 网关迟迟不回：后台宿主 35 秒超时，插件的 call 收到 bridge.NETWORK（请求超时），不会永远挂起。
+    const hangPage = await open(rootToken);
+    await hangPage.route('**/api/v1/admin/plugins/t7-admin/routes/deny', () => { /* 不回应 */ });
+    await hangPage.goto(base + ADMIN + '/plugin-page/t7-admin/panel');
+    let hangFrame;
+    for (let i = 0; i < 200 && !hangFrame; i++) { hangFrame = hangPage.frames().find(f => f.url().includes('/plugin-ui/t7-admin/')); if (!hangFrame) await hangPage.waitForTimeout(50); }
+    const started = Date.now();
+    await hangFrame.waitForSelector('body[data-done="1"]', { timeout: 60000 });
+    const hangOut = JSON.parse(await hangFrame.locator('#results').innerText());
+    assert.deepEqual([hangOut.deny.ok, hangOut.deny.error.code, hangOut.deny.error.message], [false, 'bridge.NETWORK', '请求超时']);
+    assert.ok(Date.now() - started >= 30000, '应在约 35 秒后超时');
+    await hangPage.context().close();
+    pass('网关不回应：后台宿主 35 秒超时，插件收到 bridge.NETWORK（请求超时）');
     pass('插件接口回 401：服务端按不合规回复拒绝（503）；网关回 401 时插件只收到 UNAUTHORIZED 错误，后台不续期、不登出，下一次请求照常');
 
     assert.equal((await http('/api/v1/admin/plugins/ui', { token: readerToken })).status, 403);

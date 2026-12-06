@@ -14,6 +14,9 @@ export interface BridgeError {
   status?: number;
 }
 
+// 超时：比服务端 30 秒请求时限多 5 秒；超时与网络错误一样报 bridge.NETWORK，不让页面的 call 永远挂起。
+const TIMEOUT_MS = 35_000;
+
 const isHttpProxy = import.meta.env.DEV && import.meta.env.VITE_HTTP_PROXY === "Y";
 const { baseURL } = getServiceBaseURL(import.meta.env, isHttpProxy);
 
@@ -41,10 +44,17 @@ export async function callAdminRoute(
   if (method === "POST") headers["Content-Type"] = "application/json";
   let res: Response, text: string;
   try {
-    res = await fetch(url, { method, headers, body: method === "POST" ? body : undefined, credentials: "same-origin" });
+    res = await fetch(url, {
+      method,
+      headers,
+      body: method === "POST" ? body : undefined,
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
     text = await res.text();
-  } catch {
-    throw { code: "bridge.NETWORK", message: "网络错误" } satisfies BridgeError;
+  } catch (e) {
+    const timeout = e instanceof DOMException && e.name === "TimeoutError";
+    throw { code: "bridge.NETWORK", message: timeout ? "请求超时" : "网络错误" } satisfies BridgeError;
   }
   const out = parse(text, res.status);
   if (res.ok) return out;
