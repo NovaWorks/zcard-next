@@ -214,7 +214,7 @@ function stripInjected(html) {
     let navFrame;
     for (let i = 0; i < 100 && !navFrame; i++) { navFrame = page.frames().find(f => f.url().includes('navigated=1')); if (!navFrame) await page.waitForTimeout(50); }
     assert.ok(navFrame, '跳转后的页面没有加载');
-    await navFrame.waitForSelector('body[data-done="1"]');
+    await navFrame.waitForSelector('body[data-done="1"]', { state: 'attached' }); // 面板已收起，页面不可见
     const staleReply = await navFrame.evaluate(() => Promise.race([
       window.t6.request('call', { route: 'echo', body: { after: 'navigate' } }).then(r => 'answered:' + JSON.stringify(r)),
       window.t6.request('context', {}).then(r => 'answered:' + JSON.stringify(r)),
