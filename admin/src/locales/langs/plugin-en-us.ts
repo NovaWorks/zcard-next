@@ -341,6 +341,7 @@ export default {
   driverImpactUnavailable: "The channel impact is temporarily unavailable.",
   driverImpactManual: "In-flight orders on these channels are no longer queried or updated by callbacks automatically; check them against the upstream and handle them manually.",
   driverListFailed: "Unable to load plugin drivers, so the status of plugin channels is unknown. Refresh and try again",
+  driverSingleProcess: "Plugin channels require single-process deployment (-mode all); the program refuses to start when deployed split into api/worker.",
   driverCredentialRequired: "Required fields are missing: {fields}",
   driverReasonPluginDisabled:
     "Plugin disabled: no more imports, syncs or purchases; submitted orders are still polled",

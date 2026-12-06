@@ -80,7 +80,9 @@ const baseRow = {status:'active',base_url:'https://up.example.com',exchange_rate
    await page.getByText('独角数卡（插件）',{exact:true}).click();
 
    // 3. 按驱动声明渲染凭据表单，内置驱动专用区块不出现
-   await expect(dialog.locator('.n-alert')).toContainText('填写上游后台生成的 API Key 与 API Secret。');
+   // 新建插件渠道时提示需要单进程部署（与驱动说明是两个独立提示）
+   await expect(dialog.locator('.n-alert').filter({hasText:'插件渠道需要单进程部署'})).toBeVisible();
+   await expect(dialog.locator('.n-alert').filter({hasText:'填写上游后台生成的 API Key 与 API Secret。'})).toBeVisible();
    const field = label => dialog.locator('.n-form-item').filter({has:page.locator('.n-form-item-label').getByText(label,{exact:true})});
    await expect(field('API Key').locator('input')).toHaveAttribute('type','text');
    await expect(field('API Secret').locator('input')).toHaveAttribute('type','password');

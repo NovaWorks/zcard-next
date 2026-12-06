@@ -922,6 +922,7 @@ onMounted(loadDrivers);
           />
         </NFormItem>
         <NAlert v-if="pluginFormProblem" type="warning" class="mb-16px">{{ pluginFormProblem }}</NAlert>
+        <NAlert v-if="isPlugin && !editingId" type="warning" class="mb-16px">{{ $t("plugin.driverSingleProcess") }}</NAlert>
         <NAlert v-if="pluginSpec?.instructions" type="info" class="mb-16px">{{ pluginSpec.instructions }}</NAlert>
         <NAlert v-if="form.driver === 'mcy_shop'" type="info" :bordered="false" class="mb-12px">
           上游需启用 OpenApi 插件，地址填写网站根地址。使用上游的对接 ID 和密钥；采购结果无法确认时转人工核对。

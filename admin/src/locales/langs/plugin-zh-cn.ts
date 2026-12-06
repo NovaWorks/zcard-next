@@ -309,6 +309,7 @@ export default {
   driverImpactUnavailable: "渠道影响范围暂时无法获取。",
   driverImpactManual: "这些渠道的在途订单不会再自动查单或接收回调，需人工核对上游订单后处理。",
   driverListFailed: "无法读取插件驱动列表，插件渠道的状态暂不可知，请刷新后重试",
+  driverSingleProcess: "插件渠道需要单进程部署（-mode all）；以 api/worker 拆分部署时程序会拒绝启动。",
   driverCredentialRequired: "请填写必填项：{fields}",
   driverReasonPluginDisabled:
     "插件已停用：不再导入、同步和采购，已提交的订单仍会查单",
