@@ -1,6 +1,8 @@
 package data
 
 import (
+	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 
@@ -22,6 +24,21 @@ func TestNewDataDefaultMaxOpenConns(t *testing.T) {
 			defer cleanup()
 			if got := d.DB.Stats().MaxOpenConnections; got != tc.want {
 				t.Fatalf("MaxOpenConnections = %d, want %d", got, tc.want)
+			}
+			// 空闲连接缺省 5（Go 缺省 2 会让高并发下连接反复重建）：借出 8 个再还回，留下的空闲连接数即上限。
+			var conns []*sql.Conn
+			for i := 0; i < min(8, tc.want); i++ {
+				c, err := d.DB.Conn(context.Background())
+				if err != nil {
+					t.Fatal(err)
+				}
+				conns = append(conns, c)
+			}
+			for _, c := range conns {
+				_ = c.Close()
+			}
+			if idle, want := d.DB.Stats().Idle, min(DefaultMaxIdleConns, tc.want); idle != want {
+				t.Fatalf("空闲连接 = %d, want %d", idle, want)
 			}
 		})
 	}

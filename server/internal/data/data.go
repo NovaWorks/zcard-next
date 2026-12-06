@@ -71,6 +71,11 @@ func entDialect(d db.Dialect) string {
 // 而不是继续向数据库要新连接；需要更多连接的部署请在配置里显式写上。
 const DefaultMaxOpenConns = 20
 
+// DefaultMaxIdleConns 是没写 max_idle_conns 时的空闲连接数，与模板的 5 一致。Go 自己的缺省只有 2：
+// 高并发时用完的连接大多被关掉、马上又新建，连接反复重建（压测里经 Docker 端口转发出现成批 unexpected EOF、
+// invalid connection，下单与驱动随之失败）。
+const DefaultMaxIdleConns = 5
+
 // NewData 打开数据库并装配 ent client（wire provider）。
 func NewData(c *conf.Data) (*Data, func(), error) {
 	if c == nil || c.Database == nil || c.Database.Driver == "" {
@@ -89,9 +94,11 @@ func NewData(c *conf.Data) (*Data, func(), error) {
 		maxOpen = int(n)
 	}
 	handle.SetMaxOpenConns(maxOpen)
+	maxIdle := DefaultMaxIdleConns
 	if n := c.Database.MaxIdleConns; n > 0 {
-		handle.SetMaxIdleConns(int(n))
+		maxIdle = int(n)
 	}
+	handle.SetMaxIdleConns(maxIdle) // 大于 maxOpen 时 database/sql 自动压到 maxOpen
 	drv := entsql.OpenDB(entDialect(d), handle)
 	client := ent.NewClient(ent.Driver(drv))
 
