@@ -357,14 +357,27 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 	}
 	requestHash := orderRequestHash(in)
 	var result *CreateOrderResult
-	err = data.PurchaseRetry(ctx, uc.Data, func(txCtx context.Context) error {
+	// 事务体两路复用：gated=false 为原下单事务（驱动默认隔离，不重试）；
+	// 读到必需插件要求时以哨兵放弃，改用 gated=true 的可重复读购买事务（PurchaseRetry + 门禁）。
+	createTx := func(txCtx context.Context, gated bool) error {
 		client := data.Client(txCtx, uc.Data)
-		// 先锁商品行再做第一次一致性读（含幂等查询），与首条插件规则写入串行。
+		// 商品行排他锁必须是事务第一条语句：要求读取与幂等查询都在锁之后，
+		// MySQL 可重复读的快照才能包含等锁期间提交的首条规则（规则写入持有商品排他锁）。
+		// 原下单事务稍后在 prepareServices 中本就对每个商品做 AddLockVersion(0) 排他锁，
+		// 这里只是按相同顺序（商品 ID 升序）提前获取；用共享锁会在其后升级为排他锁时死锁。
 		if err := data.LockPurchaseProducts(txCtx, uc.Data, in.SubsiteID, productIDs); err != nil {
 			if ent.IsNotFound(err) {
 				return fmt.Errorf("order.PRODUCT_NOT_FOUND")
 			}
 			return err
+		}
+		// 插件门禁：只有可靠读到“无必需要求”才走原下单路径；要求存在但门禁不可用时拒绝。
+		required, err := data.HasPurchaseRequirements(txCtx, uc.Data, in.SubsiteID, productIDs)
+		if err != nil {
+			return fmt.Errorf("PLUGIN_UNAVAILABLE: requirement read failed: %w", err)
+		}
+		if required && !gated {
+			return errPurchaseGated
 		}
 		baseCurrency, err := data.BaseCurrency(txCtx, uc.Data)
 		if err != nil {
@@ -402,12 +415,7 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 		if uc.MemberRate != nil && in.UserID > 0 {
 			memberRate, memberLevelID, memberErr = uc.MemberRate.EffectiveRate(txCtx, in.UserID)
 		}
-		// 插件门禁：只有可靠读到“无必需要求”才走原下单路径；要求存在但门禁不可用时拒绝。
 		var pluginDecisions []map[string]any
-		required, err := data.HasPurchaseRequirements(txCtx, uc.Data, in.SubsiteID, productIDs)
-		if err != nil {
-			return fmt.Errorf("PLUGIN_UNAVAILABLE: requirement read failed: %w", err)
-		}
 		if required {
 			if memberErr != nil {
 				return fmt.Errorf("PLUGIN_UNAVAILABLE: member resolution failed: %w", memberErr)
@@ -1071,7 +1079,11 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 			ExpiresAt:  exp,
 		}
 		return nil
-	})
+	}
+	err = data.Tx(ctx, uc.Data, func(txCtx context.Context) error { return createTx(txCtx, false) })
+	if errors.Is(err, errPurchaseGated) {
+		err = data.PurchaseRetry(ctx, uc.Data, func(txCtx context.Context) error { return createTx(txCtx, true) })
+	}
 	if errors.Is(err, errQuoteRollback) {
 		return result, nil
 	}
@@ -1487,6 +1499,9 @@ func (uc *OrderUsecase) contactScope(ctx context.Context) string {
 	}
 	return "guest"
 }
+
+// errPurchaseGated 表示商品存在必需插件要求，需放弃原事务改走购买门禁事务。
+var errPurchaseGated = errors.New("order: purchase requires plugin gate")
 
 // validatePurchaseItems 拒绝同一商品规格重复成行或数量非法，避免拆行绕过插件按行的数量判定。
 // 仅在涉及必需插件规则时调用；商品行数上限沿用 CreateOrder 原有校验与错误码。

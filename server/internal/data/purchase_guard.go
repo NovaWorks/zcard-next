@@ -41,6 +41,17 @@ func LockPurchaseProducts(ctx context.Context, d *Data, subsite uint64, ids []ui
 	return nil
 }
 
+// HasPurchaseRequirementsLocked 在已持有商品行锁后以锁定读读取必需要求，
+// 可重复读事务中也能看到等锁期间已提交的规则。
+func HasPurchaseRequirementsLocked(ctx context.Context, d *Data, subsite uint64, ids []uint64) (bool, error) {
+	q := Client(ctx, d).PluginRequirement.Query().Where(pluginrequirement.SubsiteID(subsite), pluginrequirement.ProductIDIn(ids...), pluginrequirement.Required(true)).Limit(1)
+	if d.Dialect != db.SQLite {
+		q.ForShare()
+	}
+	rows, err := q.All(ctx)
+	return len(rows) > 0, err
+}
+
 // HasPurchaseRequirements 判断商品是否存在必需的插件门禁；缺失注入时只有可靠读到“无要求”才允许走旧路径。
 func HasPurchaseRequirements(ctx context.Context, d *Data, subsite uint64, ids []uint64) (bool, error) {
 	return Client(ctx, d).PluginRequirement.Query().Where(pluginrequirement.SubsiteID(subsite), pluginrequirement.ProductIDIn(ids...), pluginrequirement.Required(true)).Exist(ctx)

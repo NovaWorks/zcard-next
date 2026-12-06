@@ -163,7 +163,8 @@ func (uc *OrderUsecase) createSocialOrder(ctx context.Context, in CreateOrderInp
 			return fmt.Errorf("order.FORM_INVALID: 服务购买仅支持人民币基础币种")
 		}
 		// 插件门禁：只有可靠读到“无必需要求”才保持原流程；要求存在但门禁不可用时拒绝。
-		required, e := data.HasPurchaseRequirements(ctx, uc.Data, 0, []uint64{p.ID})
+		// 已持有商品排他锁（上方 AddLockVersion），锁定读可看到等锁期间提交的首条规则。
+		required, e := data.HasPurchaseRequirementsLocked(ctx, uc.Data, 0, []uint64{p.ID})
 		if e != nil {
 			return e
 		}
