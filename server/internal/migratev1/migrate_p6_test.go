@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
@@ -129,7 +130,8 @@ func newV1FullSource(t *testing.T) *Source {
 }
 
 func nowUTCStr() string {
-	return "2026-09-07 10:00:00"
+	// 取当前时间：写死的日期过了 90 天窗口后用例会失效（2026-12-06 起即失败）
+	return time.Now().UTC().Add(-time.Hour).Format(time.DateTime)
 }
 
 func fixturePayloadForTest(t *testing.T, name string) string {
