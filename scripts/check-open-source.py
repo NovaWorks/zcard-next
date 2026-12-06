@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Keep marketplace server schemas out of the public instance repository."""
+"""开源红线检查：私有市场代码、商业版 schema、私有脚本与私钥不得进入开源实例仓库。"""
+import os
+import re
 import subprocess
 import sys
 
 PREFIX = "server/internal/data/ent/schema/"
-PRIVATE = {name + suffix + ".go" for name in (
+
+# 商业版/市场私有表的 schema 名（单复数皆禁）。按文件名后缀匹配，沿用 v1.2.144 CI 正则
+# `(tenants|escrow|subscription|license|api_key|api_scope|installed_plugin|plugin_manifest|market_supplier|supplier_rating)s?\.go$`
+# 的语义：`x_escrow.go`、`user_api_keys.go` 这类带前缀的同名表也禁止。
+# 例外：`license` 只禁复数（licenses.go 类），开源已有的 license.go 放行；installed_plugin 是宿主表，放行。
+PRIVATE_SCHEMAS = (
     "tenant", "escrow", "subscription", "api_key", "api_scope",
     "plugin_manifest", "market_supplier", "supplier_rating", "market_plugin",
     "market_version", "market_artifact", "market_catalog", "market_audit",
@@ -12,37 +19,101 @@ PRIVATE = {name + suffix + ".go" for name in (
     "market_customer", "market_customer_session", "market_customer_challenge",
     "market_customer_operation", "market_customer_audit", "market_account_view",
     "market_site", "market_site_challenge", "market_rate_limit",
-) for suffix in ("", "s")} | {"licenses.go"}
+)
+PRIVATE_SCHEMA = re.compile(r"(?:%s)s?\.go$|licenses\.go$" % "|".join(PRIVATE_SCHEMAS))
+
+# 私有目录（前缀匹配）与私有文件（精确匹配）。
+PRIVATE_DIRS = ("market/", "admin/src/views/market-admin/")
+PRIVATE_FILES = {
+    "admin/src/service/api/market-admin.ts",
+    "server/cmd/zcard/private_market.go",
+    "server/internal/server/private_market.go",
+    "scripts/test_plugin_driver_integration.py",  # 计划 P6：从私有仓库运行
+    "scripts/bench_plugin_driver.py",  # 计划 P6：从私有仓库运行
+}
+
+# 任何 PEM 私钥都不得入库。
+PRIVATE_KEY = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+# 豁免（精确路径）：
+# - server/internal/mods/payment/adapter/golden_test.go：v1.2.144 起就在开源仓库里的支付宝 RSA2
+#   golden vector 测试密钥（公开的签名向量，不对应任何真实账户），与插件/市场无关。
+# 运行时生成测试私钥的源码（如 scripts/fixtures/plugin-ui.go 用 pem.Block{Type: "PRIVATE KEY"}
+# 现场生成）不含 PEM 头字面量，不会命中，无需豁免。
+KEY_EXEMPT = {
+    "server/internal/mods/payment/adapter/golden_test.go",
+}
 
 
 def forbidden(path):
     parts = path.split("/")
-    return (path.startswith("market/") or "saas" in parts or "internal/commercial/" in path
-            or path.startswith(PREFIX) and path[len(PREFIX):] in PRIVATE)
+    return ("saas" in parts or "internal/commercial/" in path
+            or path.startswith(PRIVATE_DIRS) or path in PRIVATE_FILES
+            or path.startswith(PREFIX) and PRIVATE_SCHEMA.search(path[len(PREFIX):]) is not None)
+
+
+def has_private_key(path, content):
+    return path not in KEY_EXEMPT and PRIVATE_KEY.search(content) is not None
 
 
 def self_test():
     public = ["license", "installed_plugin", "plugin_data", "plugin_requirement",
-              "plugin_operation", "plugin_rule_level_ref"]
+              "plugin_operation", "plugin_rule_level_ref", "schema_test", "supplier", "order"]
     for name in public:
         assert not forbidden(PREFIX + name + ".go"), name
-    for name in PRIVATE:
-        assert forbidden(PREFIX + name), name
-    for name in ("market/go.mod", "market/web/index.html", "server/internal/commercial/x.go", "saas/x.go", "server/saas/x.go"):
+    for name in PRIVATE_SCHEMAS:
+        for path in (name + ".go", name + "s.go", "x_" + name + ".go", "sub/" + name + ".go"):
+            assert forbidden(PREFIX + path), path
+    # v1.2.144 CI 正则逐项判例（tenants、license 复数、后缀匹配）。
+    for path in ("tenants.go", "escrows.go", "subscriptions.go", "licenses.go", "plugin_licenses.go",
+                 "api_keys.go", "user_api_key.go", "api_scopes.go", "plugin_manifests.go",
+                 "market_suppliers.go", "supplier_ratings.go"):
+        assert forbidden(PREFIX + path), path
+    for path in ("license.go", "installed_plugin.go", "installed_plugins.go"):
+        assert not forbidden(PREFIX + path), path
+    for name in ("market/go.mod", "market/web/index.html", "server/internal/commercial/x.go", "saas/x.go", "server/saas/x.go",
+                 "admin/src/views/market-admin/index.vue", "admin/src/views/market-admin/modules/x.vue",
+                 "admin/src/service/api/market-admin.ts", "server/cmd/zcard/private_market.go",
+                 "server/internal/server/private_market.go", "scripts/test_plugin_driver_integration.py",
+                 "scripts/bench_plugin_driver.py"):
         assert forbidden(name), name
-    assert not forbidden("docs/licenses.go")
-    # 开源侧验收判例：私有市场目录与市场插件表判禁，宿主插件表与开源已有的 license 表放行。
-    for name in ("market/x.go", PREFIX + "market_plugin.go"):
-        assert forbidden(name), name
-    for name in (PREFIX + "installed_plugin.go", PREFIX + "license.go"):
+    for name in ("docs/licenses.go", "admin/src/views/market/index.vue", "admin/src/views/plugin/index.vue",
+                 "server/cmd/zcard/main.go", "scripts/run_plugin_ui.py", "scripts/fixtures/plugin-ui.go",
+                 "server/internal/platform/marketclient/client.go"):
         assert not forbidden(name), name
+    # 私钥内容扫描：样本拼接生成，避免本脚本自身命中。
+    begin, end = b"-----BEGIN ", b" PRIVATE KEY-----"
+    for kind in (b"", b"RSA", b"EC", b"OPENSSH", b"ENCRYPTED"):
+        sample = begin + (kind + end if kind else end[1:]) + b"\nMII...\n"
+        assert has_private_key("scripts/x.go", sample), kind
+        assert not has_private_key("server/internal/mods/payment/adapter/golden_test.go", sample), kind
+    assert not has_private_key("scripts/x.go", begin + b"PUBLIC KEY-----\n")
+    assert not has_private_key("scripts/fixtures/plugin-ui.go", b'pem.Block{Type: "PRIVATE KEY", Bytes: der}')
+
+
+def main():
+    self_test()
+    if "--self-test" in sys.argv:
+        print("open-source guard self-test passed")
+        return
+    files = [p for p in subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"]).decode().split("\0") if p]
+    bad = [p for p in files if forbidden(p)]
+    keys = []
+    for p in files:
+        if not os.path.isfile(p) or os.path.islink(p):
+            continue
+        with open(p, "rb") as f:
+            if has_private_key(p, f.read()):
+                keys.append(p)
+    if bad or keys:
+        msg = []
+        if bad:
+            msg.append("Private marketplace files in public tree:\n" + "\n".join(bad))
+        if keys:
+            msg.append("Private keys in public tree:\n" + "\n".join(keys))
+        sys.exit("\n".join(msg))
+    print("open-source guard passed")
 
 
 if __name__ == "__main__":
-    self_test()
-    if "--self-test" not in sys.argv:
-        files = subprocess.check_output(["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"]).decode().split("\0")
-        bad = [p for p in files if forbidden(p)]
-        if bad:
-            sys.exit("Private marketplace files in public tree:\n" + "\n".join(bad))
-    print("open-source guard passed")
+    main()
