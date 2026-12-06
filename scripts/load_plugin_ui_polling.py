@@ -16,6 +16,8 @@
 
 用法（仓库根目录）：
   python3 scripts/load_plugin_ui_polling.py [--binary <plugintest 构建>] [--seconds 120] [--visitors 200] [--output 目录]
+  判定插件接口打满时下单与驱动不受影响（不写连接池上限，MySQL）：
+  python3 scripts/load_plugin_ui_polling.py --mysql-dsn '<空库 DSN>' --max-open-conns 0 --assert-isolation
 不给 --binary 时自己构建（`go build -tags fullstack,plugintest`）。需要 go、openssl 不需要；不联网，不联系真实 Telegram。
 """
 import argparse
@@ -53,8 +55,10 @@ parser.add_argument("--driver-pause", type=float, default=0.5)
 parser.add_argument("--phases", default="baseline,polling,saturate")
 parser.add_argument("--output", type=Path)
 parser.add_argument("--mysql-dsn", help="可选：用这个空 MySQL 库代替临时 SQLite（Go DSN 写法）")
-parser.add_argument("--max-open-conns", type=int, default=20, help="数据库连接池上限（默认同 config.example.yaml）")
+parser.add_argument("--max-open-conns", type=int, default=20, help="数据库连接池上限（默认同 config.example.yaml）；0 表示配置里不写（用宿主缺省值）")
 parser.add_argument("--max-idle-conns", type=int, default=5)
+parser.add_argument("--assert-isolation", action="store_true",
+                    help="判定模式：每组下单与驱动成功率都必须是 100%%、服务进程存活，否则退出码 1（插件接口流量不得挤占下单）")
 # 内部：轮询子进程
 parser.add_argument("--poll-worker", action="store_true", help=argparse.SUPPRESS)
 parser.add_argument("--port", type=int, help=argparse.SUPPRESS)
@@ -226,7 +230,8 @@ def main():
     i = text.index("    driver: sqlite\n")
     j = text.index("\n", text.index("    source: ", i)) + 1
     database = ("    driver: mysql\n    source: " + json.dumps(args.mysql_dsn) + "\n") if args.mysql_dsn else text[i:j]
-    conf.write_text(text[:i] + database + f"    max_open_conns: {args.max_open_conns}\n    max_idle_conns: {args.max_idle_conns}\n" + text[j:])
+    pool = f"    max_open_conns: {args.max_open_conns}\n    max_idle_conns: {args.max_idle_conns}\n" if args.max_open_conns > 0 else ""
+    conf.write_text(text[:i] + database + pool + text[j:])
     binary = Path(args.binary) if args.binary else root / "zcard"
     if not args.binary:
         subprocess.run(["go", "build", "-tags", "fullstack,plugintest", "-ldflags", "-X main.Version=1.2.144", "-o", str(binary), "./cmd/zcard"], cwd=SERVER, check=True)
@@ -324,7 +329,8 @@ def main():
                 text = (out / "server.log").read_text(errors="replace")
                 return {"driver_call_failed": text.count("plugin driver call failed"), "heap_watchdog": text.count("heap watchdog"),
                         "route_call_failed": text.count("plugin route call failed"), "hook_unavailable": text.count("plugin hook unavailable"),
-                        "error_lines": sum(1 for line in text.splitlines() if "level=ERROR" in line or '"level":"ERROR"' in line or "panic" in line)}
+                        "error_lines": sum(1 for line in text.splitlines() if "level=ERROR" in line or '"level":"ERROR"' in line or "panic" in line),
+                        "log_lines": text.count("\n"), "too_many_connections": text.count("Too many connections")}
 
             vfile = out / "visitors.json"  # 只含本次运行的访客标识（临时库、随运行作废），供轮询子进程读取
             vfile.write_text(json.dumps(visitors))
@@ -409,8 +415,21 @@ def main():
     # 凭据不能出现在服务日志里（与端到端用例一致）
     text = (out / "server.log").read_text(errors="replace")
     results["secrets_in_server_log"] = sum(text.count(n) for n in [token, token.split(":")[1], DJ_KEY, DJ_SECRET])
+    problems = []
+    for name, res in results["phases"].items():
+        for kind in ("order", "driver"):
+            if kind in res and res[kind]["success_rate"] != 1:
+                problems.append(f"{name} 组{('下单' if kind == 'order' else '驱动')}成功率 {res[kind]['success_rate']}")
+        if not res.get("server_alive"):
+            problems.append(f"{name} 组结束时服务进程不在")
+    results["isolation_problems"] = problems
     (out / "results.json").write_text(json.dumps(results, ensure_ascii=False, indent=2))
     print("结果:", out / "results.json", flush=True)
+    if args.assert_isolation:
+        if problems:
+            print("FAIL 插件接口流量挤占了下单或驱动:", "；".join(problems), flush=True)
+            raise SystemExit(1)
+        print("PASS 每组下单与驱动成功率 100%", flush=True)
 
 
 def poll_worker():
