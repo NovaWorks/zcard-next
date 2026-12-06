@@ -326,14 +326,17 @@ function inject(p, entry) {
       (slots[slot] = slots[slot] || []).push({ pluginId: p.plugin_id, render: render, boxes: new WeakMap() });
       schedule();
     },
-    // 以当前登录者身份调用宿主接口（同源路径）。
+    // 以当前登录者身份调用宿主接口（同源路径）。按浏览器的解析结果判断来源：'/\\evil.com'、'/\t/evil.com'
+    // 这类写法字面上以单个 / 开头，解析后却是别的站点，不能只看开头字符（会把会员令牌带到外站）。
     api: function (path, init) {
-      if (typeof path !== 'string' || path.charAt(0) !== '/' || path.charAt(1) === '/') return Promise.reject(new Error('只允许同源路径'));
+      var url = null;
+      try { if (typeof path === 'string' && path.charAt(0) === '/') url = new URL(path, location.href); } catch (e) { url = null; }
+      if (!url || url.origin !== location.origin) return Promise.reject(new Error('只允许同源路径'));
       init = init || {};
       var headers = new Headers(init.headers || {});
       var token = memberToken();
       if (token && !headers.has('Authorization')) headers.set('Authorization', 'Bearer ' + token);
-      return fetch(path, Object.assign({}, init, { headers: headers, credentials: 'same-origin' }));
+      return fetch(url.href, Object.assign({}, init, { headers: headers, credentials: 'same-origin' }));
     },
     // 调用本插件的前台接口。
     call: function (route, body) {

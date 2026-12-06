@@ -237,6 +237,11 @@ function stripInjected(html) {
     assert.equal(await marker.textContent(), `T6_INJECT_MARKER product=${products[0].id}`);
     await page.waitForFunction(() => document.querySelector('.t6-inject-marker').hasAttribute('data-call'));
     assert.deepEqual(JSON.parse(await marker.getAttribute('data-call')), { hello: 'slot', kind: 'visitor' });
+    // 终审 F3：host.api 按解析后的来源判断，'/\\evil'、'//evil'、'/\t/evil'、绝对外站地址都被拒绝且不发请求。
+    await page.waitForFunction(() => document.querySelector('.t6-inject-marker').hasAttribute('data-api'));
+    assert.deepEqual(JSON.parse(await marker.getAttribute('data-api')), ['rejected', 'rejected', 'rejected', 'rejected', 'same:200']);
+    assert.ok(!requests.some(q => q.url.hostname === 'evil.invalid'), '注入模块经 host.api 向外站发出了请求');
+    pass('host.api 同源检查：反斜杠、双斜杠、制表符、绝对外站四种写法都被拒绝且没有发出请求，本站路径照常');
     const bad = page.locator('[data-zcard-slot="storefront.product.after-buy"] [data-zcard-plugin="t6-inject-bad"]');
     await bad.waitFor({ state: 'attached' });
     assert.equal(await bad.getAttribute('data-zcard-error'), '');
