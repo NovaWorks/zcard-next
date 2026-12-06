@@ -321,6 +321,41 @@ func TestRecordStoreExpiry(t *testing.T) {
 	})
 }
 
+// 过期清理：某一组（插件+分站）出错时记日志、继续清理其余组，并汇总返回错误（Task 2 遗留）。
+func TestRecordSweepContinuesPastFailingGroup(t *testing.T) {
+	eachDriverDatabase(t, func(t *testing.T, d *data.Data, ctx context.Context, _ string) {
+		s := NewRecordStore(d)
+		good := uniqueDriverID("rec-sw")
+		past := time.Now().Add(-time.Hour)
+		for _, sub := range []uint64{0, 7} {
+			mustPut(t, ctx, s, good, sub, Record{Collection: "c", Key: "a", Payload: json.RawMessage(`1`), ExpiresAt: &past})
+		}
+		// 绕过存储直接写进库、没有用量行的过期行（用量对不上，只可能来自被改坏的库）：这一组扣减用量时失败。
+		// ID 以大写开头，按插件 ID 排序时排在最前，证明出错之后还会继续清理后面的组。
+		bad := "Bad_" + good
+		d.Client.PluginRecord.Create().SetPluginID(bad).SetSubsiteID(0).SetCollection("c").SetRecordKey("x").SetPayload([]byte("1")).SetExpiresAt(past.UTC()).ExecX(ctx)
+		t.Cleanup(func() { d.Client.PluginRecord.Delete().Where(pluginrecord.PluginID(bad)).ExecX(context.Background()) })
+		n, err := s.SweepExpired(ctx, time.Now())
+		if err == nil || !strings.Contains(err.Error(), bad) {
+			t.Fatalf("失败的组应汇总进错误: %v", err)
+		}
+		if n < 2 {
+			t.Fatalf("其余组应照常清理: %d", n)
+		}
+		for _, sub := range []uint64{0, 7} {
+			if r, b := actualUsage(t, ctx, d, good, sub); r != 0 || b != 0 {
+				t.Fatalf("分站 %d 过期记录未清理: %d %d", sub, r, b)
+			}
+			if r, b := recordUsage(t, ctx, d, good, sub); r != 0 || b != 0 {
+				t.Fatalf("分站 %d 用量未扣减: %d %d", sub, r, b)
+			}
+		}
+		if left := d.Client.PluginRecord.Query().Where(pluginrecord.PluginID(bad)).CountX(ctx); left != 1 {
+			t.Fatalf("出错的组被改动: %d", left)
+		}
+	})
+}
+
 func TestRecordStorePurge(t *testing.T) {
 	eachDriverDatabase(t, func(t *testing.T, d *data.Data, ctx context.Context, _ string) {
 		s := NewRecordStore(d)

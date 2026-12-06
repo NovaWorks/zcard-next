@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"time"
@@ -380,6 +381,7 @@ func (m *Manager) startEntitlementSync(initial, interval time.Duration) func() {
 				child, stop := context.WithTimeout(ctx, 65*time.Second)
 				m.retryPendingRecovery(child)
 				m.sweepAccountViews(child)
+				m.sweepExpiredRecords(child)
 				_ = m.syncMarketSafety(child)
 				view, e := m.bindingStatus(child)
 				if e == nil && (view.State == "rotating" || (view.State == "bound" && view.ExpiresAt <= time.Now().Add(7*24*time.Hour).Unix())) {
@@ -398,6 +400,19 @@ func (m *Manager) startEntitlementSync(initial, interval time.Duration) func() {
 		}
 	}()
 	return func() { cancel(); <-done }
+}
+
+// sweepExpiredRecords 清理过期的插件记录（设计第 2 节）；某一组失败只记日志，其余照常清理。
+func (m *Manager) sweepExpiredRecords(ctx context.Context) {
+	if m.records == nil {
+		return
+	}
+	n, err := m.records.SweepExpired(ctx, time.Now())
+	if err != nil {
+		slog.Warn("plugin.record_sweep_failed", "deleted", n, "err", err)
+	} else if n > 0 {
+		slog.Info("plugin.record_sweep", "deleted", n)
+	}
 }
 
 // Return credentials only for the exact configured origin and no uncertain transition.

@@ -295,7 +295,7 @@ func TestMigrateP0P1(t *testing.T) {
 		t.Fatalf("重跑后用户数异常: %d", n)
 	}
 	sn, _ := client.Setting.Query().Count(ctx)
-	if sn != 5 { // site.name + ops.maintenance + trade×2 + v1_legacy×1
+	if sn != 6 { // site.name + ops.maintenance + trade×2 + v1_legacy×1 + 内置角色建好时的 plugin:use 补发标记（authz）
 		t.Fatalf("重跑后 settings 数异常: %d", sn)
 	}
 

@@ -264,6 +264,7 @@ func NewHTTPServer(
 	pluginAdminSvc.RegisterMarketAccount(srv)
 	pluginAdminSvc.RegisterImport(srv)
 	pluginAdminSvc.RegisterDrivers(srv)
+	pluginAdminSvc.RegisterSettings(srv)
 	adminv1.RegisterAdminPluginServiceHTTPServer(srv, pluginAdminSvc)
 	adminv1.RegisterAdminResellerServiceHTTPServer(srv, resellerAdminSvc)
 	storefrontv1.RegisterStoreUserServiceHTTPServer(srv, userStoreSvc)

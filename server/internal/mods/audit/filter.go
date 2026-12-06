@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
@@ -51,8 +52,11 @@ func OpAuditFilter(repo *AuditRepo, signer *authn.Signer, permOf func(op string)
 				next.ServeHTTP(w, r)
 				return
 			}
-			// 请求载荷读取（body 恢复供后续解码）
-			bodyAfter := ReadBodyJSON(r)
+			// 请求载荷读取（body 恢复供后续解码）；插件设置与后台插件接口不读也不记请求体（P7）
+			var bodyAfter map[string]any
+			if !pluginBodyless(r.URL.Path) {
+				bodyAfter = ReadBodyJSON(r)
+			}
 
 			rec := &statusRecorder{ResponseWriter: w, code: http.StatusOK}
 			next.ServeHTTP(rec, r)
@@ -91,6 +95,21 @@ func OpAuditFilter(repo *AuditRepo, signer *authn.Signer, permOf func(op string)
 			go repo.WriteOpLog(context.WithoutCancel(r.Context()), in)
 		})
 	}
+}
+
+// pluginBodyless 报告路径是否为插件设置（/api/v1/admin/plugins/{id}/settings）或后台插件接口
+// （/api/v1/admin/plugins/{id}/routes/{routeId}）：插件自定义的敏感键名不在固定脱敏名单里，
+// 接口请求体内容由插件决定，这两类只审计路径、操作者与结果。
+func pluginBodyless(path string) bool {
+	rest, ok := strings.CutPrefix(path, "/api/v1/admin/plugins/")
+	if !ok {
+		return false
+	}
+	parts := strings.Split(rest, "/")
+	if slices.Contains(parts, "") {
+		return false
+	}
+	return (len(parts) == 2 && parts[1] == "settings") || (len(parts) == 3 && parts[1] == "routes")
 }
 
 // statusRecorder 捕获响应状态码。

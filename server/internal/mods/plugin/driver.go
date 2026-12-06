@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"slices"
 
@@ -114,8 +115,14 @@ func packageGone(ctx context.Context, err error) bool {
 }
 
 // inspectDriver 不持有 coordinator.mu 调用：读安装状态与安装包，只在计算授权时短暂加锁。
-// 驱动与插件接口共用；每次都完整验签读包，界面托管等高频路径须自行按摘要缓存。
+// 驱动与受限运行时的准备用它，每次都完整验签读包。
 func (m *Manager) inspectDriver(ctx context.Context, id string) (driverFacts, port.Artifact, Status, error) {
+	return m.inspect(ctx, id, false)
+}
+
+// inspect 同 inspectDriver；cached 为真时安装包按摘要取缓存（界面清单、界面文件、注入资格、接口声明，P14），
+// 只有第一次读到某个摘要时验签读包。安装状态与授权每次都重新取。
+func (m *Manager) inspect(ctx context.Context, id string, cached bool) (driverFacts, port.Artifact, Status, error) {
 	var f driverFacts
 	var a port.Artifact
 	st, err := m.repo.status(ctx, id)
@@ -128,7 +135,18 @@ func (m *Manager) inspectDriver(ctx context.Context, id string) (driverFacts, po
 	if !f.Installed {
 		return f, a, st, nil
 	}
-	opened, reader, err := m.packages.Open(ctx, st.DesiredDigest)
+	var opened port.Artifact
+	if cached {
+		var pkg *cachedPackage
+		if pkg, err = m.pkgCache.get(ctx, m.packages, id, st.DesiredDigest); err == nil {
+			opened = pkg.artifact
+		}
+	} else {
+		var reader io.ReadCloser
+		if opened, reader, err = m.packages.Open(ctx, st.DesiredDigest); err == nil {
+			_ = reader.Close()
+		}
+	}
 	if err != nil {
 		if e := ctx.Err(); e != nil {
 			return f, a, st, e
@@ -138,7 +156,6 @@ func (m *Manager) inspectDriver(ctx context.Context, id string) (driverFacts, po
 		}
 		return f, a, st, errPackageUnreadable
 	}
-	_ = reader.Close()
 	a = opened
 	f.PackageOK = true
 	f.IdentityOK = a.Manifest.ID == id && sameScopes(st.ApprovedScopes, a.Manifest.Scopes)
@@ -220,6 +237,11 @@ func undeclaredOptional(m pc.Manifest, call pc.Call) bool {
 
 // invokeManifest 先取槽位里运行时的清单（锁内、只读内存），没有时在锁外打开安装包。
 func (m *Manager) invokeManifest(ctx context.Context, id string) (pc.Manifest, error) {
+	return m.manifestFor(ctx, id, false)
+}
+
+// manifestFor 同 invokeManifest；cached 为真时没有槽位就按摘要取缓存的安装包（插件接口用）。
+func (m *Manager) manifestFor(ctx context.Context, id string, cached bool) (pc.Manifest, error) {
 	c := m.coordinator
 	c.mu.Lock()
 	var rt port.PreparedRuntime
@@ -232,7 +254,7 @@ func (m *Manager) invokeManifest(ctx context.Context, id string) (pc.Manifest, e
 	if a, ok := rt.(*artifactRuntime); ok {
 		return a.manifest, nil
 	}
-	f, a, _, err := m.inspectDriver(ctx, id)
+	f, a, _, err := m.inspect(ctx, id, cached)
 	if err != nil {
 		return pc.Manifest{}, err
 	}

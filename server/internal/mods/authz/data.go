@@ -224,7 +224,7 @@ func EnsureBuiltinRoles(ctx context.Context, client *ent.Client) error {
 		"order:read", "order:read_detail",
 		"payment:read", "payment:read_detail",
 		"wallet:read", "wallet:withdraw",
-		"giftcard:read", "license:read", "plugin:read", "reconcile:read",
+		"giftcard:read", "license:read", "plugin:read", PermPluginUse, "reconcile:read",
 		"order:view_delivery",
 		"memberlevel:read",
 		"coupon:read",
@@ -266,6 +266,12 @@ func EnsureBuiltinRoles(ctx context.Context, client *ent.Client) error {
 		case created:
 			if err := syncRolePerms(ctx, client, role.ID, operatorPerms); err != nil {
 				return err
+			}
+			// 新建的运营角色种子已含 plugin:use，记下补发标记，免得管理员去掉后被启动补发加回。
+			if b.code == "operator" {
+				if err := markPluginUseBackfilled(ctx, client); err != nil {
+					return err
+				}
 			}
 		}
 	}

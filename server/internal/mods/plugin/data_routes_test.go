@@ -280,13 +280,13 @@ func TestInvokeRouteStoreAndRoutesOnlyPlugin(t *testing.T) {
 		member := rt.Caller{Kind: rt.CallerMember, VisitorID: "v-9", Member: &rt.Member{ID: 9, Nickname: "小明"}}
 		save := RouteInvocation{Entry: RouteEntryPublic, Caller: member, Method: "POST", Body: json.RawMessage(`{"text":"你好"}`)}
 
-		// 没有接上设置读取时，设置为空。
+		// 还没保存过设置（清单也没有设置字段）时，设置为空。
 		reply, err := m.InvokeRoute(ctx, id, "save", save)
 		if err != nil || reply.Status != 201 || string(reply.Body) != `{"text":"你好","subsite":0,"kind":"member","member":{"id":9,"nickname":"小明"},"greeting":null,"token":null}` {
 			t.Fatalf("%+v %s %v", reply, reply.Body, err)
 		}
 		const token = "secret-token-123"
-		m.settingsReader = func(_ context.Context, pluginID string) (json.RawMessage, []string, error) {
+		m.settingsReader = func(_ context.Context, pluginID string, _ []pc.SettingField) (json.RawMessage, []string, error) {
 			if pluginID != id {
 				t.Errorf("设置读取的插件 %q", pluginID)
 			}
@@ -296,7 +296,7 @@ func TestInvokeRouteStoreAndRoutesOnlyPlugin(t *testing.T) {
 		if err != nil || !strings.Contains(string(reply.Body), `"greeting":"您好","token":"***"`) || strings.Contains(string(reply.Body), token) {
 			t.Fatalf("设置与遮蔽: %s %v", reply.Body, err)
 		}
-		m.settingsReader = func(context.Context, string) (json.RawMessage, []string, error) {
+		m.settingsReader = func(context.Context, string, []pc.SettingField) (json.RawMessage, []string, error) {
 			return nil, nil, errors.New("boom")
 		}
 		if _, err = m.InvokeRoute(ctx, id, "save", save); err == nil {

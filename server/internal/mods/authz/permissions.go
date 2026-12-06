@@ -22,6 +22,13 @@ func init() {
 		Perm{Code: "plugin:manage", Desc: "市场账户与目录", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/MarketAccount_host_challenge", Method: "PUT", Path: "/api/v1/admin/plugins/market/site-challenge"},
 		Perm{Code: "plugin:read", Desc: "插件管理：ListPlugins", Domain: "plugin", AdminOnly: false, Op: "zcard.api.admin.v1.AdminPluginService/ListPlugins", Method: "GET", Path: "/api/v1/admin/plugins"},
 		Perm{Code: "supply:read", Desc: "插件渠道驱动列表", Domain: "supply", Op: "zcard.api.admin.v1.AdminPluginService/ListPluginDrivers", Method: "GET", Path: "/api/v1/admin/plugins/drivers"},
+		// 插件后台使用（plugin:use，设计决定 5）：后台插件接口与界面清单的处理器在 Task 5 注册，这里先登记。
+		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/InvokePluginRoute", Method: "GET", Path: "/api/v1/admin/plugins/{pluginId}/routes/{routeId}"},
+		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/InvokePluginRoute", Method: "POST", Path: "/api/v1/admin/plugins/{pluginId}/routes/{routeId}"},
+		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/ListPluginUI", Method: "GET", Path: "/api/v1/admin/plugins/ui"},
+		Perm{Code: PermPluginUse, Desc: "使用插件后台页面与接口", Domain: "plugin", Op: "zcard.api.admin.v1.AdminPluginService/GetPluginSettings", Method: "GET", Path: "/api/v1/admin/plugins/{pluginId}/settings"},
+		Perm{Code: "plugin:configure", Desc: "插件管理：保存插件设置", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/SavePluginSettings", Method: "PUT", Path: "/api/v1/admin/plugins/{pluginId}/settings"},
+		Perm{Code: "plugin:manage", Desc: "插件管理：删除已卸载插件的数据", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/PurgePluginData", Method: "POST", Path: "/api/v1/admin/plugins/{pluginId}/data/purge"},
 		Perm{Code: "plugin:manage", Desc: "插件渠道驱动影响范围", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/GetPluginDriverImpact", Method: "GET", Path: "/api/v1/admin/plugins/{id}/driver-impact"},
 		Perm{Code: "plugin:manage", Desc: "插件市场绑定查询", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/GetMarketBinding", Method: "GET", Path: "/api/v1/admin/plugins/market/binding"},
 		Perm{Code: "plugin:manage", Desc: "插件市场绑定管理", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/UpdateMarketBinding", Method: "POST", Path: "/api/v1/admin/plugins/market/binding"},

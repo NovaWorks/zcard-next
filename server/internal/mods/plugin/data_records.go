@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -317,6 +318,7 @@ func (s *RecordStore) Purge(ctx context.Context, pluginID string) error {
 
 // SweepExpired 删除 now 时已过期的记录并扣减用量，返回删除条数。
 // 按插件+分站分批（每批一个事务、最多 500 条），由插件模块的后台循环定期调用。
+// 某一组出错时记日志、继续清理其余组，最后把各组的错误汇总返回。
 func (s *RecordStore) SweepExpired(ctx context.Context, now time.Time) (int, error) {
 	now = now.UTC()
 	var groups []struct {
@@ -324,36 +326,52 @@ func (s *RecordStore) SweepExpired(ctx context.Context, now time.Time) (int, err
 		SubsiteID uint64 `json:"subsite_id"`
 	}
 	err := data.Client(ctx, s.data).PluginRecord.Query().Where(pluginrecord.ExpiresAtLTE(now)).Unique(true).
+		Order(ent.Asc(pluginrecord.FieldPluginID), ent.Asc(pluginrecord.FieldSubsiteID)).
 		Select(pluginrecord.FieldPluginID, pluginrecord.FieldSubsiteID).Scan(ctx, &groups)
 	if err != nil {
 		return 0, err
 	}
 	total := 0
+	var errs []error
 	for _, g := range groups {
-		for {
-			batch := 0
-			err := s.write(ctx, g.PluginID, g.SubsiteID, func(ctx context.Context, c *ent.Client, _ *ent.PluginRecordUsage) (int64, int64, error) {
-				rows, err := c.PluginRecord.Query().Where(pluginrecord.PluginID(g.PluginID), pluginrecord.SubsiteID(g.SubsiteID), pluginrecord.ExpiresAtLTE(now)).
-					Order(ent.Asc(pluginrecord.FieldID)).Limit(sweepBatch).All(ctx)
-				if err != nil || len(rows) == 0 {
-					return 0, 0, err
-				}
-				ids, size := make([]uint64, len(rows)), int64(0)
-				for i, row := range rows {
-					ids[i], size = row.ID, size+int64(len(row.Payload))
-				}
-				batch = len(rows)
-				_, err = c.PluginRecord.Delete().Where(pluginrecord.IDIn(ids...)).Exec(ctx)
-				return -int64(len(rows)), -size, err
-			})
-			if err != nil {
-				return total, err
+		n, err := s.sweepGroup(ctx, g.PluginID, g.SubsiteID, now)
+		total += n
+		if err != nil {
+			if ctx.Err() != nil {
+				return total, errors.Join(append(errs, err)...)
 			}
-			total += batch
-			if batch < sweepBatch {
-				break
-			}
+			slog.Warn("plugin.record_sweep_group_failed", "plugin_id", g.PluginID, "subsite_id", g.SubsiteID, "err", err)
+			errs = append(errs, fmt.Errorf("plugin %q subsite %d: %w", g.PluginID, g.SubsiteID, err))
 		}
 	}
-	return total, nil
+	return total, errors.Join(errs...)
+}
+
+// sweepGroup 分批清理一组（插件+分站）的过期记录，返回删除条数。
+func (s *RecordStore) sweepGroup(ctx context.Context, pluginID string, subsiteID uint64, now time.Time) (int, error) {
+	total := 0
+	for {
+		batch := 0
+		err := s.write(ctx, pluginID, subsiteID, func(ctx context.Context, c *ent.Client, _ *ent.PluginRecordUsage) (int64, int64, error) {
+			rows, err := c.PluginRecord.Query().Where(pluginrecord.PluginID(pluginID), pluginrecord.SubsiteID(subsiteID), pluginrecord.ExpiresAtLTE(now)).
+				Order(ent.Asc(pluginrecord.FieldID)).Limit(sweepBatch).All(ctx)
+			if err != nil || len(rows) == 0 {
+				return 0, 0, err
+			}
+			ids, size := make([]uint64, len(rows)), int64(0)
+			for i, row := range rows {
+				ids[i], size = row.ID, size+int64(len(row.Payload))
+			}
+			batch = len(rows)
+			_, err = c.PluginRecord.Delete().Where(pluginrecord.IDIn(ids...)).Exec(ctx)
+			return -int64(len(rows)), -size, err
+		})
+		if err != nil {
+			return total, err
+		}
+		total += batch
+		if batch < sweepBatch {
+			return total, nil
+		}
+	}
 }

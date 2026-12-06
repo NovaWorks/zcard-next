@@ -35,6 +35,7 @@ var operatorSeed = map[string]bool{
 	"giftcard:read":       true,
 	"license:read":        true,
 	"plugin:read":         true,
+	"plugin:use":          true, // P6：新装实例随种子授予，老实例启动时补发一次
 	"reconcile:read":      true,
 	"order:view_delivery": true,
 	"memberlevel:read":    true,

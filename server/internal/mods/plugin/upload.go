@@ -94,9 +94,19 @@ func RequestBodyLimit(next http.Handler) http.Handler {
 			limit := int64(pc.MaxJSONBytes)
 			if r.URL.Path == "/api/v1/admin/plugins/import" || r.URL.Path == "/api/v1/admin/plugins/inspect" {
 				limit = pc.MaxArchiveBytes + 3*pc.MaxJSONBytes
+			} else if adminRoutePath(r.URL.Path) {
+				// 后台插件接口按清单最大值放行，处理器再按接口声明的 BodyLimit 收紧。
+				limit = pc.MaxRouteBodyBytes
 			}
 			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// adminRoutePath 报告路径是否为后台插件接口 /api/v1/admin/plugins/{pluginId}/routes/{routeId}。
+func adminRoutePath(path string) bool {
+	rest, ok := strings.CutPrefix(path, "/api/v1/admin/plugins/")
+	parts := strings.Split(rest, "/")
+	return ok && len(parts) == 3 && parts[0] != "" && parts[1] == "routes" && parts[2] != ""
 }

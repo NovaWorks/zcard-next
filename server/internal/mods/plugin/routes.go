@@ -42,13 +42,14 @@ var (
 	ErrRouteCaller = errors.New("plugin route caller not allowed")
 )
 
-// SettingsReader 读取插件当前设置：config 是 JSON 对象（含敏感字段明文，只交给脚本），
-// secrets 是要在日志、出参里遮蔽的敏感值。Task 4b 接上设置存储；未接上时设置为空。
-type SettingsReader func(ctx context.Context, pluginID string) (config json.RawMessage, secrets []string, err error)
+// SettingsReader 读取插件当前设置：fields 是本次调用所用清单声明的设置字段（未保存的字段取默认值），
+// config 是 JSON 对象（含敏感字段明文，只交给脚本），secrets 是要在日志、出参里遮蔽的敏感值。
+// NewManager 接上设置存储（Manager.routeSettings）；为 nil 时设置为空。
+type SettingsReader func(ctx context.Context, pluginID string, fields []pc.SettingField) (config json.RawMessage, secrets []string, err error)
 
 // RouteSpec 返回插件声明的接口（HTTP 层据此取请求体上限）；未安装或未声明时返回 ErrRouteNotFound。
 func (m *Manager) RouteSpec(ctx context.Context, pluginID, routeID string) (pc.Route, error) {
-	manifest, err := m.invokeManifest(ctx, pluginID)
+	manifest, err := m.manifestFor(ctx, pluginID, true)
 	if err != nil {
 		var ce *pc.Error
 		if errors.As(err, &ce) && ce.Detail == reasonNotInstalled {
@@ -83,7 +84,7 @@ func (m *Manager) InvokeRoute(ctx context.Context, pluginID, routeID string, in 
 		// 本切片插件接口只在主站生效；记录存储的分站列为以后分站各自配置留位置。
 		return none, fmt.Errorf("%w: main site only", ErrRouteCaller)
 	}
-	manifest, err := m.invokeManifest(ctx, pluginID)
+	manifest, err := m.manifestFor(ctx, pluginID, true)
 	if err != nil {
 		var ce *pc.Error
 		if errors.As(err, &ce) && ce.Detail == reasonNotInstalled {
@@ -109,7 +110,7 @@ func (m *Manager) InvokeRoute(ctx context.Context, pluginID, routeID string, in 
 		svc.Store = recordStoreAdapter{m.records}
 	}
 	if m.settingsReader != nil {
-		if svc.Config, svc.Secrets, err = m.settingsReader(ctx, pluginID); err != nil {
+		if svc.Config, svc.Secrets, err = m.settingsReader(ctx, pluginID, manifest.Settings); err != nil {
 			return none, err
 		}
 	}
@@ -253,11 +254,11 @@ type InjectEligibility struct {
 	Reason   string `json:"reason"` // Eligible 时为空
 }
 
-// InjectEligibility 每次读包判定注入资格：插件须处于正常状态（停用、授权到期、安全撤销都不注入）、
+// InjectEligibility 判定注入资格：插件须处于正常状态（停用、授权到期、安全撤销都不注入）、
 // 清单声明了注入权限、安装包由本构建内嵌官方档案的分发公钥签发。读包失败按错误返回；
-// 不是官方签名不影响插件的其余能力。每次都完整验签读包，高频路径由调用方按摘要缓存。
+// 不是官方签名不影响插件的其余能力。安装包按摘要缓存（P14），每次只重新取安装状态与授权。
 func (m *Manager) InjectEligibility(ctx context.Context, pluginID string) (InjectEligibility, error) {
-	f, a, _, err := m.inspectDriver(ctx, pluginID)
+	f, a, _, err := m.inspect(ctx, pluginID, true)
 	if err != nil {
 		return InjectEligibility{}, err
 	}

@@ -15,6 +15,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"sync"
 
 	"github.com/NovaWorks/zcard-next/server/internal/mods/plugin/port"
 	pc "github.com/NovaWorks/zcard-next/server/internal/platform/plugincontract"
@@ -55,14 +56,23 @@ type Manager struct {
 	licensing       *licensePolicy
 	bindingBox      *crypto.Box
 	records         *RecordStore // 插件接口的 host.store 后端
-	// settingsReader 给插件接口提供当前设置与敏感值；nil 时设置为空（Task 4b 接上设置存储）。
+	// settingsReader 给插件接口提供当前设置与敏感值；有数据库时接上设置存储（routeSettings），nil 时设置为空。
 	settingsReader SettingsReader
+	// pkgCache 按安装包摘要缓存读包结果（界面清单、界面文件、注入资格、接口声明，P14）。
+	pkgCache *packageCache
+	// settingsMu 串行化设置保存与数据删除（单进程部署）。
+	settingsMu sync.Mutex
+	// settingsCache 按（行 ID，代次）缓存解密后的设置，键是插件 ID。
+	settingsCacheMu sync.Mutex
+	settingsCache   map[string]decodedSettings
 }
 
 func NewManager(repo *Repo, packages port.PackageStore, loader port.RuntimeLoader) *Manager {
-	m := &Manager{repo: repo, packages: packages, loader: loader, coordinator: repo.coordinator}
+	m := &Manager{repo: repo, packages: packages, loader: loader, coordinator: repo.coordinator,
+		pkgCache: newPackageCache(), settingsCache: map[string]decodedSettings{}}
 	if repo.data != nil {
 		m.records = NewRecordStore(repo.data)
+		m.settingsReader = m.routeSettings
 	}
 	repo.coordinator.licenseCheck = m.runtimeLicenseOK
 	repo.coordinator.driverDecision = m.driverDecisionLocked
