@@ -46,7 +46,33 @@ func ProvideFilePackages(c *conf.Data) (*FilePackages, error) {
 		}
 		keys[id] = ed25519.PublicKey(b)
 	}
-	return NewFilePackages(filepath.Join(c.PluginDataDir, "plugins"), keys, pc.CurrentHost(strings.TrimPrefix(BuildVersion, "v"), true))
+	p, err := NewFilePackages(filepath.Join(c.PluginDataDir, "plugins"), keys, pc.CurrentHost(strings.TrimPrefix(BuildVersion, "v"), true))
+	if err != nil {
+		return nil, err
+	}
+	official, err := embeddedDistributionKeys()
+	if err != nil {
+		return nil, err
+	}
+	p.setOfficial(official)
+	return p, nil
+}
+
+// embeddedDistributionKeys 取编译内嵌官方档案的分发公钥；环境变量档案与 plugin_trusted_keys 不在其中。
+func embeddedDistributionKeys() (map[string]ed25519.PublicKey, error) {
+	profile, err := marketprofile.LoadEmbedded()
+	if err != nil || profile == nil {
+		return nil, err
+	}
+	keys := map[string]ed25519.PublicKey{}
+	for id, encoded := range profile.DistributionRoots {
+		b, err := base64.StdEncoding.Strict().DecodeString(encoded)
+		if err != nil || len(b) != ed25519.PublicKeySize {
+			return nil, fmt.Errorf("invalid embedded distribution key")
+		}
+		keys[id] = ed25519.PublicKey(b)
+	}
+	return keys, nil
 }
 func ProvideManager(r *Repo, p *FilePackages, cfg *conf.Data, identity lp.InstanceIdentity, box *crypto.Box) (*Manager, error) {
 	cfg, profile, err := marketConfiguration(cfg)

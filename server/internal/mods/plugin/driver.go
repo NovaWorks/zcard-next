@@ -38,19 +38,32 @@ type DriverView struct {
 	Reason   string        `json:"reason"` // active 时为空
 }
 
-// driverFacts 是判定驱动状态所需的全部事实，由调用方收集；classifyDriver 本身不访问数据库。
+// driverFacts 是判定插件状态所需的全部事实，由调用方收集；判定函数本身不访问数据库。
+// 名字沿用渠道驱动时期，插件接口等其他能力用同一张判定表。
 type driverFacts struct {
 	Installed  bool // 安装过且未卸载
 	Enabled    bool
 	Blocks     []port.BlockReason
 	PackageOK  bool // 安装包能打开
 	IdentityOK bool // 安装包的身份与权限与记录相符
-	IsDriver   bool // 清单声明了 supply.adapter.v1
+	IsDriver   bool // 清单声明了 supply.adapter.v1（只有驱动列表、凭据表单用 classifyDriver 时看）
 	License    pl.Reason
 }
 
-// classifyDriver 按状态判定表给出驱动状态与原因；安全撤销优先于其他一切情形。
+// classifyDriver 是渠道驱动视角的判定：没有声明 supply.adapter.v1 的插件阻断为 not_a_driver。
 func classifyDriver(f driverFacts) (DriverState, string) {
+	return classify(f, f.IsDriver)
+}
+
+// classifyPlugin 不看声明了哪些能力，只按安装、安装包、启停与授权判定；
+// 调用方另行核对本次调用的能力（驱动操作看 supply.adapter.v1，插件接口看清单是否声明了该接口）。
+// 受限（停用、授权到期）时放行哪些调用由租约按调用决定：驱动只放行查单与回调，接口只放行 webhook。
+func classifyPlugin(f driverFacts) (DriverState, string) {
+	return classify(f, true)
+}
+
+// classify 按状态判定表给出状态与原因；安全撤销优先于其他一切情形。capable 为假时阻断为 not_a_driver。
+func classify(f driverFacts, capable bool) (DriverState, string) {
 	switch {
 	case f.License == pl.SafetyRevoked:
 		return DriverBlocked, reasonSecurityRevoked
@@ -62,7 +75,7 @@ func classifyDriver(f driverFacts) (DriverState, string) {
 		return DriverBlocked, reasonIncompatible
 	case slices.Contains(f.Blocks, port.BlockRuntime):
 		return DriverBlocked, reasonRuntimeFault
-	case !f.IsDriver:
+	case !capable:
 		return DriverBlocked, reasonNotADriver
 	case !f.Enabled:
 		return DriverRestricted, reasonPluginDisabled
@@ -101,6 +114,7 @@ func packageGone(ctx context.Context, err error) bool {
 }
 
 // inspectDriver 不持有 coordinator.mu 调用：读安装状态与安装包，只在计算授权时短暂加锁。
+// 驱动与插件接口共用；每次都完整验签读包，界面托管等高频路径须自行按摘要缓存。
 func (m *Manager) inspectDriver(ctx context.Context, id string) (driverFacts, port.Artifact, Status, error) {
 	var f driverFacts
 	var a port.Artifact
@@ -137,13 +151,14 @@ func (m *Manager) inspectDriver(ctx context.Context, id string) (driverFacts, po
 
 // driverDecisionLocked 用运行时自带的清单与内存里的授权状态判定，持有 coordinator.mu 时调用。
 // 运行时是准备成功且已通过安装包校验的，所以安装、包、身份、阻塞原因都按正常处理。
+// 不看能力：能力在取租约前由 Invoke / InvokeRoute 核对，这里只给出正常、受限或阻断。
 func (m *Manager) driverDecisionLocked(rt port.PreparedRuntime, enabled bool) (DriverState, error) {
 	a, ok := rt.(*artifactRuntime)
 	if !ok {
 		return DriverActive, nil // 测试或自定义适配器没有签名清单
 	}
-	state, reason := classifyDriver(driverFacts{Installed: true, Enabled: enabled, PackageOK: true, IdentityOK: true,
-		IsDriver: a.manifest.HasCapability(pc.CapabilitySupplyAdapter), License: m.licenseReason(artifactOf(a))})
+	state, reason := classifyPlugin(driverFacts{Installed: true, Enabled: enabled, PackageOK: true, IdentityOK: true,
+		License: m.licenseReason(artifactOf(a))})
 	return state, driverDenial(state, reason)
 }
 
@@ -157,7 +172,7 @@ func (m *Manager) restrictedRuntime(ctx context.Context, id string, restricted b
 	if err != nil {
 		return nil, 0, false, err
 	}
-	state, reason := classifyDriver(f)
+	state, reason := classifyPlugin(f)
 	if state == DriverBlocked || (state == DriverRestricted && !restricted) {
 		return nil, 0, false, driverDenial(state, reason)
 	}
@@ -221,7 +236,7 @@ func (m *Manager) invokeManifest(ctx context.Context, id string) (pc.Manifest, e
 	if err != nil {
 		return pc.Manifest{}, err
 	}
-	if state, reason := classifyDriver(f); state == DriverBlocked {
+	if state, reason := classifyPlugin(f); state == DriverBlocked {
 		return pc.Manifest{}, driverDenial(state, reason)
 	}
 	return a.Manifest, nil

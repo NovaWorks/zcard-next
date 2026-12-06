@@ -60,10 +60,19 @@ func (c *Coordinator) Acquire(ctx context.Context, id string) (port.RuntimeLease
 // AcquireFor 为一次按能力的调用取租约。持有 mu 期间只做内存判断；需要现场准备受限运行时时，
 // 先放锁准备，再加锁复核代次后发布。发出受限租约前的最后一步总是在锁内重新判定授权。
 func (c *Coordinator) AcquireFor(ctx context.Context, id string, call pc.Call) (port.InvokingLease, error) {
+	l, err := c.acquire(ctx, id, pc.RestrictedOperation(call.Capability, call.Operation))
+	if err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
+// acquire 取一次调用的租约。restricted 表示本次调用在停用、授权到期时仍可放行
+// （驱动的查单与回调、webhook 接口），由调用方按能力与清单算好；租约上会按调用再核对一次。
+func (c *Coordinator) acquire(ctx context.Context, id string, restricted bool) (*lease, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	restricted := pc.RestrictedOperation(call.Capability, call.Operation)
 	c.mu.Lock()
 	l, done, err := c.reuseLocked(id, restricted)
 	c.mu.Unlock()
@@ -112,7 +121,7 @@ func (c *Coordinator) AcquireFor(ctx context.Context, id string, call pc.Call) (
 }
 
 // reuseLocked 尝试用已有运行时发租约；done 为假表示需要走锁外慢路径。
-func (c *Coordinator) reuseLocked(id string, restricted bool) (port.InvokingLease, bool, error) {
+func (c *Coordinator) reuseLocked(id string, restricted bool) (*lease, bool, error) {
 	if slot := c.slots[id]; slot != nil {
 		if c.licenseCheck == nil || c.licenseCheck(slot.runtime) {
 			slot.refs++

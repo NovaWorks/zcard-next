@@ -82,6 +82,8 @@ func TestPackageUIFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// manifest-v3-full.json 声明了注入权限，安装要求官方签名：这里把测试钥匙当作官方钥匙。
+	p.setOfficial(map[string]ed25519.PublicKey{"test-artifact": key.Public().(ed25519.PublicKey)})
 	ctx := context.Background()
 	v3 := readTestdata(t, "manifest-v3-full.json")
 	var doc map[string]any

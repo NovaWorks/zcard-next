@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -81,7 +82,8 @@ func checkRecordScope(pluginID, collection string) error {
 	return nil
 }
 func checkRecordName(field, value string, max int, required bool) error {
-	if (required && value == "") || len(value) > max || !utf8.ValidString(value) {
+	// NUL 一律拒绝：PostgreSQL 的文本列不接受，否则会返回原始驱动错误。
+	if (required && value == "") || len(value) > max || !utf8.ValidString(value) || strings.ContainsRune(value, 0) {
 		return invalidRecord(fmt.Sprintf("%s must be valid text of at most %d bytes", field, max))
 	}
 	return nil

@@ -31,6 +31,19 @@ func Load() (*ma.PublicProfile, error) {
 	}
 	return Parse(raw, true)
 }
+
+// LoadEmbedded 只读编译时内嵌的官方档案，不看环境变量 ZCARD_MARKET_PROFILE；没有内嵌档案时返回 nil。
+// 注入资格只认这里的分发公钥：环境变量档案可以指定信任的钥匙，但不能让本地签的包冒充官方。
+func LoadEmbedded() (*ma.PublicProfile, error) {
+	if EmbeddedBase64 == "" {
+		return nil, nil
+	}
+	raw, err := base64.StdEncoding.Strict().DecodeString(EmbeddedBase64)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read embedded official market profile")
+	}
+	return Parse(raw, true)
+}
 func Parse(raw []byte, official bool) (*ma.PublicProfile, error) {
 	var p ma.PublicProfile
 	if ma.Decode("PublicProfile", raw, &p, ma.MaxRequestBytes) != nil || ma.ValidateProfile(p, official) != nil {

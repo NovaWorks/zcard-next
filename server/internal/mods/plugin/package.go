@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,8 +31,10 @@ var digestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 type FilePackages struct {
 	root string
 	keys map[string]ed25519.PublicKey
-	host pc.Host
-	mu   sync.Mutex
+	// official 是官方钥匙集合，只来自编译内嵌的官方档案（marketprofile.LoadEmbedded）；构造后只读。
+	official map[string]ed25519.PublicKey
+	host     pc.Host
+	mu       sync.Mutex
 }
 
 func NewFilePackages(root string, keys map[string]ed25519.PublicKey, host pc.Host) (*FilePackages, error) {
@@ -55,6 +58,30 @@ func NewFilePackages(root string, keys map[string]ed25519.PublicKey, host pc.Hos
 	}
 	return &FilePackages{root: abs, keys: copied, host: host}, nil
 }
+
+// setOfficial 设置官方钥匙集合，只在构造后、开始服务前调用一次。
+func (s *FilePackages) setOfficial(keys map[string]ed25519.PublicKey) {
+	s.official = make(map[string]ed25519.PublicKey, len(keys))
+	for k, v := range keys {
+		s.official[k] = append(ed25519.PublicKey(nil), v...)
+	}
+}
+
+// officialSigned 报告已验签的安装包是否由官方钥匙签发：钥匙 ID 在官方集合里，且验签用的公钥字节与之相等。
+func (s *FilePackages) officialSigned(d pc.ArtifactDescriptor) bool {
+	o, ok := s.official[d.KeyID]
+	k := s.keys[d.KeyID]
+	return ok && len(k) == ed25519.PublicKeySize && bytes.Equal(o, k)
+}
+
+// officialSignatureRequired 是声明注入权限、却不是官方签名的包安装失败时给管理员看的原因。
+const officialSignatureRequired = "该插件需要官方签名"
+
+// declaresInject 报告清单是否声明了注入权限（前台或后台）。
+func declaresInject(m pc.Manifest) bool {
+	return slices.Contains(m.Scopes, pc.ScopeInjectStorefront) || slices.Contains(m.Scopes, pc.ScopeInjectAdmin)
+}
+
 func digest(raw []byte) string { s := sha256.Sum256(raw); return hex.EncodeToString(s[:]) }
 func contractError(code pc.ErrorCode, detail string) error {
 	return &pc.Error{Code: code, Detail: detail}
@@ -213,6 +240,10 @@ func (s *FilePackages) Stage(ctx context.Context, desc, sig []byte, r io.Reader)
 	a, files, err := s.verify(desc, sig, b)
 	if err != nil {
 		return empty, err
+	}
+	// 安装时判定官方签名；已安装的包在读包时不因此失败，只由 Manager.InjectEligibility 关闭注入。
+	if declaresInject(a.Manifest) && !s.officialSigned(a.Descriptor) {
+		return empty, contractError(pc.Forbidden, officialSignatureRequired)
 	}
 	if err = ctx.Err(); err != nil {
 		return empty, err

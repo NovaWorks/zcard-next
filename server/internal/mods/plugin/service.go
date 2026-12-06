@@ -87,6 +87,9 @@ func apiError(err error) error {
 	case pc.Forbidden:
 		code = 403
 		msg = "权限不足或资源不在当前范围"
+		if ce.Detail == officialSignatureRequired {
+			msg = officialSignatureRequired
+		}
 	case pc.Unavailable:
 		code = 503
 		msg = "插件能力暂不可用"

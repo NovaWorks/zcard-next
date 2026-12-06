@@ -54,10 +54,16 @@ type Manager struct {
 	coordinator     *Coordinator
 	licensing       *licensePolicy
 	bindingBox      *crypto.Box
+	records         *RecordStore // 插件接口的 host.store 后端
+	// settingsReader 给插件接口提供当前设置与敏感值；nil 时设置为空（Task 4b 接上设置存储）。
+	settingsReader SettingsReader
 }
 
 func NewManager(repo *Repo, packages port.PackageStore, loader port.RuntimeLoader) *Manager {
 	m := &Manager{repo: repo, packages: packages, loader: loader, coordinator: repo.coordinator}
+	if repo.data != nil {
+		m.records = NewRecordStore(repo.data)
+	}
 	repo.coordinator.licenseCheck = m.runtimeLicenseOK
 	repo.coordinator.driverDecision = m.driverDecisionLocked
 	repo.coordinator.restrictedSource = m.restrictedRuntime
@@ -198,6 +204,10 @@ func (m *Manager) Operate(ctx context.Context, c Command) (Operation, error) {
 		}
 		if reason := m.licenseReason(a); reason != "" {
 			return fail(contractError(pc.Unavailable, string(reason)))
+		}
+		// 新装与升级再判一次官方签名（包可能是在别的构建里暂存的）；启用、回滚已装过的版本不拦，只失去注入资格。
+		if (c.Action == "import" || c.Action == "upgrade") && declaresInject(a.Manifest) && !m.officialSigned(a) {
+			return fail(contractError(pc.Forbidden, officialSignatureRequired))
 		}
 		if a.Manifest.Entitlement.Mode == "paid" && sha != old.DesiredDigest && !c.ConfirmPaid {
 			return fail(contractError(pc.Forbidden, "explicit paid artifact confirmation required"))

@@ -126,6 +126,8 @@ func TestRecordStoreListOrderAndLimits(t *testing.T) {
 			"payload too large":   {Collection: "c", Key: "k", Payload: json.RawMessage(`"` + strings.Repeat("x", MaxRecordPayload-1) + `"`)},
 			"payload not json":    {Collection: "c", Key: "k", Payload: json.RawMessage(`{`)},
 			"empty key":           {Collection: "c", Payload: json.RawMessage(`{}`)},
+			"NUL in key":          {Collection: "c", Key: "k\x00", Payload: json.RawMessage(`{}`)},
+			"NUL in ref":          {Collection: "c", Key: "k", Ref: "r\x00", Payload: json.RawMessage(`{}`)},
 		} {
 			if err := s.Put(ctx, p, 0, r); !errors.Is(err, ErrRecordInvalid) {
 				t.Fatalf("%s accepted: %v", name, err)
