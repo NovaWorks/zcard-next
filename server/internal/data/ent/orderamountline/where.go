@@ -65,6 +65,11 @@ func ItemID(v uint64) predicate.OrderAmountLine {
 	return predicate.OrderAmountLine(sql.FieldEQ(FieldItemID, v))
 }
 
+// AmountUnits applies equality check predicate on the "amount_units" field. It's identical to AmountUnitsEQ.
+func AmountUnits(v int64) predicate.OrderAmountLine {
+	return predicate.OrderAmountLine(sql.FieldEQ(FieldAmountUnits, v))
+}
+
 // Amount applies equality check predicate on the "amount" field. It's identical to AmountEQ.
 func Amount(v int64) predicate.OrderAmountLine {
 	return predicate.OrderAmountLine(sql.FieldEQ(FieldAmount, v))
@@ -178,6 +183,46 @@ func TypeIn(vs ...Type) predicate.OrderAmountLine {
 // TypeNotIn applies the NotIn predicate on the "type" field.
 func TypeNotIn(vs ...Type) predicate.OrderAmountLine {
 	return predicate.OrderAmountLine(sql.FieldNotIn(FieldType, vs...))
+}
+
+// AmountUnitsEQ applies the EQ predicate on the "amount_units" field.
+func AmountUnitsEQ(v int64) predicate.OrderAmountLine {
+	return predicate.OrderAmountLine(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsNEQ applies the NEQ predicate on the "amount_units" field.
+func AmountUnitsNEQ(v int64) predicate.OrderAmountLine {
+	return predicate.OrderAmountLine(sql.FieldNEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsIn applies the In predicate on the "amount_units" field.
+func AmountUnitsIn(vs ...int64) predicate.OrderAmountLine {
+	return predicate.OrderAmountLine(sql.FieldIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsNotIn applies the NotIn predicate on the "amount_units" field.
+func AmountUnitsNotIn(vs ...int64) predicate.OrderAmountLine {
+	return predicate.OrderAmountLine(sql.FieldNotIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsGT applies the GT predicate on the "amount_units" field.
+func AmountUnitsGT(v int64) predicate.OrderAmountLine {
+	return predicate.OrderAmountLine(sql.FieldGT(FieldAmountUnits, v))
+}
+
+// AmountUnitsGTE applies the GTE predicate on the "amount_units" field.
+func AmountUnitsGTE(v int64) predicate.OrderAmountLine {
+	return predicate.OrderAmountLine(sql.FieldGTE(FieldAmountUnits, v))
+}
+
+// AmountUnitsLT applies the LT predicate on the "amount_units" field.
+func AmountUnitsLT(v int64) predicate.OrderAmountLine {
+	return predicate.OrderAmountLine(sql.FieldLT(FieldAmountUnits, v))
+}
+
+// AmountUnitsLTE applies the LTE predicate on the "amount_units" field.
+func AmountUnitsLTE(v int64) predicate.OrderAmountLine {
+	return predicate.OrderAmountLine(sql.FieldLTE(FieldAmountUnits, v))
 }
 
 // AmountEQ applies the EQ predicate on the "amount" field.

@@ -5,7 +5,7 @@
     <!-- 总览：余额四数 + 等级进度 + 快捷入口 -->
     <div v-if="tab === 'overview'">
       <div class="stat-grid">
-        <div class="card"><div class="muted">{{ $t('可用余额') }}</div><div class="stat-num">{{ formatMoney(balance?.available_cents ?? 0) }}</div></div>
+        <div class="card"><div class="muted">{{ $t('可用余额') }}</div><div class="stat-num">{{ formatBaseExact(balance?.available_amount,balance?.available_cents ?? 0) }}</div></div>
         <div class="card"><div class="muted">{{ $t('冻结中') }}</div><div class="stat-num">{{ formatMoney(balance?.locked_cents ?? 0) }}</div></div>
         <div class="card"><div class="muted">{{ $t('积分') }}</div><div class="stat-num">{{ level?.points ?? balance?.points ?? 0 }}</div><p v-if="Number(level?.points ?? balance?.points ?? 0)<0" class="muted">{{ $t('退款撤回已使用积分，后续获得的积分将先抵扣欠额。') }}</p></div>
         <div class="card"><div class="muted">{{ $t('累计消费') }}</div><div class="stat-num">{{ formatMoney(level?.consumed_cents ?? 0) }}</div></div>
@@ -61,7 +61,7 @@
           <tr v-for="o in orders" :key="o.order_no">
             <td>{{ o.order_no }}</td>
             <td><span :class="statusBadge(o.status)">{{ orderStatusText(o) }}</span><span v-if="o.shipping_status && o.shipping_status!=='none'" class="badge">{{shippingStatus(o.shipping_status)}}</span></td>
-            <td class="price">{{ formatMoney(o.total_cents) }}</td>
+            <td class="price">{{ formatBaseExact(o.total_amount,o.total_cents) }}</td>
             <td><div>{{ o.item_count }} {{ $t('件') }}</div><small>{{ o.product_summary }}</small><div v-if="o.target_link" class="order-target"><span>{{ $t('目标链接') }}：</span><a v-if="orderTargetLink(o.target_link)" :href="orderTargetLink(o.target_link)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ o.target_link }}</a><span v-else>{{ o.target_link }}</span></div><div v-if="o.manual_pending_count && ['paid', 'fulfilling', 'partially_delivered'].includes(o.status)" class="muted">{{ o.manual_pending_count }} {{ $t('项待人工完成') }}</div></td>
             <td class="muted">{{ fmtTime(o.created_at) }}</td>
             <td class="actions">
@@ -88,7 +88,7 @@
           </div>
           <div class="mcard-row">
             <span class="muted">{{ fmtTime(o.created_at) }} · {{ o.item_count }} {{ $t('件') }}</span>
-            <span class="price">{{ formatMoney(o.total_cents) }}</span>
+            <span class="price">{{ formatBaseExact(o.total_amount,o.total_cents) }}</span>
           </div>
           <p style="overflow-wrap:anywhere">{{ o.product_summary }}</p>
           <p v-if="o.target_link" class="order-target"><span>{{ $t('目标链接') }}：</span><a v-if="orderTargetLink(o.target_link)" :href="orderTargetLink(o.target_link)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ o.target_link }}</a><span v-else>{{ o.target_link }}</span></p>
@@ -126,8 +126,8 @@
             <td class="muted">{{ fmtTime(t.created_at) }}</td>
             <td>{{ transactionType(t.type) }}</td>
             <td>{{ t.direction === "in" ? $t('入账') : $t('出账') }}</td>
-            <td :class="t.direction === 'in' ? 'success' : 'error'">{{ formatSignedMoney(transactionAmount(t)) }}</td>
-            <td>{{ formatMoney(t.balance_after_cents) }}</td>
+            <td :class="t.direction === 'in' ? 'success' : 'error'">{{ t.amount!==undefined ? (t.direction==="out"?"-":"+")+formatBaseExact(t.amount,t.amount_cents) : formatSignedMoney(transactionAmount(t)) }}</td>
+            <td>{{ formatBaseExact(t.balance_after,t.balance_after_cents) }}</td>
             <td class="muted"><div>{{ transactionReference(t) }}</div>{{ transactionRemark(t) }}</td>
           </tr>
           <tr v-if="!transactions.length"><td colspan="6" class="muted" style="text-align: center;">{{ $t('暂无流水') }}</td></tr>
@@ -138,11 +138,11 @@
         <div v-for="t in transactions" :key="t.id" class="mcard">
           <div class="mcard-row">
             <span class="mcard-title">{{ transactionType(t.type) }} · {{ t.direction === "in" ? $t('入账') : $t('出账') }}</span>
-            <span :class="t.direction === 'in' ? 'success' : 'error'" style="font-weight: 700;">{{ formatSignedMoney(transactionAmount(t)) }}</span>
+            <span :class="t.direction === 'in' ? 'success' : 'error'" style="font-weight: 700;">{{ t.amount!==undefined ? (t.direction==="out"?"-":"+")+formatBaseExact(t.amount,t.amount_cents) : formatSignedMoney(transactionAmount(t)) }}</span>
           </div>
           <div class="mcard-row">
             <span class="muted">{{ fmtTime(t.created_at) }}</span>
-            <span class="muted">{{ $t('余额') }} {{ formatMoney(t.balance_after_cents) }}</span>
+            <span class="muted">{{ $t('余额') }} {{ formatBaseExact(t.balance_after,t.balance_after_cents) }}</span>
           </div>
           <div class="mcard-row"><span class="muted" style="overflow-wrap: anywhere;">{{ transactionReference(t) }}</span></div>
           <div class="mcard-row" v-if="transactionRemark(t)">
@@ -164,7 +164,7 @@
       <div class="card rc-balance">
         <div>
           <div class="muted rc-label">{{ $t('当前可用余额') }}</div>
-          <div class="rc-balance-num">{{ formatMoney(balance?.available_cents ?? 0) }}</div>
+          <div class="rc-balance-num">{{ formatBaseExact(balance?.available_amount,balance?.available_cents ?? 0) }}</div>
         </div>
         <div class="rc-balance-side muted">
           <span>{{ $t('冻结中') }} {{ formatMoney(balance?.locked_cents ?? 0) }}</span>
@@ -254,7 +254,7 @@
       <div class="card rc-balance">
         <div>
           <div class="muted rc-label">{{ $t('当前可用余额') }}</div>
-          <div class="rc-balance-num">{{ formatMoney(balance?.available_cents ?? 0) }}</div>
+          <div class="rc-balance-num">{{ formatBaseExact(balance?.available_amount,balance?.available_cents ?? 0) }}</div>
         </div>
         <div class="rc-balance-side muted">
           <span>{{ $t('冻结中') }} {{ formatMoney(balance?.locked_cents ?? 0) }}</span>
@@ -330,6 +330,7 @@
 </template>
 
 <script setup lang="ts">
+import {formatBaseExact} from "@/api/client";
 import { uiText, t as $t, localeTag } from '@/i18n';
 import { orderTargetLink } from '@/utils/order-links';
 

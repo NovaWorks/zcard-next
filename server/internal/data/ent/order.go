@@ -56,6 +56,10 @@ type Order struct {
 	ShippingAddress map[string]string `json:"shipping_address,omitempty"`
 	// RequestHash holds the value of the "request_hash" field.
 	RequestHash string `json:"request_hash,omitempty"`
+	// TotalUnits holds the value of the "total_units" field.
+	TotalUnits int64 `json:"total_units,omitempty"`
+	// CostUnits holds the value of the "cost_units" field.
+	CostUnits int64 `json:"cost_units,omitempty"`
 	// 应付总额（分）
 	TotalAmount int64 `json:"total_amount,omitempty"`
 	// 成本快照（分）
@@ -198,7 +202,7 @@ func (*Order) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case order.FieldExchangeRate:
 			values[i] = new(sql.NullFloat64)
-		case order.FieldID, order.FieldSubsiteID, order.FieldVersion, order.FieldSubsiteProfit, order.FieldUserID, order.FieldCommerceVersion, order.FieldShippingAmount, order.FieldTotalAmount, order.FieldCost, order.FieldAmountDisplay, order.FieldParentID, order.FieldEscrowID, order.FieldInviteL1, order.FieldInviteL2, order.FieldInviteL3, order.FieldExpiryAttempts:
+		case order.FieldID, order.FieldSubsiteID, order.FieldVersion, order.FieldSubsiteProfit, order.FieldUserID, order.FieldCommerceVersion, order.FieldShippingAmount, order.FieldTotalUnits, order.FieldCostUnits, order.FieldTotalAmount, order.FieldCost, order.FieldAmountDisplay, order.FieldParentID, order.FieldEscrowID, order.FieldInviteL1, order.FieldInviteL2, order.FieldInviteL3, order.FieldExpiryAttempts:
 			values[i] = new(sql.NullInt64)
 		case order.FieldOrderNo, order.FieldSubsiteDomain, order.FieldGuestContact, order.FieldQueryPasswordHash, order.FieldOrderAccessTokenHash, order.FieldStatus, order.FieldShippingStatus, order.FieldRequestHash, order.FieldBaseCurrency, order.FieldDisplayCurrency, order.FieldPaymentChannel, order.FieldContact, order.FieldClientIP, order.FieldRiskIP, order.FieldIdempotencyKey, order.FieldExpiryReason:
 			values[i] = new(sql.NullString)
@@ -340,6 +344,18 @@ func (_m *Order) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field request_hash", values[i])
 			} else if value.Valid {
 				_m.RequestHash = value.String
+			}
+		case order.FieldTotalUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field total_units", values[i])
+			} else if value.Valid {
+				_m.TotalUnits = value.Int64
+			}
+		case order.FieldCostUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field cost_units", values[i])
+			} else if value.Valid {
+				_m.CostUnits = value.Int64
 			}
 		case order.FieldTotalAmount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -624,6 +640,12 @@ func (_m *Order) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("request_hash=")
 	builder.WriteString(_m.RequestHash)
+	builder.WriteString(", ")
+	builder.WriteString("total_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.TotalUnits))
+	builder.WriteString(", ")
+	builder.WriteString("cost_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CostUnits))
 	builder.WriteString(", ")
 	builder.WriteString("total_amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.TotalAmount))

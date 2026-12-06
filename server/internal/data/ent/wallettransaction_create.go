@@ -40,6 +40,48 @@ func (_c *WalletTransactionCreate) SetType(v string) *WalletTransactionCreate {
 	return _c
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_c *WalletTransactionCreate) SetAmountUnits(v int64) *WalletTransactionCreate {
+	_c.mutation.SetAmountUnits(v)
+	return _c
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_c *WalletTransactionCreate) SetNillableAmountUnits(v *int64) *WalletTransactionCreate {
+	if v != nil {
+		_c.SetAmountUnits(*v)
+	}
+	return _c
+}
+
+// SetBalanceBeforeUnits sets the "balance_before_units" field.
+func (_c *WalletTransactionCreate) SetBalanceBeforeUnits(v int64) *WalletTransactionCreate {
+	_c.mutation.SetBalanceBeforeUnits(v)
+	return _c
+}
+
+// SetNillableBalanceBeforeUnits sets the "balance_before_units" field if the given value is not nil.
+func (_c *WalletTransactionCreate) SetNillableBalanceBeforeUnits(v *int64) *WalletTransactionCreate {
+	if v != nil {
+		_c.SetBalanceBeforeUnits(*v)
+	}
+	return _c
+}
+
+// SetBalanceAfterUnits sets the "balance_after_units" field.
+func (_c *WalletTransactionCreate) SetBalanceAfterUnits(v int64) *WalletTransactionCreate {
+	_c.mutation.SetBalanceAfterUnits(v)
+	return _c
+}
+
+// SetNillableBalanceAfterUnits sets the "balance_after_units" field if the given value is not nil.
+func (_c *WalletTransactionCreate) SetNillableBalanceAfterUnits(v *int64) *WalletTransactionCreate {
+	if v != nil {
+		_c.SetBalanceAfterUnits(*v)
+	}
+	return _c
+}
+
 // SetAmount sets the "amount" field.
 func (_c *WalletTransactionCreate) SetAmount(v int64) *WalletTransactionCreate {
 	_c.mutation.SetAmount(v)
@@ -175,6 +217,18 @@ func (_c *WalletTransactionCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *WalletTransactionCreate) defaults() {
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		v := wallettransaction.DefaultAmountUnits
+		_c.mutation.SetAmountUnits(v)
+	}
+	if _, ok := _c.mutation.BalanceBeforeUnits(); !ok {
+		v := wallettransaction.DefaultBalanceBeforeUnits
+		_c.mutation.SetBalanceBeforeUnits(v)
+	}
+	if _, ok := _c.mutation.BalanceAfterUnits(); !ok {
+		v := wallettransaction.DefaultBalanceAfterUnits
+		_c.mutation.SetBalanceAfterUnits(v)
+	}
 	if _, ok := _c.mutation.Currency(); !ok {
 		v := wallettransaction.DefaultCurrency
 		_c.mutation.SetCurrency(v)
@@ -205,6 +259,15 @@ func (_c *WalletTransactionCreate) check() error {
 		if err := wallettransaction.TypeValidator(v); err != nil {
 			return &ValidationError{Name: "type", err: fmt.Errorf(`ent: validator failed for field "WalletTransaction.type": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		return &ValidationError{Name: "amount_units", err: errors.New(`ent: missing required field "WalletTransaction.amount_units"`)}
+	}
+	if _, ok := _c.mutation.BalanceBeforeUnits(); !ok {
+		return &ValidationError{Name: "balance_before_units", err: errors.New(`ent: missing required field "WalletTransaction.balance_before_units"`)}
+	}
+	if _, ok := _c.mutation.BalanceAfterUnits(); !ok {
+		return &ValidationError{Name: "balance_after_units", err: errors.New(`ent: missing required field "WalletTransaction.balance_after_units"`)}
 	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		return &ValidationError{Name: "amount", err: errors.New(`ent: missing required field "WalletTransaction.amount"`)}
@@ -283,6 +346,18 @@ func (_c *WalletTransactionCreate) createSpec() (*WalletTransaction, *sqlgraph.C
 	if value, ok := _c.mutation.GetType(); ok {
 		_spec.SetField(wallettransaction.FieldType, field.TypeString, value)
 		_node.Type = value
+	}
+	if value, ok := _c.mutation.AmountUnits(); ok {
+		_spec.SetField(wallettransaction.FieldAmountUnits, field.TypeInt64, value)
+		_node.AmountUnits = value
+	}
+	if value, ok := _c.mutation.BalanceBeforeUnits(); ok {
+		_spec.SetField(wallettransaction.FieldBalanceBeforeUnits, field.TypeInt64, value)
+		_node.BalanceBeforeUnits = value
+	}
+	if value, ok := _c.mutation.BalanceAfterUnits(); ok {
+		_spec.SetField(wallettransaction.FieldBalanceAfterUnits, field.TypeInt64, value)
+		_node.BalanceAfterUnits = value
 	}
 	if value, ok := _c.mutation.Amount(); ok {
 		_spec.SetField(wallettransaction.FieldAmount, field.TypeInt64, value)
@@ -411,6 +486,60 @@ func (u *WalletTransactionUpsert) SetType(v string) *WalletTransactionUpsert {
 // UpdateType sets the "type" field to the value that was provided on create.
 func (u *WalletTransactionUpsert) UpdateType() *WalletTransactionUpsert {
 	u.SetExcluded(wallettransaction.FieldType)
+	return u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *WalletTransactionUpsert) SetAmountUnits(v int64) *WalletTransactionUpsert {
+	u.Set(wallettransaction.FieldAmountUnits, v)
+	return u
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *WalletTransactionUpsert) UpdateAmountUnits() *WalletTransactionUpsert {
+	u.SetExcluded(wallettransaction.FieldAmountUnits)
+	return u
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *WalletTransactionUpsert) AddAmountUnits(v int64) *WalletTransactionUpsert {
+	u.Add(wallettransaction.FieldAmountUnits, v)
+	return u
+}
+
+// SetBalanceBeforeUnits sets the "balance_before_units" field.
+func (u *WalletTransactionUpsert) SetBalanceBeforeUnits(v int64) *WalletTransactionUpsert {
+	u.Set(wallettransaction.FieldBalanceBeforeUnits, v)
+	return u
+}
+
+// UpdateBalanceBeforeUnits sets the "balance_before_units" field to the value that was provided on create.
+func (u *WalletTransactionUpsert) UpdateBalanceBeforeUnits() *WalletTransactionUpsert {
+	u.SetExcluded(wallettransaction.FieldBalanceBeforeUnits)
+	return u
+}
+
+// AddBalanceBeforeUnits adds v to the "balance_before_units" field.
+func (u *WalletTransactionUpsert) AddBalanceBeforeUnits(v int64) *WalletTransactionUpsert {
+	u.Add(wallettransaction.FieldBalanceBeforeUnits, v)
+	return u
+}
+
+// SetBalanceAfterUnits sets the "balance_after_units" field.
+func (u *WalletTransactionUpsert) SetBalanceAfterUnits(v int64) *WalletTransactionUpsert {
+	u.Set(wallettransaction.FieldBalanceAfterUnits, v)
+	return u
+}
+
+// UpdateBalanceAfterUnits sets the "balance_after_units" field to the value that was provided on create.
+func (u *WalletTransactionUpsert) UpdateBalanceAfterUnits() *WalletTransactionUpsert {
+	u.SetExcluded(wallettransaction.FieldBalanceAfterUnits)
+	return u
+}
+
+// AddBalanceAfterUnits adds v to the "balance_after_units" field.
+func (u *WalletTransactionUpsert) AddBalanceAfterUnits(v int64) *WalletTransactionUpsert {
+	u.Add(wallettransaction.FieldBalanceAfterUnits, v)
 	return u
 }
 
@@ -655,6 +784,69 @@ func (u *WalletTransactionUpsertOne) SetType(v string) *WalletTransactionUpsertO
 func (u *WalletTransactionUpsertOne) UpdateType() *WalletTransactionUpsertOne {
 	return u.Update(func(s *WalletTransactionUpsert) {
 		s.UpdateType()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *WalletTransactionUpsertOne) SetAmountUnits(v int64) *WalletTransactionUpsertOne {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *WalletTransactionUpsertOne) AddAmountUnits(v int64) *WalletTransactionUpsertOne {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *WalletTransactionUpsertOne) UpdateAmountUnits() *WalletTransactionUpsertOne {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.UpdateAmountUnits()
+	})
+}
+
+// SetBalanceBeforeUnits sets the "balance_before_units" field.
+func (u *WalletTransactionUpsertOne) SetBalanceBeforeUnits(v int64) *WalletTransactionUpsertOne {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.SetBalanceBeforeUnits(v)
+	})
+}
+
+// AddBalanceBeforeUnits adds v to the "balance_before_units" field.
+func (u *WalletTransactionUpsertOne) AddBalanceBeforeUnits(v int64) *WalletTransactionUpsertOne {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.AddBalanceBeforeUnits(v)
+	})
+}
+
+// UpdateBalanceBeforeUnits sets the "balance_before_units" field to the value that was provided on create.
+func (u *WalletTransactionUpsertOne) UpdateBalanceBeforeUnits() *WalletTransactionUpsertOne {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.UpdateBalanceBeforeUnits()
+	})
+}
+
+// SetBalanceAfterUnits sets the "balance_after_units" field.
+func (u *WalletTransactionUpsertOne) SetBalanceAfterUnits(v int64) *WalletTransactionUpsertOne {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.SetBalanceAfterUnits(v)
+	})
+}
+
+// AddBalanceAfterUnits adds v to the "balance_after_units" field.
+func (u *WalletTransactionUpsertOne) AddBalanceAfterUnits(v int64) *WalletTransactionUpsertOne {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.AddBalanceAfterUnits(v)
+	})
+}
+
+// UpdateBalanceAfterUnits sets the "balance_after_units" field to the value that was provided on create.
+func (u *WalletTransactionUpsertOne) UpdateBalanceAfterUnits() *WalletTransactionUpsertOne {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.UpdateBalanceAfterUnits()
 	})
 }
 
@@ -1089,6 +1281,69 @@ func (u *WalletTransactionUpsertBulk) SetType(v string) *WalletTransactionUpsert
 func (u *WalletTransactionUpsertBulk) UpdateType() *WalletTransactionUpsertBulk {
 	return u.Update(func(s *WalletTransactionUpsert) {
 		s.UpdateType()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *WalletTransactionUpsertBulk) SetAmountUnits(v int64) *WalletTransactionUpsertBulk {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *WalletTransactionUpsertBulk) AddAmountUnits(v int64) *WalletTransactionUpsertBulk {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *WalletTransactionUpsertBulk) UpdateAmountUnits() *WalletTransactionUpsertBulk {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.UpdateAmountUnits()
+	})
+}
+
+// SetBalanceBeforeUnits sets the "balance_before_units" field.
+func (u *WalletTransactionUpsertBulk) SetBalanceBeforeUnits(v int64) *WalletTransactionUpsertBulk {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.SetBalanceBeforeUnits(v)
+	})
+}
+
+// AddBalanceBeforeUnits adds v to the "balance_before_units" field.
+func (u *WalletTransactionUpsertBulk) AddBalanceBeforeUnits(v int64) *WalletTransactionUpsertBulk {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.AddBalanceBeforeUnits(v)
+	})
+}
+
+// UpdateBalanceBeforeUnits sets the "balance_before_units" field to the value that was provided on create.
+func (u *WalletTransactionUpsertBulk) UpdateBalanceBeforeUnits() *WalletTransactionUpsertBulk {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.UpdateBalanceBeforeUnits()
+	})
+}
+
+// SetBalanceAfterUnits sets the "balance_after_units" field.
+func (u *WalletTransactionUpsertBulk) SetBalanceAfterUnits(v int64) *WalletTransactionUpsertBulk {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.SetBalanceAfterUnits(v)
+	})
+}
+
+// AddBalanceAfterUnits adds v to the "balance_after_units" field.
+func (u *WalletTransactionUpsertBulk) AddBalanceAfterUnits(v int64) *WalletTransactionUpsertBulk {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.AddBalanceAfterUnits(v)
+	})
+}
+
+// UpdateBalanceAfterUnits sets the "balance_after_units" field to the value that was provided on create.
+func (u *WalletTransactionUpsertBulk) UpdateBalanceAfterUnits() *WalletTransactionUpsertBulk {
+	return u.Update(func(s *WalletTransactionUpsert) {
+		s.UpdateBalanceAfterUnits()
 	})
 }
 

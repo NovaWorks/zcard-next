@@ -541,6 +541,111 @@ func (_u *SocialTaskUpdate) AddCostCents(v int64) *SocialTaskUpdate {
 	return _u
 }
 
+// SetChargedUnits sets the "charged_units" field.
+func (_u *SocialTaskUpdate) SetChargedUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.ResetChargedUnits()
+	_u.mutation.SetChargedUnits(v)
+	return _u
+}
+
+// SetNillableChargedUnits sets the "charged_units" field if the given value is not nil.
+func (_u *SocialTaskUpdate) SetNillableChargedUnits(v *int64) *SocialTaskUpdate {
+	if v != nil {
+		_u.SetChargedUnits(*v)
+	}
+	return _u
+}
+
+// AddChargedUnits adds value to the "charged_units" field.
+func (_u *SocialTaskUpdate) AddChargedUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.AddChargedUnits(v)
+	return _u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_u *SocialTaskUpdate) SetCostUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.ResetCostUnits()
+	_u.mutation.SetCostUnits(v)
+	return _u
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_u *SocialTaskUpdate) SetNillableCostUnits(v *int64) *SocialTaskUpdate {
+	if v != nil {
+		_u.SetCostUnits(*v)
+	}
+	return _u
+}
+
+// AddCostUnits adds value to the "cost_units" field.
+func (_u *SocialTaskUpdate) AddCostUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.AddCostUnits(v)
+	return _u
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (_u *SocialTaskUpdate) SetRefundedUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.ResetRefundedUnits()
+	_u.mutation.SetRefundedUnits(v)
+	return _u
+}
+
+// SetNillableRefundedUnits sets the "refunded_units" field if the given value is not nil.
+func (_u *SocialTaskUpdate) SetNillableRefundedUnits(v *int64) *SocialTaskUpdate {
+	if v != nil {
+		_u.SetRefundedUnits(*v)
+	}
+	return _u
+}
+
+// AddRefundedUnits adds value to the "refunded_units" field.
+func (_u *SocialTaskUpdate) AddRefundedUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.AddRefundedUnits(v)
+	return _u
+}
+
+// SetRetailPaidUnits sets the "retail_paid_units" field.
+func (_u *SocialTaskUpdate) SetRetailPaidUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.ResetRetailPaidUnits()
+	_u.mutation.SetRetailPaidUnits(v)
+	return _u
+}
+
+// SetNillableRetailPaidUnits sets the "retail_paid_units" field if the given value is not nil.
+func (_u *SocialTaskUpdate) SetNillableRetailPaidUnits(v *int64) *SocialTaskUpdate {
+	if v != nil {
+		_u.SetRetailPaidUnits(*v)
+	}
+	return _u
+}
+
+// AddRetailPaidUnits adds value to the "retail_paid_units" field.
+func (_u *SocialTaskUpdate) AddRetailPaidUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.AddRetailPaidUnits(v)
+	return _u
+}
+
+// SetRetailRefundedUnits sets the "retail_refunded_units" field.
+func (_u *SocialTaskUpdate) SetRetailRefundedUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.ResetRetailRefundedUnits()
+	_u.mutation.SetRetailRefundedUnits(v)
+	return _u
+}
+
+// SetNillableRetailRefundedUnits sets the "retail_refunded_units" field if the given value is not nil.
+func (_u *SocialTaskUpdate) SetNillableRetailRefundedUnits(v *int64) *SocialTaskUpdate {
+	if v != nil {
+		_u.SetRetailRefundedUnits(*v)
+	}
+	return _u
+}
+
+// AddRetailRefundedUnits adds value to the "retail_refunded_units" field.
+func (_u *SocialTaskUpdate) AddRetailRefundedUnits(v int64) *SocialTaskUpdate {
+	_u.mutation.AddRetailRefundedUnits(v)
+	return _u
+}
+
 // SetSettlementState sets the "settlement_state" field.
 func (_u *SocialTaskUpdate) SetSettlementState(v string) *SocialTaskUpdate {
 	_u.mutation.SetSettlementState(v)
@@ -991,6 +1096,36 @@ func (_u *SocialTaskUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.AddedCostCents(); ok {
 		_spec.AddField(socialtask.FieldCostCents, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ChargedUnits(); ok {
+		_spec.SetField(socialtask.FieldChargedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedChargedUnits(); ok {
+		_spec.AddField(socialtask.FieldChargedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CostUnits(); ok {
+		_spec.SetField(socialtask.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCostUnits(); ok {
+		_spec.AddField(socialtask.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RefundedUnits(); ok {
+		_spec.SetField(socialtask.FieldRefundedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRefundedUnits(); ok {
+		_spec.AddField(socialtask.FieldRefundedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RetailPaidUnits(); ok {
+		_spec.SetField(socialtask.FieldRetailPaidUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetailPaidUnits(); ok {
+		_spec.AddField(socialtask.FieldRetailPaidUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RetailRefundedUnits(); ok {
+		_spec.SetField(socialtask.FieldRetailRefundedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetailRefundedUnits(); ok {
+		_spec.AddField(socialtask.FieldRetailRefundedUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.SettlementState(); ok {
 		_spec.SetField(socialtask.FieldSettlementState, field.TypeString, value)
@@ -1588,6 +1723,111 @@ func (_u *SocialTaskUpdateOne) AddCostCents(v int64) *SocialTaskUpdateOne {
 	return _u
 }
 
+// SetChargedUnits sets the "charged_units" field.
+func (_u *SocialTaskUpdateOne) SetChargedUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.ResetChargedUnits()
+	_u.mutation.SetChargedUnits(v)
+	return _u
+}
+
+// SetNillableChargedUnits sets the "charged_units" field if the given value is not nil.
+func (_u *SocialTaskUpdateOne) SetNillableChargedUnits(v *int64) *SocialTaskUpdateOne {
+	if v != nil {
+		_u.SetChargedUnits(*v)
+	}
+	return _u
+}
+
+// AddChargedUnits adds value to the "charged_units" field.
+func (_u *SocialTaskUpdateOne) AddChargedUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.AddChargedUnits(v)
+	return _u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_u *SocialTaskUpdateOne) SetCostUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.ResetCostUnits()
+	_u.mutation.SetCostUnits(v)
+	return _u
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_u *SocialTaskUpdateOne) SetNillableCostUnits(v *int64) *SocialTaskUpdateOne {
+	if v != nil {
+		_u.SetCostUnits(*v)
+	}
+	return _u
+}
+
+// AddCostUnits adds value to the "cost_units" field.
+func (_u *SocialTaskUpdateOne) AddCostUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.AddCostUnits(v)
+	return _u
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (_u *SocialTaskUpdateOne) SetRefundedUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.ResetRefundedUnits()
+	_u.mutation.SetRefundedUnits(v)
+	return _u
+}
+
+// SetNillableRefundedUnits sets the "refunded_units" field if the given value is not nil.
+func (_u *SocialTaskUpdateOne) SetNillableRefundedUnits(v *int64) *SocialTaskUpdateOne {
+	if v != nil {
+		_u.SetRefundedUnits(*v)
+	}
+	return _u
+}
+
+// AddRefundedUnits adds value to the "refunded_units" field.
+func (_u *SocialTaskUpdateOne) AddRefundedUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.AddRefundedUnits(v)
+	return _u
+}
+
+// SetRetailPaidUnits sets the "retail_paid_units" field.
+func (_u *SocialTaskUpdateOne) SetRetailPaidUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.ResetRetailPaidUnits()
+	_u.mutation.SetRetailPaidUnits(v)
+	return _u
+}
+
+// SetNillableRetailPaidUnits sets the "retail_paid_units" field if the given value is not nil.
+func (_u *SocialTaskUpdateOne) SetNillableRetailPaidUnits(v *int64) *SocialTaskUpdateOne {
+	if v != nil {
+		_u.SetRetailPaidUnits(*v)
+	}
+	return _u
+}
+
+// AddRetailPaidUnits adds value to the "retail_paid_units" field.
+func (_u *SocialTaskUpdateOne) AddRetailPaidUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.AddRetailPaidUnits(v)
+	return _u
+}
+
+// SetRetailRefundedUnits sets the "retail_refunded_units" field.
+func (_u *SocialTaskUpdateOne) SetRetailRefundedUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.ResetRetailRefundedUnits()
+	_u.mutation.SetRetailRefundedUnits(v)
+	return _u
+}
+
+// SetNillableRetailRefundedUnits sets the "retail_refunded_units" field if the given value is not nil.
+func (_u *SocialTaskUpdateOne) SetNillableRetailRefundedUnits(v *int64) *SocialTaskUpdateOne {
+	if v != nil {
+		_u.SetRetailRefundedUnits(*v)
+	}
+	return _u
+}
+
+// AddRetailRefundedUnits adds value to the "retail_refunded_units" field.
+func (_u *SocialTaskUpdateOne) AddRetailRefundedUnits(v int64) *SocialTaskUpdateOne {
+	_u.mutation.AddRetailRefundedUnits(v)
+	return _u
+}
+
 // SetSettlementState sets the "settlement_state" field.
 func (_u *SocialTaskUpdateOne) SetSettlementState(v string) *SocialTaskUpdateOne {
 	_u.mutation.SetSettlementState(v)
@@ -2068,6 +2308,36 @@ func (_u *SocialTaskUpdateOne) sqlSave(ctx context.Context) (_node *SocialTask, 
 	}
 	if value, ok := _u.mutation.AddedCostCents(); ok {
 		_spec.AddField(socialtask.FieldCostCents, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.ChargedUnits(); ok {
+		_spec.SetField(socialtask.FieldChargedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedChargedUnits(); ok {
+		_spec.AddField(socialtask.FieldChargedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CostUnits(); ok {
+		_spec.SetField(socialtask.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCostUnits(); ok {
+		_spec.AddField(socialtask.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RefundedUnits(); ok {
+		_spec.SetField(socialtask.FieldRefundedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRefundedUnits(); ok {
+		_spec.AddField(socialtask.FieldRefundedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RetailPaidUnits(); ok {
+		_spec.SetField(socialtask.FieldRetailPaidUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetailPaidUnits(); ok {
+		_spec.AddField(socialtask.FieldRetailPaidUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RetailRefundedUnits(); ok {
+		_spec.SetField(socialtask.FieldRetailRefundedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRetailRefundedUnits(); ok {
+		_spec.AddField(socialtask.FieldRetailRefundedUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.SettlementState(); ok {
 		_spec.SetField(socialtask.FieldSettlementState, field.TypeString, value)

@@ -205,6 +205,62 @@ func (_c *OrderItemCreate) SetNillableSkuName(v *string) *OrderItemCreate {
 	return _c
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_c *OrderItemCreate) SetAmountUnits(v int64) *OrderItemCreate {
+	_c.mutation.SetAmountUnits(v)
+	return _c
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_c *OrderItemCreate) SetNillableAmountUnits(v *int64) *OrderItemCreate {
+	if v != nil {
+		_c.SetAmountUnits(*v)
+	}
+	return _c
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_c *OrderItemCreate) SetCostUnits(v int64) *OrderItemCreate {
+	_c.mutation.SetCostUnits(v)
+	return _c
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_c *OrderItemCreate) SetNillableCostUnits(v *int64) *OrderItemCreate {
+	if v != nil {
+		_c.SetCostUnits(*v)
+	}
+	return _c
+}
+
+// SetPaidUnits sets the "paid_units" field.
+func (_c *OrderItemCreate) SetPaidUnits(v int64) *OrderItemCreate {
+	_c.mutation.SetPaidUnits(v)
+	return _c
+}
+
+// SetNillablePaidUnits sets the "paid_units" field if the given value is not nil.
+func (_c *OrderItemCreate) SetNillablePaidUnits(v *int64) *OrderItemCreate {
+	if v != nil {
+		_c.SetPaidUnits(*v)
+	}
+	return _c
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (_c *OrderItemCreate) SetRefundedUnits(v int64) *OrderItemCreate {
+	_c.mutation.SetRefundedUnits(v)
+	return _c
+}
+
+// SetNillableRefundedUnits sets the "refunded_units" field if the given value is not nil.
+func (_c *OrderItemCreate) SetNillableRefundedUnits(v *int64) *OrderItemCreate {
+	if v != nil {
+		_c.SetRefundedUnits(*v)
+	}
+	return _c
+}
+
 // SetUnitPrice sets the "unit_price" field.
 func (_c *OrderItemCreate) SetUnitPrice(v int64) *OrderItemCreate {
 	_c.mutation.SetUnitPrice(v)
@@ -497,6 +553,22 @@ func (_c *OrderItemCreate) defaults() {
 		v := orderitem.DefaultAssignedAdminID
 		_c.mutation.SetAssignedAdminID(v)
 	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		v := orderitem.DefaultAmountUnits
+		_c.mutation.SetAmountUnits(v)
+	}
+	if _, ok := _c.mutation.CostUnits(); !ok {
+		v := orderitem.DefaultCostUnits
+		_c.mutation.SetCostUnits(v)
+	}
+	if _, ok := _c.mutation.PaidUnits(); !ok {
+		v := orderitem.DefaultPaidUnits
+		_c.mutation.SetPaidUnits(v)
+	}
+	if _, ok := _c.mutation.RefundedUnits(); !ok {
+		v := orderitem.DefaultRefundedUnits
+		_c.mutation.SetRefundedUnits(v)
+	}
 	if _, ok := _c.mutation.Cost(); !ok {
 		v := orderitem.DefaultCost
 		_c.mutation.SetCost(v)
@@ -580,6 +652,18 @@ func (_c *OrderItemCreate) check() error {
 		if err := orderitem.SkuNameValidator(v); err != nil {
 			return &ValidationError{Name: "sku_name", err: fmt.Errorf(`ent: validator failed for field "OrderItem.sku_name": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		return &ValidationError{Name: "amount_units", err: errors.New(`ent: missing required field "OrderItem.amount_units"`)}
+	}
+	if _, ok := _c.mutation.CostUnits(); !ok {
+		return &ValidationError{Name: "cost_units", err: errors.New(`ent: missing required field "OrderItem.cost_units"`)}
+	}
+	if _, ok := _c.mutation.PaidUnits(); !ok {
+		return &ValidationError{Name: "paid_units", err: errors.New(`ent: missing required field "OrderItem.paid_units"`)}
+	}
+	if _, ok := _c.mutation.RefundedUnits(); !ok {
+		return &ValidationError{Name: "refunded_units", err: errors.New(`ent: missing required field "OrderItem.refunded_units"`)}
 	}
 	if _, ok := _c.mutation.UnitPrice(); !ok {
 		return &ValidationError{Name: "unit_price", err: errors.New(`ent: missing required field "OrderItem.unit_price"`)}
@@ -738,6 +822,22 @@ func (_c *OrderItemCreate) createSpec() (*OrderItem, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SkuName(); ok {
 		_spec.SetField(orderitem.FieldSkuName, field.TypeString, value)
 		_node.SkuName = value
+	}
+	if value, ok := _c.mutation.AmountUnits(); ok {
+		_spec.SetField(orderitem.FieldAmountUnits, field.TypeInt64, value)
+		_node.AmountUnits = value
+	}
+	if value, ok := _c.mutation.CostUnits(); ok {
+		_spec.SetField(orderitem.FieldCostUnits, field.TypeInt64, value)
+		_node.CostUnits = value
+	}
+	if value, ok := _c.mutation.PaidUnits(); ok {
+		_spec.SetField(orderitem.FieldPaidUnits, field.TypeInt64, value)
+		_node.PaidUnits = value
+	}
+	if value, ok := _c.mutation.RefundedUnits(); ok {
+		_spec.SetField(orderitem.FieldRefundedUnits, field.TypeInt64, value)
+		_node.RefundedUnits = value
 	}
 	if value, ok := _c.mutation.UnitPrice(); ok {
 		_spec.SetField(orderitem.FieldUnitPrice, field.TypeInt64, value)
@@ -1145,6 +1245,78 @@ func (u *OrderItemUpsert) UpdateSkuName() *OrderItemUpsert {
 // ClearSkuName clears the value of the "sku_name" field.
 func (u *OrderItemUpsert) ClearSkuName() *OrderItemUpsert {
 	u.SetNull(orderitem.FieldSkuName)
+	return u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *OrderItemUpsert) SetAmountUnits(v int64) *OrderItemUpsert {
+	u.Set(orderitem.FieldAmountUnits, v)
+	return u
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *OrderItemUpsert) UpdateAmountUnits() *OrderItemUpsert {
+	u.SetExcluded(orderitem.FieldAmountUnits)
+	return u
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *OrderItemUpsert) AddAmountUnits(v int64) *OrderItemUpsert {
+	u.Add(orderitem.FieldAmountUnits, v)
+	return u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *OrderItemUpsert) SetCostUnits(v int64) *OrderItemUpsert {
+	u.Set(orderitem.FieldCostUnits, v)
+	return u
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *OrderItemUpsert) UpdateCostUnits() *OrderItemUpsert {
+	u.SetExcluded(orderitem.FieldCostUnits)
+	return u
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *OrderItemUpsert) AddCostUnits(v int64) *OrderItemUpsert {
+	u.Add(orderitem.FieldCostUnits, v)
+	return u
+}
+
+// SetPaidUnits sets the "paid_units" field.
+func (u *OrderItemUpsert) SetPaidUnits(v int64) *OrderItemUpsert {
+	u.Set(orderitem.FieldPaidUnits, v)
+	return u
+}
+
+// UpdatePaidUnits sets the "paid_units" field to the value that was provided on create.
+func (u *OrderItemUpsert) UpdatePaidUnits() *OrderItemUpsert {
+	u.SetExcluded(orderitem.FieldPaidUnits)
+	return u
+}
+
+// AddPaidUnits adds v to the "paid_units" field.
+func (u *OrderItemUpsert) AddPaidUnits(v int64) *OrderItemUpsert {
+	u.Add(orderitem.FieldPaidUnits, v)
+	return u
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (u *OrderItemUpsert) SetRefundedUnits(v int64) *OrderItemUpsert {
+	u.Set(orderitem.FieldRefundedUnits, v)
+	return u
+}
+
+// UpdateRefundedUnits sets the "refunded_units" field to the value that was provided on create.
+func (u *OrderItemUpsert) UpdateRefundedUnits() *OrderItemUpsert {
+	u.SetExcluded(orderitem.FieldRefundedUnits)
+	return u
+}
+
+// AddRefundedUnits adds v to the "refunded_units" field.
+func (u *OrderItemUpsert) AddRefundedUnits(v int64) *OrderItemUpsert {
+	u.Add(orderitem.FieldRefundedUnits, v)
 	return u
 }
 
@@ -1828,6 +2000,90 @@ func (u *OrderItemUpsertOne) UpdateSkuName() *OrderItemUpsertOne {
 func (u *OrderItemUpsertOne) ClearSkuName() *OrderItemUpsertOne {
 	return u.Update(func(s *OrderItemUpsert) {
 		s.ClearSkuName()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *OrderItemUpsertOne) SetAmountUnits(v int64) *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *OrderItemUpsertOne) AddAmountUnits(v int64) *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *OrderItemUpsertOne) UpdateAmountUnits() *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.UpdateAmountUnits()
+	})
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *OrderItemUpsertOne) SetCostUnits(v int64) *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.SetCostUnits(v)
+	})
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *OrderItemUpsertOne) AddCostUnits(v int64) *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.AddCostUnits(v)
+	})
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *OrderItemUpsertOne) UpdateCostUnits() *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.UpdateCostUnits()
+	})
+}
+
+// SetPaidUnits sets the "paid_units" field.
+func (u *OrderItemUpsertOne) SetPaidUnits(v int64) *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.SetPaidUnits(v)
+	})
+}
+
+// AddPaidUnits adds v to the "paid_units" field.
+func (u *OrderItemUpsertOne) AddPaidUnits(v int64) *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.AddPaidUnits(v)
+	})
+}
+
+// UpdatePaidUnits sets the "paid_units" field to the value that was provided on create.
+func (u *OrderItemUpsertOne) UpdatePaidUnits() *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.UpdatePaidUnits()
+	})
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (u *OrderItemUpsertOne) SetRefundedUnits(v int64) *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.SetRefundedUnits(v)
+	})
+}
+
+// AddRefundedUnits adds v to the "refunded_units" field.
+func (u *OrderItemUpsertOne) AddRefundedUnits(v int64) *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.AddRefundedUnits(v)
+	})
+}
+
+// UpdateRefundedUnits sets the "refunded_units" field to the value that was provided on create.
+func (u *OrderItemUpsertOne) UpdateRefundedUnits() *OrderItemUpsertOne {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.UpdateRefundedUnits()
 	})
 }
 
@@ -2731,6 +2987,90 @@ func (u *OrderItemUpsertBulk) UpdateSkuName() *OrderItemUpsertBulk {
 func (u *OrderItemUpsertBulk) ClearSkuName() *OrderItemUpsertBulk {
 	return u.Update(func(s *OrderItemUpsert) {
 		s.ClearSkuName()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *OrderItemUpsertBulk) SetAmountUnits(v int64) *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *OrderItemUpsertBulk) AddAmountUnits(v int64) *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *OrderItemUpsertBulk) UpdateAmountUnits() *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.UpdateAmountUnits()
+	})
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *OrderItemUpsertBulk) SetCostUnits(v int64) *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.SetCostUnits(v)
+	})
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *OrderItemUpsertBulk) AddCostUnits(v int64) *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.AddCostUnits(v)
+	})
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *OrderItemUpsertBulk) UpdateCostUnits() *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.UpdateCostUnits()
+	})
+}
+
+// SetPaidUnits sets the "paid_units" field.
+func (u *OrderItemUpsertBulk) SetPaidUnits(v int64) *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.SetPaidUnits(v)
+	})
+}
+
+// AddPaidUnits adds v to the "paid_units" field.
+func (u *OrderItemUpsertBulk) AddPaidUnits(v int64) *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.AddPaidUnits(v)
+	})
+}
+
+// UpdatePaidUnits sets the "paid_units" field to the value that was provided on create.
+func (u *OrderItemUpsertBulk) UpdatePaidUnits() *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.UpdatePaidUnits()
+	})
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (u *OrderItemUpsertBulk) SetRefundedUnits(v int64) *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.SetRefundedUnits(v)
+	})
+}
+
+// AddRefundedUnits adds v to the "refunded_units" field.
+func (u *OrderItemUpsertBulk) AddRefundedUnits(v int64) *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.AddRefundedUnits(v)
+	})
+}
+
+// UpdateRefundedUnits sets the "refunded_units" field to the value that was provided on create.
+func (u *OrderItemUpsertBulk) UpdateRefundedUnits() *OrderItemUpsertBulk {
+	return u.Update(func(s *OrderItemUpsert) {
+		s.UpdateRefundedUnits()
 	})
 }
 

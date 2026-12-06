@@ -802,13 +802,16 @@ func (x *GetBalanceRequest) GetUserId() uint64 {
 }
 
 type Balance struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	UserId         uint64                 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	AvailableCents int64                  `protobuf:"varint,2,opt,name=available_cents,json=availableCents,proto3" json:"available_cents,omitempty"`
-	LockedCents    int64                  `protobuf:"varint,3,opt,name=locked_cents,json=lockedCents,proto3" json:"locked_cents,omitempty"`
-	TotalCents     int64                  `protobuf:"varint,4,opt,name=total_cents,json=totalCents,proto3" json:"total_cents,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	UserId          uint64                 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AvailableCents  int64                  `protobuf:"varint,2,opt,name=available_cents,json=availableCents,proto3" json:"available_cents,omitempty"`
+	LockedCents     int64                  `protobuf:"varint,3,opt,name=locked_cents,json=lockedCents,proto3" json:"locked_cents,omitempty"`
+	TotalCents      int64                  `protobuf:"varint,4,opt,name=total_cents,json=totalCents,proto3" json:"total_cents,omitempty"`
+	AvailableAmount string                 `protobuf:"bytes,5,opt,name=available_amount,json=availableAmount,proto3" json:"available_amount,omitempty"`
+	LockedAmount    string                 `protobuf:"bytes,6,opt,name=locked_amount,json=lockedAmount,proto3" json:"locked_amount,omitempty"`
+	TotalAmount     string                 `protobuf:"bytes,7,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Balance) Reset() {
@@ -867,6 +870,27 @@ func (x *Balance) GetTotalCents() int64 {
 		return x.TotalCents
 	}
 	return 0
+}
+
+func (x *Balance) GetAvailableAmount() string {
+	if x != nil {
+		return x.AvailableAmount
+	}
+	return ""
+}
+
+func (x *Balance) GetLockedAmount() string {
+	if x != nil {
+		return x.LockedAmount
+	}
+	return ""
+}
+
+func (x *Balance) GetTotalAmount() string {
+	if x != nil {
+		return x.TotalAmount
+	}
+	return ""
 }
 
 type AdjustRequest struct {
@@ -1168,6 +1192,9 @@ type WalletTx struct {
 	UserId             uint64                 `protobuf:"varint,10,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`                              // 归属用户（全站流水场景展示）
 	Username           string                 `protobuf:"bytes,11,opt,name=username,proto3" json:"username,omitempty"`                                         // 归属用户名（全站流水批量回填，可空）
 	DisplayReference   string                 `protobuf:"bytes,12,opt,name=display_reference,json=displayReference,proto3" json:"display_reference,omitempty"` // 展示用业务单号，reference 保留原始幂等键
+	Amount             string                 `protobuf:"bytes,13,opt,name=amount,proto3" json:"amount,omitempty"`
+	BalanceBefore      string                 `protobuf:"bytes,14,opt,name=balance_before,json=balanceBefore,proto3" json:"balance_before,omitempty"`
+	BalanceAfter       string                 `protobuf:"bytes,15,opt,name=balance_after,json=balanceAfter,proto3" json:"balance_after,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -1286,6 +1313,27 @@ func (x *WalletTx) GetDisplayReference() string {
 	return ""
 }
 
+func (x *WalletTx) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
+func (x *WalletTx) GetBalanceBefore() string {
+	if x != nil {
+		return x.BalanceBefore
+	}
+	return ""
+}
+
+func (x *WalletTx) GetBalanceAfter() string {
+	if x != nil {
+		return x.BalanceAfter
+	}
+	return ""
+}
+
 var File_admin_v1_wallet_proto protoreflect.FileDescriptor
 
 const file_admin_v1_wallet_proto_rawDesc = "" +
@@ -1351,13 +1399,16 @@ const file_admin_v1_wallet_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\x12\x18\n" +
 	"\areceipt\x18\x02 \x01(\tR\areceipt\"1\n" +
 	"\x11GetBalanceRequest\x12\x1c\n" +
-	"\auser_id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x06userId\"\x8f\x01\n" +
+	"\auser_id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x06userId\"\x82\x02\n" +
 	"\aBalance\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\x04R\x06userId\x12'\n" +
 	"\x0favailable_cents\x18\x02 \x01(\x03R\x0eavailableCents\x12!\n" +
 	"\flocked_cents\x18\x03 \x01(\x03R\vlockedCents\x12\x1f\n" +
 	"\vtotal_cents\x18\x04 \x01(\x03R\n" +
-	"totalCents\"r\n" +
+	"totalCents\x12)\n" +
+	"\x10available_amount\x18\x05 \x01(\tR\x0favailableAmount\x12#\n" +
+	"\rlocked_amount\x18\x06 \x01(\tR\flockedAmount\x12!\n" +
+	"\ftotal_amount\x18\a \x01(\tR\vtotalAmount\"r\n" +
 	"\rAdjustRequest\x12\x1c\n" +
 	"\auser_id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x06userId\x12&\n" +
 	"\famount_cents\x18\x02 \x01(\x03B\x03\xe0A\x02R\vamountCents\x12\x1b\n" +
@@ -1375,7 +1426,7 @@ const file_admin_v1_wallet_proto_rawDesc = "" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"k\n" +
 	"\x11ListWalletTxReply\x12@\n" +
 	"\ftransactions\x18\x01 \x03(\v2\x1c.zcard.api.admin.v1.WalletTxR\ftransactions\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\"\x88\x03\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\xec\x03\n" +
 	"\bWalletTx\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1c\n" +
 	"\tdirection\x18\x02 \x01(\tR\tdirection\x12\x12\n" +
@@ -1390,7 +1441,10 @@ const file_admin_v1_wallet_proto_rawDesc = "" +
 	"\auser_id\x18\n" +
 	" \x01(\x04R\x06userId\x12\x1a\n" +
 	"\busername\x18\v \x01(\tR\busername\x12+\n" +
-	"\x11display_reference\x18\f \x01(\tR\x10displayReference2\xe4\v\n" +
+	"\x11display_reference\x18\f \x01(\tR\x10displayReference\x12\x16\n" +
+	"\x06amount\x18\r \x01(\tR\x06amount\x12%\n" +
+	"\x0ebalance_before\x18\x0e \x01(\tR\rbalanceBefore\x12#\n" +
+	"\rbalance_after\x18\x0f \x01(\tR\fbalanceAfter2\xe4\v\n" +
 	"\x12AdminWalletService\x12\x91\x01\n" +
 	"\x0fListWithdrawals\x12*.zcard.api.admin.v1.ListWithdrawalsRequest\x1a(.zcard.api.admin.v1.ListWithdrawalsReply\"(\x82\xd3\xe4\x93\x02\"\x12 /api/v1/admin/wallet/withdrawals\x12\x9c\x01\n" +
 	"\x10ReviewWithdrawal\x12+.zcard.api.admin.v1.ReviewWithdrawalRequest\x1a\".zcard.api.admin.v1.WithdrawalItem\"7\x82\xd3\xe4\x93\x021:\x01*\",/api/v1/admin/wallet/withdrawals/{id}/review\x12\x93\x01\n" +

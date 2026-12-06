@@ -288,6 +288,90 @@ func (_u *OrderItemUpdate) ClearSkuName() *OrderItemUpdate {
 	return _u
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_u *OrderItemUpdate) SetAmountUnits(v int64) *OrderItemUpdate {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *OrderItemUpdate) SetNillableAmountUnits(v *int64) *OrderItemUpdate {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *OrderItemUpdate) AddAmountUnits(v int64) *OrderItemUpdate {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_u *OrderItemUpdate) SetCostUnits(v int64) *OrderItemUpdate {
+	_u.mutation.ResetCostUnits()
+	_u.mutation.SetCostUnits(v)
+	return _u
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_u *OrderItemUpdate) SetNillableCostUnits(v *int64) *OrderItemUpdate {
+	if v != nil {
+		_u.SetCostUnits(*v)
+	}
+	return _u
+}
+
+// AddCostUnits adds value to the "cost_units" field.
+func (_u *OrderItemUpdate) AddCostUnits(v int64) *OrderItemUpdate {
+	_u.mutation.AddCostUnits(v)
+	return _u
+}
+
+// SetPaidUnits sets the "paid_units" field.
+func (_u *OrderItemUpdate) SetPaidUnits(v int64) *OrderItemUpdate {
+	_u.mutation.ResetPaidUnits()
+	_u.mutation.SetPaidUnits(v)
+	return _u
+}
+
+// SetNillablePaidUnits sets the "paid_units" field if the given value is not nil.
+func (_u *OrderItemUpdate) SetNillablePaidUnits(v *int64) *OrderItemUpdate {
+	if v != nil {
+		_u.SetPaidUnits(*v)
+	}
+	return _u
+}
+
+// AddPaidUnits adds value to the "paid_units" field.
+func (_u *OrderItemUpdate) AddPaidUnits(v int64) *OrderItemUpdate {
+	_u.mutation.AddPaidUnits(v)
+	return _u
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (_u *OrderItemUpdate) SetRefundedUnits(v int64) *OrderItemUpdate {
+	_u.mutation.ResetRefundedUnits()
+	_u.mutation.SetRefundedUnits(v)
+	return _u
+}
+
+// SetNillableRefundedUnits sets the "refunded_units" field if the given value is not nil.
+func (_u *OrderItemUpdate) SetNillableRefundedUnits(v *int64) *OrderItemUpdate {
+	if v != nil {
+		_u.SetRefundedUnits(*v)
+	}
+	return _u
+}
+
+// AddRefundedUnits adds value to the "refunded_units" field.
+func (_u *OrderItemUpdate) AddRefundedUnits(v int64) *OrderItemUpdate {
+	_u.mutation.AddRefundedUnits(v)
+	return _u
+}
+
 // SetUnitPrice sets the "unit_price" field.
 func (_u *OrderItemUpdate) SetUnitPrice(v int64) *OrderItemUpdate {
 	_u.mutation.ResetUnitPrice()
@@ -820,6 +904,30 @@ func (_u *OrderItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.SkuNameCleared() {
 		_spec.ClearField(orderitem.FieldSkuName, field.TypeString)
 	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(orderitem.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(orderitem.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CostUnits(); ok {
+		_spec.SetField(orderitem.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCostUnits(); ok {
+		_spec.AddField(orderitem.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.PaidUnits(); ok {
+		_spec.SetField(orderitem.FieldPaidUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPaidUnits(); ok {
+		_spec.AddField(orderitem.FieldPaidUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RefundedUnits(); ok {
+		_spec.SetField(orderitem.FieldRefundedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRefundedUnits(); ok {
+		_spec.AddField(orderitem.FieldRefundedUnits, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.UnitPrice(); ok {
 		_spec.SetField(orderitem.FieldUnitPrice, field.TypeInt64, value)
 	}
@@ -1229,6 +1337,90 @@ func (_u *OrderItemUpdateOne) SetNillableSkuName(v *string) *OrderItemUpdateOne 
 // ClearSkuName clears the value of the "sku_name" field.
 func (_u *OrderItemUpdateOne) ClearSkuName() *OrderItemUpdateOne {
 	_u.mutation.ClearSkuName()
+	return _u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (_u *OrderItemUpdateOne) SetAmountUnits(v int64) *OrderItemUpdateOne {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *OrderItemUpdateOne) SetNillableAmountUnits(v *int64) *OrderItemUpdateOne {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *OrderItemUpdateOne) AddAmountUnits(v int64) *OrderItemUpdateOne {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_u *OrderItemUpdateOne) SetCostUnits(v int64) *OrderItemUpdateOne {
+	_u.mutation.ResetCostUnits()
+	_u.mutation.SetCostUnits(v)
+	return _u
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_u *OrderItemUpdateOne) SetNillableCostUnits(v *int64) *OrderItemUpdateOne {
+	if v != nil {
+		_u.SetCostUnits(*v)
+	}
+	return _u
+}
+
+// AddCostUnits adds value to the "cost_units" field.
+func (_u *OrderItemUpdateOne) AddCostUnits(v int64) *OrderItemUpdateOne {
+	_u.mutation.AddCostUnits(v)
+	return _u
+}
+
+// SetPaidUnits sets the "paid_units" field.
+func (_u *OrderItemUpdateOne) SetPaidUnits(v int64) *OrderItemUpdateOne {
+	_u.mutation.ResetPaidUnits()
+	_u.mutation.SetPaidUnits(v)
+	return _u
+}
+
+// SetNillablePaidUnits sets the "paid_units" field if the given value is not nil.
+func (_u *OrderItemUpdateOne) SetNillablePaidUnits(v *int64) *OrderItemUpdateOne {
+	if v != nil {
+		_u.SetPaidUnits(*v)
+	}
+	return _u
+}
+
+// AddPaidUnits adds value to the "paid_units" field.
+func (_u *OrderItemUpdateOne) AddPaidUnits(v int64) *OrderItemUpdateOne {
+	_u.mutation.AddPaidUnits(v)
+	return _u
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (_u *OrderItemUpdateOne) SetRefundedUnits(v int64) *OrderItemUpdateOne {
+	_u.mutation.ResetRefundedUnits()
+	_u.mutation.SetRefundedUnits(v)
+	return _u
+}
+
+// SetNillableRefundedUnits sets the "refunded_units" field if the given value is not nil.
+func (_u *OrderItemUpdateOne) SetNillableRefundedUnits(v *int64) *OrderItemUpdateOne {
+	if v != nil {
+		_u.SetRefundedUnits(*v)
+	}
+	return _u
+}
+
+// AddRefundedUnits adds value to the "refunded_units" field.
+func (_u *OrderItemUpdateOne) AddRefundedUnits(v int64) *OrderItemUpdateOne {
+	_u.mutation.AddRefundedUnits(v)
 	return _u
 }
 
@@ -1793,6 +1985,30 @@ func (_u *OrderItemUpdateOne) sqlSave(ctx context.Context) (_node *OrderItem, er
 	}
 	if _u.mutation.SkuNameCleared() {
 		_spec.ClearField(orderitem.FieldSkuName, field.TypeString)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(orderitem.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(orderitem.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CostUnits(); ok {
+		_spec.SetField(orderitem.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCostUnits(); ok {
+		_spec.AddField(orderitem.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.PaidUnits(); ok {
+		_spec.SetField(orderitem.FieldPaidUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedPaidUnits(); ok {
+		_spec.AddField(orderitem.FieldPaidUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.RefundedUnits(); ok {
+		_spec.SetField(orderitem.FieldRefundedUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRefundedUnits(); ok {
+		_spec.AddField(orderitem.FieldRefundedUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.UnitPrice(); ok {
 		_spec.SetField(orderitem.FieldUnitPrice, field.TypeInt64, value)

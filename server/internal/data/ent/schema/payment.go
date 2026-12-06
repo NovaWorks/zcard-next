@@ -79,6 +79,7 @@ func (Payment) Fields() []ent.Field {
 		field.JSON("gateway_context", json.RawMessage{}).Optional().Comment("非敏感网关请求快照、租约及收银台地址"),
 		field.String("channel_order_no").MaxLen(80).Optional().Comment("网关单号（回调时回填）"),
 		field.Int64("amount").Comment("应收（分，基础货币）"),
+		field.Int64("amount_units").Default(0),
 		field.Int64("charged_amount").Default(0).Comment("实收（分，回调核对；金额核对永远对基础货币）"),
 		// ── 币种快照（P2-09 T2：跨境渠道下单瞬间固化，回调按快照核对零二次换算）──
 		// 同币直收（CNY）路径三列零写：charged_units=0 即走旧核对（fact.Amount==amount）
@@ -131,6 +132,7 @@ func (RefundOrder) Fields() []ent.Field {
 	return []ent.Field{
 		field.Uint64("id"),
 		field.Uint64("order_id"),
+		field.Int64("amount_units").Default(0),
 		field.Int64("amount").Comment("退款本金（分，可部分退款）"),
 		field.JSON("item_allocations", []map[string]int64{}).Optional(),
 		field.String("request_key").MaxLen(64).Optional().Unique().Comment("订单范围内的退款请求幂等摘要；历史记录为空"),

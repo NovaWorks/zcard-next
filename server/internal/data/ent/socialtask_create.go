@@ -407,6 +407,76 @@ func (_c *SocialTaskCreate) SetNillableCostCents(v *int64) *SocialTaskCreate {
 	return _c
 }
 
+// SetChargedUnits sets the "charged_units" field.
+func (_c *SocialTaskCreate) SetChargedUnits(v int64) *SocialTaskCreate {
+	_c.mutation.SetChargedUnits(v)
+	return _c
+}
+
+// SetNillableChargedUnits sets the "charged_units" field if the given value is not nil.
+func (_c *SocialTaskCreate) SetNillableChargedUnits(v *int64) *SocialTaskCreate {
+	if v != nil {
+		_c.SetChargedUnits(*v)
+	}
+	return _c
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_c *SocialTaskCreate) SetCostUnits(v int64) *SocialTaskCreate {
+	_c.mutation.SetCostUnits(v)
+	return _c
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_c *SocialTaskCreate) SetNillableCostUnits(v *int64) *SocialTaskCreate {
+	if v != nil {
+		_c.SetCostUnits(*v)
+	}
+	return _c
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (_c *SocialTaskCreate) SetRefundedUnits(v int64) *SocialTaskCreate {
+	_c.mutation.SetRefundedUnits(v)
+	return _c
+}
+
+// SetNillableRefundedUnits sets the "refunded_units" field if the given value is not nil.
+func (_c *SocialTaskCreate) SetNillableRefundedUnits(v *int64) *SocialTaskCreate {
+	if v != nil {
+		_c.SetRefundedUnits(*v)
+	}
+	return _c
+}
+
+// SetRetailPaidUnits sets the "retail_paid_units" field.
+func (_c *SocialTaskCreate) SetRetailPaidUnits(v int64) *SocialTaskCreate {
+	_c.mutation.SetRetailPaidUnits(v)
+	return _c
+}
+
+// SetNillableRetailPaidUnits sets the "retail_paid_units" field if the given value is not nil.
+func (_c *SocialTaskCreate) SetNillableRetailPaidUnits(v *int64) *SocialTaskCreate {
+	if v != nil {
+		_c.SetRetailPaidUnits(*v)
+	}
+	return _c
+}
+
+// SetRetailRefundedUnits sets the "retail_refunded_units" field.
+func (_c *SocialTaskCreate) SetRetailRefundedUnits(v int64) *SocialTaskCreate {
+	_c.mutation.SetRetailRefundedUnits(v)
+	return _c
+}
+
+// SetNillableRetailRefundedUnits sets the "retail_refunded_units" field if the given value is not nil.
+func (_c *SocialTaskCreate) SetNillableRetailRefundedUnits(v *int64) *SocialTaskCreate {
+	if v != nil {
+		_c.SetRetailRefundedUnits(*v)
+	}
+	return _c
+}
+
 // SetSettlementState sets the "settlement_state" field.
 func (_c *SocialTaskCreate) SetSettlementState(v string) *SocialTaskCreate {
 	_c.mutation.SetSettlementState(v)
@@ -740,6 +810,26 @@ func (_c *SocialTaskCreate) defaults() {
 		v := socialtask.DefaultCostCents
 		_c.mutation.SetCostCents(v)
 	}
+	if _, ok := _c.mutation.ChargedUnits(); !ok {
+		v := socialtask.DefaultChargedUnits
+		_c.mutation.SetChargedUnits(v)
+	}
+	if _, ok := _c.mutation.CostUnits(); !ok {
+		v := socialtask.DefaultCostUnits
+		_c.mutation.SetCostUnits(v)
+	}
+	if _, ok := _c.mutation.RefundedUnits(); !ok {
+		v := socialtask.DefaultRefundedUnits
+		_c.mutation.SetRefundedUnits(v)
+	}
+	if _, ok := _c.mutation.RetailPaidUnits(); !ok {
+		v := socialtask.DefaultRetailPaidUnits
+		_c.mutation.SetRetailPaidUnits(v)
+	}
+	if _, ok := _c.mutation.RetailRefundedUnits(); !ok {
+		v := socialtask.DefaultRetailRefundedUnits
+		_c.mutation.SetRetailRefundedUnits(v)
+	}
 	if _, ok := _c.mutation.SettlementState(); !ok {
 		v := socialtask.DefaultSettlementState
 		_c.mutation.SetSettlementState(v)
@@ -899,6 +989,21 @@ func (_c *SocialTaskCreate) check() error {
 	}
 	if _, ok := _c.mutation.CostCents(); !ok {
 		return &ValidationError{Name: "cost_cents", err: errors.New(`ent: missing required field "SocialTask.cost_cents"`)}
+	}
+	if _, ok := _c.mutation.ChargedUnits(); !ok {
+		return &ValidationError{Name: "charged_units", err: errors.New(`ent: missing required field "SocialTask.charged_units"`)}
+	}
+	if _, ok := _c.mutation.CostUnits(); !ok {
+		return &ValidationError{Name: "cost_units", err: errors.New(`ent: missing required field "SocialTask.cost_units"`)}
+	}
+	if _, ok := _c.mutation.RefundedUnits(); !ok {
+		return &ValidationError{Name: "refunded_units", err: errors.New(`ent: missing required field "SocialTask.refunded_units"`)}
+	}
+	if _, ok := _c.mutation.RetailPaidUnits(); !ok {
+		return &ValidationError{Name: "retail_paid_units", err: errors.New(`ent: missing required field "SocialTask.retail_paid_units"`)}
+	}
+	if _, ok := _c.mutation.RetailRefundedUnits(); !ok {
+		return &ValidationError{Name: "retail_refunded_units", err: errors.New(`ent: missing required field "SocialTask.retail_refunded_units"`)}
 	}
 	if _, ok := _c.mutation.SettlementState(); !ok {
 		return &ValidationError{Name: "settlement_state", err: errors.New(`ent: missing required field "SocialTask.settlement_state"`)}
@@ -1110,6 +1215,26 @@ func (_c *SocialTaskCreate) createSpec() (*SocialTask, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CostCents(); ok {
 		_spec.SetField(socialtask.FieldCostCents, field.TypeInt64, value)
 		_node.CostCents = value
+	}
+	if value, ok := _c.mutation.ChargedUnits(); ok {
+		_spec.SetField(socialtask.FieldChargedUnits, field.TypeInt64, value)
+		_node.ChargedUnits = value
+	}
+	if value, ok := _c.mutation.CostUnits(); ok {
+		_spec.SetField(socialtask.FieldCostUnits, field.TypeInt64, value)
+		_node.CostUnits = value
+	}
+	if value, ok := _c.mutation.RefundedUnits(); ok {
+		_spec.SetField(socialtask.FieldRefundedUnits, field.TypeInt64, value)
+		_node.RefundedUnits = value
+	}
+	if value, ok := _c.mutation.RetailPaidUnits(); ok {
+		_spec.SetField(socialtask.FieldRetailPaidUnits, field.TypeInt64, value)
+		_node.RetailPaidUnits = value
+	}
+	if value, ok := _c.mutation.RetailRefundedUnits(); ok {
+		_spec.SetField(socialtask.FieldRetailRefundedUnits, field.TypeInt64, value)
+		_node.RetailRefundedUnits = value
 	}
 	if value, ok := _c.mutation.SettlementState(); ok {
 		_spec.SetField(socialtask.FieldSettlementState, field.TypeString, value)
@@ -1678,6 +1803,96 @@ func (u *SocialTaskUpsert) UpdateCostCents() *SocialTaskUpsert {
 // AddCostCents adds v to the "cost_cents" field.
 func (u *SocialTaskUpsert) AddCostCents(v int64) *SocialTaskUpsert {
 	u.Add(socialtask.FieldCostCents, v)
+	return u
+}
+
+// SetChargedUnits sets the "charged_units" field.
+func (u *SocialTaskUpsert) SetChargedUnits(v int64) *SocialTaskUpsert {
+	u.Set(socialtask.FieldChargedUnits, v)
+	return u
+}
+
+// UpdateChargedUnits sets the "charged_units" field to the value that was provided on create.
+func (u *SocialTaskUpsert) UpdateChargedUnits() *SocialTaskUpsert {
+	u.SetExcluded(socialtask.FieldChargedUnits)
+	return u
+}
+
+// AddChargedUnits adds v to the "charged_units" field.
+func (u *SocialTaskUpsert) AddChargedUnits(v int64) *SocialTaskUpsert {
+	u.Add(socialtask.FieldChargedUnits, v)
+	return u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *SocialTaskUpsert) SetCostUnits(v int64) *SocialTaskUpsert {
+	u.Set(socialtask.FieldCostUnits, v)
+	return u
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *SocialTaskUpsert) UpdateCostUnits() *SocialTaskUpsert {
+	u.SetExcluded(socialtask.FieldCostUnits)
+	return u
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *SocialTaskUpsert) AddCostUnits(v int64) *SocialTaskUpsert {
+	u.Add(socialtask.FieldCostUnits, v)
+	return u
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (u *SocialTaskUpsert) SetRefundedUnits(v int64) *SocialTaskUpsert {
+	u.Set(socialtask.FieldRefundedUnits, v)
+	return u
+}
+
+// UpdateRefundedUnits sets the "refunded_units" field to the value that was provided on create.
+func (u *SocialTaskUpsert) UpdateRefundedUnits() *SocialTaskUpsert {
+	u.SetExcluded(socialtask.FieldRefundedUnits)
+	return u
+}
+
+// AddRefundedUnits adds v to the "refunded_units" field.
+func (u *SocialTaskUpsert) AddRefundedUnits(v int64) *SocialTaskUpsert {
+	u.Add(socialtask.FieldRefundedUnits, v)
+	return u
+}
+
+// SetRetailPaidUnits sets the "retail_paid_units" field.
+func (u *SocialTaskUpsert) SetRetailPaidUnits(v int64) *SocialTaskUpsert {
+	u.Set(socialtask.FieldRetailPaidUnits, v)
+	return u
+}
+
+// UpdateRetailPaidUnits sets the "retail_paid_units" field to the value that was provided on create.
+func (u *SocialTaskUpsert) UpdateRetailPaidUnits() *SocialTaskUpsert {
+	u.SetExcluded(socialtask.FieldRetailPaidUnits)
+	return u
+}
+
+// AddRetailPaidUnits adds v to the "retail_paid_units" field.
+func (u *SocialTaskUpsert) AddRetailPaidUnits(v int64) *SocialTaskUpsert {
+	u.Add(socialtask.FieldRetailPaidUnits, v)
+	return u
+}
+
+// SetRetailRefundedUnits sets the "retail_refunded_units" field.
+func (u *SocialTaskUpsert) SetRetailRefundedUnits(v int64) *SocialTaskUpsert {
+	u.Set(socialtask.FieldRetailRefundedUnits, v)
+	return u
+}
+
+// UpdateRetailRefundedUnits sets the "retail_refunded_units" field to the value that was provided on create.
+func (u *SocialTaskUpsert) UpdateRetailRefundedUnits() *SocialTaskUpsert {
+	u.SetExcluded(socialtask.FieldRetailRefundedUnits)
+	return u
+}
+
+// AddRetailRefundedUnits adds v to the "retail_refunded_units" field.
+func (u *SocialTaskUpsert) AddRetailRefundedUnits(v int64) *SocialTaskUpsert {
+	u.Add(socialtask.FieldRetailRefundedUnits, v)
 	return u
 }
 
@@ -2478,6 +2693,111 @@ func (u *SocialTaskUpsertOne) AddCostCents(v int64) *SocialTaskUpsertOne {
 func (u *SocialTaskUpsertOne) UpdateCostCents() *SocialTaskUpsertOne {
 	return u.Update(func(s *SocialTaskUpsert) {
 		s.UpdateCostCents()
+	})
+}
+
+// SetChargedUnits sets the "charged_units" field.
+func (u *SocialTaskUpsertOne) SetChargedUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetChargedUnits(v)
+	})
+}
+
+// AddChargedUnits adds v to the "charged_units" field.
+func (u *SocialTaskUpsertOne) AddChargedUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddChargedUnits(v)
+	})
+}
+
+// UpdateChargedUnits sets the "charged_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertOne) UpdateChargedUnits() *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateChargedUnits()
+	})
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *SocialTaskUpsertOne) SetCostUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetCostUnits(v)
+	})
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *SocialTaskUpsertOne) AddCostUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddCostUnits(v)
+	})
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertOne) UpdateCostUnits() *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateCostUnits()
+	})
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (u *SocialTaskUpsertOne) SetRefundedUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetRefundedUnits(v)
+	})
+}
+
+// AddRefundedUnits adds v to the "refunded_units" field.
+func (u *SocialTaskUpsertOne) AddRefundedUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddRefundedUnits(v)
+	})
+}
+
+// UpdateRefundedUnits sets the "refunded_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertOne) UpdateRefundedUnits() *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateRefundedUnits()
+	})
+}
+
+// SetRetailPaidUnits sets the "retail_paid_units" field.
+func (u *SocialTaskUpsertOne) SetRetailPaidUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetRetailPaidUnits(v)
+	})
+}
+
+// AddRetailPaidUnits adds v to the "retail_paid_units" field.
+func (u *SocialTaskUpsertOne) AddRetailPaidUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddRetailPaidUnits(v)
+	})
+}
+
+// UpdateRetailPaidUnits sets the "retail_paid_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertOne) UpdateRetailPaidUnits() *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateRetailPaidUnits()
+	})
+}
+
+// SetRetailRefundedUnits sets the "retail_refunded_units" field.
+func (u *SocialTaskUpsertOne) SetRetailRefundedUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetRetailRefundedUnits(v)
+	})
+}
+
+// AddRetailRefundedUnits adds v to the "retail_refunded_units" field.
+func (u *SocialTaskUpsertOne) AddRetailRefundedUnits(v int64) *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddRetailRefundedUnits(v)
+	})
+}
+
+// UpdateRetailRefundedUnits sets the "retail_refunded_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertOne) UpdateRetailRefundedUnits() *SocialTaskUpsertOne {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateRetailRefundedUnits()
 	})
 }
 
@@ -3480,6 +3800,111 @@ func (u *SocialTaskUpsertBulk) AddCostCents(v int64) *SocialTaskUpsertBulk {
 func (u *SocialTaskUpsertBulk) UpdateCostCents() *SocialTaskUpsertBulk {
 	return u.Update(func(s *SocialTaskUpsert) {
 		s.UpdateCostCents()
+	})
+}
+
+// SetChargedUnits sets the "charged_units" field.
+func (u *SocialTaskUpsertBulk) SetChargedUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetChargedUnits(v)
+	})
+}
+
+// AddChargedUnits adds v to the "charged_units" field.
+func (u *SocialTaskUpsertBulk) AddChargedUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddChargedUnits(v)
+	})
+}
+
+// UpdateChargedUnits sets the "charged_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertBulk) UpdateChargedUnits() *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateChargedUnits()
+	})
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *SocialTaskUpsertBulk) SetCostUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetCostUnits(v)
+	})
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *SocialTaskUpsertBulk) AddCostUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddCostUnits(v)
+	})
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertBulk) UpdateCostUnits() *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateCostUnits()
+	})
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (u *SocialTaskUpsertBulk) SetRefundedUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetRefundedUnits(v)
+	})
+}
+
+// AddRefundedUnits adds v to the "refunded_units" field.
+func (u *SocialTaskUpsertBulk) AddRefundedUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddRefundedUnits(v)
+	})
+}
+
+// UpdateRefundedUnits sets the "refunded_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertBulk) UpdateRefundedUnits() *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateRefundedUnits()
+	})
+}
+
+// SetRetailPaidUnits sets the "retail_paid_units" field.
+func (u *SocialTaskUpsertBulk) SetRetailPaidUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetRetailPaidUnits(v)
+	})
+}
+
+// AddRetailPaidUnits adds v to the "retail_paid_units" field.
+func (u *SocialTaskUpsertBulk) AddRetailPaidUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddRetailPaidUnits(v)
+	})
+}
+
+// UpdateRetailPaidUnits sets the "retail_paid_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertBulk) UpdateRetailPaidUnits() *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateRetailPaidUnits()
+	})
+}
+
+// SetRetailRefundedUnits sets the "retail_refunded_units" field.
+func (u *SocialTaskUpsertBulk) SetRetailRefundedUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.SetRetailRefundedUnits(v)
+	})
+}
+
+// AddRetailRefundedUnits adds v to the "retail_refunded_units" field.
+func (u *SocialTaskUpsertBulk) AddRetailRefundedUnits(v int64) *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.AddRetailRefundedUnits(v)
+	})
+}
+
+// UpdateRetailRefundedUnits sets the "retail_refunded_units" field to the value that was provided on create.
+func (u *SocialTaskUpsertBulk) UpdateRetailRefundedUnits() *SocialTaskUpsertBulk {
+	return u.Update(func(s *SocialTaskUpsert) {
+		s.UpdateRetailRefundedUnits()
 	})
 }
 

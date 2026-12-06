@@ -56,6 +56,9 @@ func (r *PaymentRepoImpl) RefundToWallet(ctx context.Context, orderID uint64, am
 		if err != nil {
 			return err
 		}
+		if o.TotalUnits > 0 && o.TotalUnits%money.UnitsPerCent != 0 {
+			return refundInvalid("五位精度服务退款须按供货确认额度执行，不能按整分覆盖")
+		}
 		if err := data.GuardSMSRefund(ctx, c, o.ID); err != nil {
 			return refundInvalid(err.Error())
 		}

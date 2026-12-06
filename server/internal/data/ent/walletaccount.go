@@ -21,6 +21,8 @@ type WalletAccount struct {
 	UserID uint64 `json:"user_id,omitempty"`
 	// 基础货币
 	Currency string `json:"currency,omitempty"`
+	// 可用余额的千分之一分尾数，0..999
+	AvailableRemainder int64 `json:"available_remainder,omitempty"`
 	// 可用余额（分）
 	Available int64 `json:"available,omitempty"`
 	// 冻结余额（分）：提现冻结/佣金冻结期
@@ -37,7 +39,7 @@ func (*WalletAccount) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case walletaccount.FieldID, walletaccount.FieldUserID, walletaccount.FieldAvailable, walletaccount.FieldLocked, walletaccount.FieldVersion:
+		case walletaccount.FieldID, walletaccount.FieldUserID, walletaccount.FieldAvailableRemainder, walletaccount.FieldAvailable, walletaccount.FieldLocked, walletaccount.FieldVersion:
 			values[i] = new(sql.NullInt64)
 		case walletaccount.FieldCurrency:
 			values[i] = new(sql.NullString)
@@ -75,6 +77,12 @@ func (_m *WalletAccount) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field currency", values[i])
 			} else if value.Valid {
 				_m.Currency = value.String
+			}
+		case walletaccount.FieldAvailableRemainder:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field available_remainder", values[i])
+			} else if value.Valid {
+				_m.AvailableRemainder = value.Int64
 			}
 		case walletaccount.FieldAvailable:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -141,6 +149,9 @@ func (_m *WalletAccount) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("currency=")
 	builder.WriteString(_m.Currency)
+	builder.WriteString(", ")
+	builder.WriteString("available_remainder=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AvailableRemainder))
 	builder.WriteString(", ")
 	builder.WriteString("available=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Available))

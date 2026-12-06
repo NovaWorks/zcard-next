@@ -55,7 +55,7 @@ export function createRefund(data: {
   expected_refunded_fee_cents?: number;
   fee_cents?: number;
   order_no: string;
-  amount_cents: number;
+  amount_cents: number;amount?:string; cost_amount?:string; paid_amount?:string; refunded_amount?:string;
   channel: string; // wallet | gateway | upstream
   reason?: string;
 }) {

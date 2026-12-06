@@ -354,6 +354,48 @@ func (_u *SocialQuoteUpdate) AddCostCents(v int64) *SocialQuoteUpdate {
 	return _u
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_u *SocialQuoteUpdate) SetAmountUnits(v int64) *SocialQuoteUpdate {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *SocialQuoteUpdate) SetNillableAmountUnits(v *int64) *SocialQuoteUpdate {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *SocialQuoteUpdate) AddAmountUnits(v int64) *SocialQuoteUpdate {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_u *SocialQuoteUpdate) SetCostUnits(v int64) *SocialQuoteUpdate {
+	_u.mutation.ResetCostUnits()
+	_u.mutation.SetCostUnits(v)
+	return _u
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_u *SocialQuoteUpdate) SetNillableCostUnits(v *int64) *SocialQuoteUpdate {
+	if v != nil {
+		_u.SetCostUnits(*v)
+	}
+	return _u
+}
+
+// AddCostUnits adds value to the "cost_units" field.
+func (_u *SocialQuoteUpdate) AddCostUnits(v int64) *SocialQuoteUpdate {
+	_u.mutation.AddCostUnits(v)
+	return _u
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (_u *SocialQuoteUpdate) SetExpiresAt(v int64) *SocialQuoteUpdate {
 	_u.mutation.ResetExpiresAt()
@@ -525,6 +567,18 @@ func (_u *SocialQuoteUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.AddedCostCents(); ok {
 		_spec.AddField(socialquote.FieldCostCents, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(socialquote.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(socialquote.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CostUnits(); ok {
+		_spec.SetField(socialquote.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCostUnits(); ok {
+		_spec.AddField(socialquote.FieldCostUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(socialquote.FieldExpiresAt, field.TypeInt64, value)
@@ -881,6 +935,48 @@ func (_u *SocialQuoteUpdateOne) AddCostCents(v int64) *SocialQuoteUpdateOne {
 	return _u
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_u *SocialQuoteUpdateOne) SetAmountUnits(v int64) *SocialQuoteUpdateOne {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *SocialQuoteUpdateOne) SetNillableAmountUnits(v *int64) *SocialQuoteUpdateOne {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *SocialQuoteUpdateOne) AddAmountUnits(v int64) *SocialQuoteUpdateOne {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_u *SocialQuoteUpdateOne) SetCostUnits(v int64) *SocialQuoteUpdateOne {
+	_u.mutation.ResetCostUnits()
+	_u.mutation.SetCostUnits(v)
+	return _u
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_u *SocialQuoteUpdateOne) SetNillableCostUnits(v *int64) *SocialQuoteUpdateOne {
+	if v != nil {
+		_u.SetCostUnits(*v)
+	}
+	return _u
+}
+
+// AddCostUnits adds value to the "cost_units" field.
+func (_u *SocialQuoteUpdateOne) AddCostUnits(v int64) *SocialQuoteUpdateOne {
+	_u.mutation.AddCostUnits(v)
+	return _u
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (_u *SocialQuoteUpdateOne) SetExpiresAt(v int64) *SocialQuoteUpdateOne {
 	_u.mutation.ResetExpiresAt()
@@ -1082,6 +1178,18 @@ func (_u *SocialQuoteUpdateOne) sqlSave(ctx context.Context) (_node *SocialQuote
 	}
 	if value, ok := _u.mutation.AddedCostCents(); ok {
 		_spec.AddField(socialquote.FieldCostCents, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(socialquote.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(socialquote.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CostUnits(); ok {
+		_spec.SetField(socialquote.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCostUnits(); ok {
+		_spec.AddField(socialquote.FieldCostUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(socialquote.FieldExpiresAt, field.TypeInt64, value)

@@ -270,6 +270,34 @@ func (_c *OrderCreate) SetNillableRequestHash(v *string) *OrderCreate {
 	return _c
 }
 
+// SetTotalUnits sets the "total_units" field.
+func (_c *OrderCreate) SetTotalUnits(v int64) *OrderCreate {
+	_c.mutation.SetTotalUnits(v)
+	return _c
+}
+
+// SetNillableTotalUnits sets the "total_units" field if the given value is not nil.
+func (_c *OrderCreate) SetNillableTotalUnits(v *int64) *OrderCreate {
+	if v != nil {
+		_c.SetTotalUnits(*v)
+	}
+	return _c
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_c *OrderCreate) SetCostUnits(v int64) *OrderCreate {
+	_c.mutation.SetCostUnits(v)
+	return _c
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_c *OrderCreate) SetNillableCostUnits(v *int64) *OrderCreate {
+	if v != nil {
+		_c.SetCostUnits(*v)
+	}
+	return _c
+}
+
 // SetTotalAmount sets the "total_amount" field.
 func (_c *OrderCreate) SetTotalAmount(v int64) *OrderCreate {
 	_c.mutation.SetTotalAmount(v)
@@ -797,6 +825,14 @@ func (_c *OrderCreate) defaults() {
 		v := order.DefaultRequestHash
 		_c.mutation.SetRequestHash(v)
 	}
+	if _, ok := _c.mutation.TotalUnits(); !ok {
+		v := order.DefaultTotalUnits
+		_c.mutation.SetTotalUnits(v)
+	}
+	if _, ok := _c.mutation.CostUnits(); !ok {
+		v := order.DefaultCostUnits
+		_c.mutation.SetCostUnits(v)
+	}
 	if _, ok := _c.mutation.TotalAmount(); !ok {
 		v := order.DefaultTotalAmount
 		_c.mutation.SetTotalAmount(v)
@@ -889,6 +925,12 @@ func (_c *OrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.RequestHash(); !ok {
 		return &ValidationError{Name: "request_hash", err: errors.New(`ent: missing required field "Order.request_hash"`)}
+	}
+	if _, ok := _c.mutation.TotalUnits(); !ok {
+		return &ValidationError{Name: "total_units", err: errors.New(`ent: missing required field "Order.total_units"`)}
+	}
+	if _, ok := _c.mutation.CostUnits(); !ok {
+		return &ValidationError{Name: "cost_units", err: errors.New(`ent: missing required field "Order.cost_units"`)}
 	}
 	if _, ok := _c.mutation.TotalAmount(); !ok {
 		return &ValidationError{Name: "total_amount", err: errors.New(`ent: missing required field "Order.total_amount"`)}
@@ -1053,6 +1095,14 @@ func (_c *OrderCreate) createSpec() (*Order, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RequestHash(); ok {
 		_spec.SetField(order.FieldRequestHash, field.TypeString, value)
 		_node.RequestHash = value
+	}
+	if value, ok := _c.mutation.TotalUnits(); ok {
+		_spec.SetField(order.FieldTotalUnits, field.TypeInt64, value)
+		_node.TotalUnits = value
+	}
+	if value, ok := _c.mutation.CostUnits(); ok {
+		_spec.SetField(order.FieldCostUnits, field.TypeInt64, value)
+		_node.CostUnits = value
 	}
 	if value, ok := _c.mutation.TotalAmount(); ok {
 		_spec.SetField(order.FieldTotalAmount, field.TypeInt64, value)
@@ -1591,6 +1641,42 @@ func (u *OrderUpsert) SetRequestHash(v string) *OrderUpsert {
 // UpdateRequestHash sets the "request_hash" field to the value that was provided on create.
 func (u *OrderUpsert) UpdateRequestHash() *OrderUpsert {
 	u.SetExcluded(order.FieldRequestHash)
+	return u
+}
+
+// SetTotalUnits sets the "total_units" field.
+func (u *OrderUpsert) SetTotalUnits(v int64) *OrderUpsert {
+	u.Set(order.FieldTotalUnits, v)
+	return u
+}
+
+// UpdateTotalUnits sets the "total_units" field to the value that was provided on create.
+func (u *OrderUpsert) UpdateTotalUnits() *OrderUpsert {
+	u.SetExcluded(order.FieldTotalUnits)
+	return u
+}
+
+// AddTotalUnits adds v to the "total_units" field.
+func (u *OrderUpsert) AddTotalUnits(v int64) *OrderUpsert {
+	u.Add(order.FieldTotalUnits, v)
+	return u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *OrderUpsert) SetCostUnits(v int64) *OrderUpsert {
+	u.Set(order.FieldCostUnits, v)
+	return u
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *OrderUpsert) UpdateCostUnits() *OrderUpsert {
+	u.SetExcluded(order.FieldCostUnits)
+	return u
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *OrderUpsert) AddCostUnits(v int64) *OrderUpsert {
+	u.Add(order.FieldCostUnits, v)
 	return u
 }
 
@@ -2476,6 +2562,48 @@ func (u *OrderUpsertOne) SetRequestHash(v string) *OrderUpsertOne {
 func (u *OrderUpsertOne) UpdateRequestHash() *OrderUpsertOne {
 	return u.Update(func(s *OrderUpsert) {
 		s.UpdateRequestHash()
+	})
+}
+
+// SetTotalUnits sets the "total_units" field.
+func (u *OrderUpsertOne) SetTotalUnits(v int64) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetTotalUnits(v)
+	})
+}
+
+// AddTotalUnits adds v to the "total_units" field.
+func (u *OrderUpsertOne) AddTotalUnits(v int64) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.AddTotalUnits(v)
+	})
+}
+
+// UpdateTotalUnits sets the "total_units" field to the value that was provided on create.
+func (u *OrderUpsertOne) UpdateTotalUnits() *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdateTotalUnits()
+	})
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *OrderUpsertOne) SetCostUnits(v int64) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetCostUnits(v)
+	})
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *OrderUpsertOne) AddCostUnits(v int64) *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.AddCostUnits(v)
+	})
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *OrderUpsertOne) UpdateCostUnits() *OrderUpsertOne {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdateCostUnits()
 	})
 }
 
@@ -3610,6 +3738,48 @@ func (u *OrderUpsertBulk) SetRequestHash(v string) *OrderUpsertBulk {
 func (u *OrderUpsertBulk) UpdateRequestHash() *OrderUpsertBulk {
 	return u.Update(func(s *OrderUpsert) {
 		s.UpdateRequestHash()
+	})
+}
+
+// SetTotalUnits sets the "total_units" field.
+func (u *OrderUpsertBulk) SetTotalUnits(v int64) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetTotalUnits(v)
+	})
+}
+
+// AddTotalUnits adds v to the "total_units" field.
+func (u *OrderUpsertBulk) AddTotalUnits(v int64) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.AddTotalUnits(v)
+	})
+}
+
+// UpdateTotalUnits sets the "total_units" field to the value that was provided on create.
+func (u *OrderUpsertBulk) UpdateTotalUnits() *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdateTotalUnits()
+	})
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *OrderUpsertBulk) SetCostUnits(v int64) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.SetCostUnits(v)
+	})
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *OrderUpsertBulk) AddCostUnits(v int64) *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.AddCostUnits(v)
+	})
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *OrderUpsertBulk) UpdateCostUnits() *OrderUpsertBulk {
+	return u.Update(func(s *OrderUpsert) {
+		s.UpdateCostUnits()
 	})
 }
 

@@ -42,6 +42,20 @@ func (_c *WalletAccountCreate) SetNillableCurrency(v *string) *WalletAccountCrea
 	return _c
 }
 
+// SetAvailableRemainder sets the "available_remainder" field.
+func (_c *WalletAccountCreate) SetAvailableRemainder(v int64) *WalletAccountCreate {
+	_c.mutation.SetAvailableRemainder(v)
+	return _c
+}
+
+// SetNillableAvailableRemainder sets the "available_remainder" field if the given value is not nil.
+func (_c *WalletAccountCreate) SetNillableAvailableRemainder(v *int64) *WalletAccountCreate {
+	if v != nil {
+		_c.SetAvailableRemainder(*v)
+	}
+	return _c
+}
+
 // SetAvailable sets the "available" field.
 func (_c *WalletAccountCreate) SetAvailable(v int64) *WalletAccountCreate {
 	_c.mutation.SetAvailable(v)
@@ -143,6 +157,10 @@ func (_c *WalletAccountCreate) defaults() {
 		v := walletaccount.DefaultCurrency
 		_c.mutation.SetCurrency(v)
 	}
+	if _, ok := _c.mutation.AvailableRemainder(); !ok {
+		v := walletaccount.DefaultAvailableRemainder
+		_c.mutation.SetAvailableRemainder(v)
+	}
 	if _, ok := _c.mutation.Available(); !ok {
 		v := walletaccount.DefaultAvailable
 		_c.mutation.SetAvailable(v)
@@ -173,6 +191,9 @@ func (_c *WalletAccountCreate) check() error {
 		if err := walletaccount.CurrencyValidator(v); err != nil {
 			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "WalletAccount.currency": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.AvailableRemainder(); !ok {
+		return &ValidationError{Name: "available_remainder", err: errors.New(`ent: missing required field "WalletAccount.available_remainder"`)}
 	}
 	if _, ok := _c.mutation.Available(); !ok {
 		return &ValidationError{Name: "available", err: errors.New(`ent: missing required field "WalletAccount.available"`)}
@@ -226,6 +247,10 @@ func (_c *WalletAccountCreate) createSpec() (*WalletAccount, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.Currency(); ok {
 		_spec.SetField(walletaccount.FieldCurrency, field.TypeString, value)
 		_node.Currency = value
+	}
+	if value, ok := _c.mutation.AvailableRemainder(); ok {
+		_spec.SetField(walletaccount.FieldAvailableRemainder, field.TypeInt64, value)
+		_node.AvailableRemainder = value
 	}
 	if value, ok := _c.mutation.Available(); ok {
 		_spec.SetField(walletaccount.FieldAvailable, field.TypeInt64, value)
@@ -322,6 +347,24 @@ func (u *WalletAccountUpsert) SetCurrency(v string) *WalletAccountUpsert {
 // UpdateCurrency sets the "currency" field to the value that was provided on create.
 func (u *WalletAccountUpsert) UpdateCurrency() *WalletAccountUpsert {
 	u.SetExcluded(walletaccount.FieldCurrency)
+	return u
+}
+
+// SetAvailableRemainder sets the "available_remainder" field.
+func (u *WalletAccountUpsert) SetAvailableRemainder(v int64) *WalletAccountUpsert {
+	u.Set(walletaccount.FieldAvailableRemainder, v)
+	return u
+}
+
+// UpdateAvailableRemainder sets the "available_remainder" field to the value that was provided on create.
+func (u *WalletAccountUpsert) UpdateAvailableRemainder() *WalletAccountUpsert {
+	u.SetExcluded(walletaccount.FieldAvailableRemainder)
+	return u
+}
+
+// AddAvailableRemainder adds v to the "available_remainder" field.
+func (u *WalletAccountUpsert) AddAvailableRemainder(v int64) *WalletAccountUpsert {
+	u.Add(walletaccount.FieldAvailableRemainder, v)
 	return u
 }
 
@@ -471,6 +514,27 @@ func (u *WalletAccountUpsertOne) SetCurrency(v string) *WalletAccountUpsertOne {
 func (u *WalletAccountUpsertOne) UpdateCurrency() *WalletAccountUpsertOne {
 	return u.Update(func(s *WalletAccountUpsert) {
 		s.UpdateCurrency()
+	})
+}
+
+// SetAvailableRemainder sets the "available_remainder" field.
+func (u *WalletAccountUpsertOne) SetAvailableRemainder(v int64) *WalletAccountUpsertOne {
+	return u.Update(func(s *WalletAccountUpsert) {
+		s.SetAvailableRemainder(v)
+	})
+}
+
+// AddAvailableRemainder adds v to the "available_remainder" field.
+func (u *WalletAccountUpsertOne) AddAvailableRemainder(v int64) *WalletAccountUpsertOne {
+	return u.Update(func(s *WalletAccountUpsert) {
+		s.AddAvailableRemainder(v)
+	})
+}
+
+// UpdateAvailableRemainder sets the "available_remainder" field to the value that was provided on create.
+func (u *WalletAccountUpsertOne) UpdateAvailableRemainder() *WalletAccountUpsertOne {
+	return u.Update(func(s *WalletAccountUpsert) {
+		s.UpdateAvailableRemainder()
 	})
 }
 
@@ -797,6 +861,27 @@ func (u *WalletAccountUpsertBulk) SetCurrency(v string) *WalletAccountUpsertBulk
 func (u *WalletAccountUpsertBulk) UpdateCurrency() *WalletAccountUpsertBulk {
 	return u.Update(func(s *WalletAccountUpsert) {
 		s.UpdateCurrency()
+	})
+}
+
+// SetAvailableRemainder sets the "available_remainder" field.
+func (u *WalletAccountUpsertBulk) SetAvailableRemainder(v int64) *WalletAccountUpsertBulk {
+	return u.Update(func(s *WalletAccountUpsert) {
+		s.SetAvailableRemainder(v)
+	})
+}
+
+// AddAvailableRemainder adds v to the "available_remainder" field.
+func (u *WalletAccountUpsertBulk) AddAvailableRemainder(v int64) *WalletAccountUpsertBulk {
+	return u.Update(func(s *WalletAccountUpsert) {
+		s.AddAvailableRemainder(v)
+	})
+}
+
+// UpdateAvailableRemainder sets the "available_remainder" field to the value that was provided on create.
+func (u *WalletAccountUpsertBulk) UpdateAvailableRemainder() *WalletAccountUpsertBulk {
+	return u.Update(func(s *WalletAccountUpsert) {
+		s.UpdateAvailableRemainder()
 	})
 }
 

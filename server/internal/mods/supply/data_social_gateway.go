@@ -44,6 +44,18 @@ func (g *Gateway) PriceSocialRetail(ctx context.Context, connectionID, productID
 		pricing.ExchangeRate = 1
 	}
 	amount := rule.price(&pricing, cost)
+	if quote.AmountUnits > 0 {
+		if !money.ValidUnits(int64(quote.AmountUnits)) || money.CeilCents(int64(quote.AmountUnits)) != cost {
+			return 0, "", "", fmt.Errorf("服务精确供货报价异常")
+		}
+		exact := preciseSocialRetail(&pricing, rule, int64(quote.AmountUnits))
+		units, err := money.DecimalUnits(exact)
+		if err != nil || units <= 0 || units < int64(quote.AmountUnits) {
+			return 0, "", "", fmt.Errorf("服务精确总价无效或低于供货报价")
+		}
+		return money.CeilCents(units), money.FormatUnits(units), data.SocialRetailPricingRevision(conn, m), nil
+	}
+
 	if amount <= 0 || amount < cost {
 		return 0, "", "", fmt.Errorf("社交服务总价无效或低于供货报价")
 	}
@@ -115,4 +127,25 @@ func (g *Gateway) OpenSocialProvider(ctx context.Context, connectionID uint64) (
 		return nil, fmt.Errorf("货源不支持社交服务采购")
 	}
 	return provider, nil
+}
+
+// The settlement path never feeds rounded cents back into percentage pricing.
+func preciseSocialRetail(conn *ent.SupplyConnection, rule *productPricingRule, cost int64) string {
+	percent, fixed := float64(0), int64(0)
+	switch rule.Mode {
+	case PriceModeChannel:
+		percent, fixed = conn.PriceMarkupPercent, conn.PriceMarkupAmount
+	case PriceModePercent:
+		percent = rule.Percent
+	case PriceModeFixed:
+		fixed = rule.Amount
+	}
+	amount := decimal.NewFromInt(cost).Shift(-money.UnitPrecision).Mul(decimal.NewFromFloat(conn.ExchangeRate)).Mul(decimal.NewFromInt(1).Add(decimal.NewFromFloat(percent).Shift(-2))).Add(decimal.NewFromInt(fixed).Shift(-2))
+	switch string(conn.PriceRoundingMode) {
+	case RoundingCeilInt:
+		amount = amount.Ceil()
+	case RoundingCeilTenth:
+		amount = amount.Shift(1).Ceil().Shift(-1)
+	}
+	return amount.Round(money.UnitPrecision).StringFixed(money.UnitPrecision)
 }

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -35,7 +36,7 @@ type SupplySyncTask struct {
 	// RequestHash holds the value of the "request_hash" field.
 	RequestHash string `json:"request_hash,omitempty"`
 	// ImportPayload holds the value of the "import_payload" field.
-	ImportPayload json.RawMessage `json:"import_payload,omitempty"`
+	ImportPayload jsontext.Value `json:"import_payload,omitempty"`
 	// Status holds the value of the "status" field.
 	Status supplysynctask.Status `json:"status,omitempty"`
 	// TotalCount holds the value of the "total_count" field.

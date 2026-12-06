@@ -3,6 +3,7 @@ import { request } from "../request";
 // ── 钱包管理 ──
 
 export interface WalletBalance {
+ available_amount?:string;locked_amount?:string;total_amount?:string;
   user_id: number;
   available_cents: number;
   locked_cents: number;
@@ -10,6 +11,7 @@ export interface WalletBalance {
 }
 
 export interface WalletTransaction {
+ amount?:string;balance_before?:string;balance_after?:string;
   display_reference?: string;
   id: number;
   direction: string;

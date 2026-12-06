@@ -224,6 +224,31 @@ func CostCents(v int64) predicate.SocialTask {
 	return predicate.SocialTask(sql.FieldEQ(FieldCostCents, v))
 }
 
+// ChargedUnits applies equality check predicate on the "charged_units" field. It's identical to ChargedUnitsEQ.
+func ChargedUnits(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldChargedUnits, v))
+}
+
+// CostUnits applies equality check predicate on the "cost_units" field. It's identical to CostUnitsEQ.
+func CostUnits(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldCostUnits, v))
+}
+
+// RefundedUnits applies equality check predicate on the "refunded_units" field. It's identical to RefundedUnitsEQ.
+func RefundedUnits(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldRefundedUnits, v))
+}
+
+// RetailPaidUnits applies equality check predicate on the "retail_paid_units" field. It's identical to RetailPaidUnitsEQ.
+func RetailPaidUnits(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldRetailPaidUnits, v))
+}
+
+// RetailRefundedUnits applies equality check predicate on the "retail_refunded_units" field. It's identical to RetailRefundedUnitsEQ.
+func RetailRefundedUnits(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldRetailRefundedUnits, v))
+}
+
 // SettlementState applies equality check predicate on the "settlement_state" field. It's identical to SettlementStateEQ.
 func SettlementState(v string) predicate.SocialTask {
 	return predicate.SocialTask(sql.FieldEQ(FieldSettlementState, v))
@@ -1912,6 +1937,206 @@ func CostCentsLT(v int64) predicate.SocialTask {
 // CostCentsLTE applies the LTE predicate on the "cost_cents" field.
 func CostCentsLTE(v int64) predicate.SocialTask {
 	return predicate.SocialTask(sql.FieldLTE(FieldCostCents, v))
+}
+
+// ChargedUnitsEQ applies the EQ predicate on the "charged_units" field.
+func ChargedUnitsEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldChargedUnits, v))
+}
+
+// ChargedUnitsNEQ applies the NEQ predicate on the "charged_units" field.
+func ChargedUnitsNEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNEQ(FieldChargedUnits, v))
+}
+
+// ChargedUnitsIn applies the In predicate on the "charged_units" field.
+func ChargedUnitsIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldIn(FieldChargedUnits, vs...))
+}
+
+// ChargedUnitsNotIn applies the NotIn predicate on the "charged_units" field.
+func ChargedUnitsNotIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNotIn(FieldChargedUnits, vs...))
+}
+
+// ChargedUnitsGT applies the GT predicate on the "charged_units" field.
+func ChargedUnitsGT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGT(FieldChargedUnits, v))
+}
+
+// ChargedUnitsGTE applies the GTE predicate on the "charged_units" field.
+func ChargedUnitsGTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGTE(FieldChargedUnits, v))
+}
+
+// ChargedUnitsLT applies the LT predicate on the "charged_units" field.
+func ChargedUnitsLT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLT(FieldChargedUnits, v))
+}
+
+// ChargedUnitsLTE applies the LTE predicate on the "charged_units" field.
+func ChargedUnitsLTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLTE(FieldChargedUnits, v))
+}
+
+// CostUnitsEQ applies the EQ predicate on the "cost_units" field.
+func CostUnitsEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldCostUnits, v))
+}
+
+// CostUnitsNEQ applies the NEQ predicate on the "cost_units" field.
+func CostUnitsNEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNEQ(FieldCostUnits, v))
+}
+
+// CostUnitsIn applies the In predicate on the "cost_units" field.
+func CostUnitsIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldIn(FieldCostUnits, vs...))
+}
+
+// CostUnitsNotIn applies the NotIn predicate on the "cost_units" field.
+func CostUnitsNotIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNotIn(FieldCostUnits, vs...))
+}
+
+// CostUnitsGT applies the GT predicate on the "cost_units" field.
+func CostUnitsGT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGT(FieldCostUnits, v))
+}
+
+// CostUnitsGTE applies the GTE predicate on the "cost_units" field.
+func CostUnitsGTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGTE(FieldCostUnits, v))
+}
+
+// CostUnitsLT applies the LT predicate on the "cost_units" field.
+func CostUnitsLT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLT(FieldCostUnits, v))
+}
+
+// CostUnitsLTE applies the LTE predicate on the "cost_units" field.
+func CostUnitsLTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLTE(FieldCostUnits, v))
+}
+
+// RefundedUnitsEQ applies the EQ predicate on the "refunded_units" field.
+func RefundedUnitsEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsNEQ applies the NEQ predicate on the "refunded_units" field.
+func RefundedUnitsNEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNEQ(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsIn applies the In predicate on the "refunded_units" field.
+func RefundedUnitsIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldIn(FieldRefundedUnits, vs...))
+}
+
+// RefundedUnitsNotIn applies the NotIn predicate on the "refunded_units" field.
+func RefundedUnitsNotIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNotIn(FieldRefundedUnits, vs...))
+}
+
+// RefundedUnitsGT applies the GT predicate on the "refunded_units" field.
+func RefundedUnitsGT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGT(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsGTE applies the GTE predicate on the "refunded_units" field.
+func RefundedUnitsGTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGTE(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsLT applies the LT predicate on the "refunded_units" field.
+func RefundedUnitsLT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLT(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsLTE applies the LTE predicate on the "refunded_units" field.
+func RefundedUnitsLTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLTE(FieldRefundedUnits, v))
+}
+
+// RetailPaidUnitsEQ applies the EQ predicate on the "retail_paid_units" field.
+func RetailPaidUnitsEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldRetailPaidUnits, v))
+}
+
+// RetailPaidUnitsNEQ applies the NEQ predicate on the "retail_paid_units" field.
+func RetailPaidUnitsNEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNEQ(FieldRetailPaidUnits, v))
+}
+
+// RetailPaidUnitsIn applies the In predicate on the "retail_paid_units" field.
+func RetailPaidUnitsIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldIn(FieldRetailPaidUnits, vs...))
+}
+
+// RetailPaidUnitsNotIn applies the NotIn predicate on the "retail_paid_units" field.
+func RetailPaidUnitsNotIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNotIn(FieldRetailPaidUnits, vs...))
+}
+
+// RetailPaidUnitsGT applies the GT predicate on the "retail_paid_units" field.
+func RetailPaidUnitsGT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGT(FieldRetailPaidUnits, v))
+}
+
+// RetailPaidUnitsGTE applies the GTE predicate on the "retail_paid_units" field.
+func RetailPaidUnitsGTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGTE(FieldRetailPaidUnits, v))
+}
+
+// RetailPaidUnitsLT applies the LT predicate on the "retail_paid_units" field.
+func RetailPaidUnitsLT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLT(FieldRetailPaidUnits, v))
+}
+
+// RetailPaidUnitsLTE applies the LTE predicate on the "retail_paid_units" field.
+func RetailPaidUnitsLTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLTE(FieldRetailPaidUnits, v))
+}
+
+// RetailRefundedUnitsEQ applies the EQ predicate on the "retail_refunded_units" field.
+func RetailRefundedUnitsEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldEQ(FieldRetailRefundedUnits, v))
+}
+
+// RetailRefundedUnitsNEQ applies the NEQ predicate on the "retail_refunded_units" field.
+func RetailRefundedUnitsNEQ(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNEQ(FieldRetailRefundedUnits, v))
+}
+
+// RetailRefundedUnitsIn applies the In predicate on the "retail_refunded_units" field.
+func RetailRefundedUnitsIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldIn(FieldRetailRefundedUnits, vs...))
+}
+
+// RetailRefundedUnitsNotIn applies the NotIn predicate on the "retail_refunded_units" field.
+func RetailRefundedUnitsNotIn(vs ...int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldNotIn(FieldRetailRefundedUnits, vs...))
+}
+
+// RetailRefundedUnitsGT applies the GT predicate on the "retail_refunded_units" field.
+func RetailRefundedUnitsGT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGT(FieldRetailRefundedUnits, v))
+}
+
+// RetailRefundedUnitsGTE applies the GTE predicate on the "retail_refunded_units" field.
+func RetailRefundedUnitsGTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldGTE(FieldRetailRefundedUnits, v))
+}
+
+// RetailRefundedUnitsLT applies the LT predicate on the "retail_refunded_units" field.
+func RetailRefundedUnitsLT(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLT(FieldRetailRefundedUnits, v))
+}
+
+// RetailRefundedUnitsLTE applies the LTE predicate on the "retail_refunded_units" field.
+func RetailRefundedUnitsLTE(v int64) predicate.SocialTask {
+	return predicate.SocialTask(sql.FieldLTE(FieldRetailRefundedUnits, v))
 }
 
 // SettlementStateEQ applies the EQ predicate on the "settlement_state" field.

@@ -120,6 +120,11 @@ func Amount(v int64) predicate.Payment {
 	return predicate.Payment(sql.FieldEQ(FieldAmount, v))
 }
 
+// AmountUnits applies equality check predicate on the "amount_units" field. It's identical to AmountUnitsEQ.
+func AmountUnits(v int64) predicate.Payment {
+	return predicate.Payment(sql.FieldEQ(FieldAmountUnits, v))
+}
+
 // ChargedAmount applies equality check predicate on the "charged_amount" field. It's identical to ChargedAmountEQ.
 func ChargedAmount(v int64) predicate.Payment {
 	return predicate.Payment(sql.FieldEQ(FieldChargedAmount, v))
@@ -843,6 +848,46 @@ func AmountLT(v int64) predicate.Payment {
 // AmountLTE applies the LTE predicate on the "amount" field.
 func AmountLTE(v int64) predicate.Payment {
 	return predicate.Payment(sql.FieldLTE(FieldAmount, v))
+}
+
+// AmountUnitsEQ applies the EQ predicate on the "amount_units" field.
+func AmountUnitsEQ(v int64) predicate.Payment {
+	return predicate.Payment(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsNEQ applies the NEQ predicate on the "amount_units" field.
+func AmountUnitsNEQ(v int64) predicate.Payment {
+	return predicate.Payment(sql.FieldNEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsIn applies the In predicate on the "amount_units" field.
+func AmountUnitsIn(vs ...int64) predicate.Payment {
+	return predicate.Payment(sql.FieldIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsNotIn applies the NotIn predicate on the "amount_units" field.
+func AmountUnitsNotIn(vs ...int64) predicate.Payment {
+	return predicate.Payment(sql.FieldNotIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsGT applies the GT predicate on the "amount_units" field.
+func AmountUnitsGT(v int64) predicate.Payment {
+	return predicate.Payment(sql.FieldGT(FieldAmountUnits, v))
+}
+
+// AmountUnitsGTE applies the GTE predicate on the "amount_units" field.
+func AmountUnitsGTE(v int64) predicate.Payment {
+	return predicate.Payment(sql.FieldGTE(FieldAmountUnits, v))
+}
+
+// AmountUnitsLT applies the LT predicate on the "amount_units" field.
+func AmountUnitsLT(v int64) predicate.Payment {
+	return predicate.Payment(sql.FieldLT(FieldAmountUnits, v))
+}
+
+// AmountUnitsLTE applies the LTE predicate on the "amount_units" field.
+func AmountUnitsLTE(v int64) predicate.Payment {
+	return predicate.Payment(sql.FieldLTE(FieldAmountUnits, v))
 }
 
 // ChargedAmountEQ applies the EQ predicate on the "charged_amount" field.

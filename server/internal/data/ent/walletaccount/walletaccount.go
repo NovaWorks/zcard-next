@@ -17,6 +17,8 @@ const (
 	FieldUserID = "user_id"
 	// FieldCurrency holds the string denoting the currency field in the database.
 	FieldCurrency = "currency"
+	// FieldAvailableRemainder holds the string denoting the available_remainder field in the database.
+	FieldAvailableRemainder = "available_remainder"
 	// FieldAvailable holds the string denoting the available field in the database.
 	FieldAvailable = "available"
 	// FieldLocked holds the string denoting the locked field in the database.
@@ -34,6 +36,7 @@ var Columns = []string{
 	FieldID,
 	FieldUserID,
 	FieldCurrency,
+	FieldAvailableRemainder,
 	FieldAvailable,
 	FieldLocked,
 	FieldVersion,
@@ -55,6 +58,8 @@ var (
 	DefaultCurrency string
 	// CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
 	CurrencyValidator func(string) error
+	// DefaultAvailableRemainder holds the default value on creation for the "available_remainder" field.
+	DefaultAvailableRemainder int64
 	// DefaultAvailable holds the default value on creation for the "available" field.
 	DefaultAvailable int64
 	// DefaultLocked holds the default value on creation for the "locked" field.
@@ -83,6 +88,11 @@ func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByCurrency orders the results by the currency field.
 func ByCurrency(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCurrency, opts...).ToFunc()
+}
+
+// ByAvailableRemainder orders the results by the available_remainder field.
+func ByAvailableRemainder(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAvailableRemainder, opts...).ToFunc()
 }
 
 // ByAvailable orders the results by the available field.

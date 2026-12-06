@@ -8,6 +8,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/orderitem"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/socialtask"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"math/big"
 )
 
@@ -97,4 +98,62 @@ func SocialTaskRefundTarget(row *ent.SocialTask) (int64, error) {
 func GuardSocialRefund(ctx context.Context, c *ent.Client, orderID uint64) error {
 	_, _, e := SocialRetailRefundLimit(ctx, c, orderID)
 	return e
+}
+
+func SocialTaskRefundTargetUnits(row *ent.SocialTask) (int64, error) {
+	paid := money.ResolveUnits(row.RetailPaidUnits, row.RetailPaidAmount)
+	charged := money.ResolveUnits(row.ChargedUnits, row.ChargedAmount)
+	refunded := money.ResolveUnits(row.RefundedUnits, row.RefundedAmount)
+	if row.UpstreamOrderID == "" || row.RefundReference == "" || paid <= 0 {
+		return 0, fmt.Errorf("服务供货退款凭证尚未确认")
+	}
+	if charged == 0 && row.State == "rejected" && row.SettlementState == "refunded" && row.RefundReference == "rejected:"+row.UpstreamOrderID {
+		return paid, nil
+	}
+	if row.SettlementState != "refunded" && row.SettlementState != "partially_refunded" {
+		return 0, fmt.Errorf("服务供货退款尚未确认")
+	}
+	return SocialRetailRefundTarget(paid, charged, refunded)
+}
+func SocialRetailRefundLimitUnits(ctx context.Context, c *ent.Client, orderID uint64) (int64, error) {
+	rows, e := c.SocialTask.Query().Where(socialtask.Role("retail"), socialtask.OrderID(orderID)).All(ctx)
+	if e != nil {
+		return 0, e
+	}
+	items, e := c.OrderItem.Query().Where(orderitem.OrderID(orderID)).All(ctx)
+	if e != nil {
+		return 0, e
+	}
+	if len(rows) != len(items) || len(rows) == 0 {
+		return 0, fmt.Errorf("服务采购凭证缺失")
+	}
+	byID := map[uint64]*ent.OrderItem{}
+	for _, it := range items {
+		byID[it.ID] = it
+	}
+	total := int64(0)
+	confirmed := false
+	for _, row := range rows {
+		it := byID[row.OrderItemID]
+		if it == nil || it.DeliveryKind != "social_service" || money.ResolveUnits(it.PaidUnits, it.PaidAmount) != money.ResolveUnits(row.RetailPaidUnits, row.RetailPaidAmount) {
+			return 0, fmt.Errorf("服务精确采购凭证异常")
+		}
+		delete(byID, row.OrderItemID)
+		target, e := SocialTaskRefundTargetUnits(row)
+		if e != nil {
+			if len(rows) == 1 {
+				return 0, e
+			}
+			continue
+		}
+		confirmed = true
+		total += target
+		if !money.ValidUnits(total) {
+			return 0, fmt.Errorf("服务退款超限")
+		}
+	}
+	if !confirmed {
+		return 0, fmt.Errorf("服务供货退款尚未确认")
+	}
+	return total, nil
 }

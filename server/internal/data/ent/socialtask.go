@@ -81,6 +81,16 @@ type SocialTask struct {
 	ChargedAmount int64 `json:"charged_amount,omitempty"`
 	// CostCents holds the value of the "cost_cents" field.
 	CostCents int64 `json:"cost_cents,omitempty"`
+	// ChargedUnits holds the value of the "charged_units" field.
+	ChargedUnits int64 `json:"charged_units,omitempty"`
+	// CostUnits holds the value of the "cost_units" field.
+	CostUnits int64 `json:"cost_units,omitempty"`
+	// RefundedUnits holds the value of the "refunded_units" field.
+	RefundedUnits int64 `json:"refunded_units,omitempty"`
+	// RetailPaidUnits holds the value of the "retail_paid_units" field.
+	RetailPaidUnits int64 `json:"retail_paid_units,omitempty"`
+	// RetailRefundedUnits holds the value of the "retail_refunded_units" field.
+	RetailRefundedUnits int64 `json:"retail_refunded_units,omitempty"`
 	// SettlementState holds the value of the "settlement_state" field.
 	SettlementState string `json:"settlement_state,omitempty"`
 	// RefundedAmount holds the value of the "refunded_amount" field.
@@ -121,7 +131,7 @@ func (*SocialTask) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case socialtask.FieldSubmitStarted, socialtask.FieldCanCancel, socialtask.FieldCanRefill:
 			values[i] = new(sql.NullBool)
-		case socialtask.FieldSubsiteID, socialtask.FieldSupplyOrderID, socialtask.FieldOrderID, socialtask.FieldOrderItemID, socialtask.FieldAccountID, socialtask.FieldUserID, socialtask.FieldProductID, socialtask.FieldConnectionID, socialtask.FieldSubmitStartedAt, socialtask.FieldVersion, socialtask.FieldUpstreamVersion, socialtask.FieldChargedAmount, socialtask.FieldCostCents, socialtask.FieldRefundedAmount, socialtask.FieldRetailPaidAmount, socialtask.FieldRetailRefundedAmount, socialtask.FieldRefundID, socialtask.FieldNextRunAt, socialtask.FieldLeaseUntil, socialtask.FieldAttempts:
+		case socialtask.FieldSubsiteID, socialtask.FieldSupplyOrderID, socialtask.FieldOrderID, socialtask.FieldOrderItemID, socialtask.FieldAccountID, socialtask.FieldUserID, socialtask.FieldProductID, socialtask.FieldConnectionID, socialtask.FieldSubmitStartedAt, socialtask.FieldVersion, socialtask.FieldUpstreamVersion, socialtask.FieldChargedAmount, socialtask.FieldCostCents, socialtask.FieldChargedUnits, socialtask.FieldCostUnits, socialtask.FieldRefundedUnits, socialtask.FieldRetailPaidUnits, socialtask.FieldRetailRefundedUnits, socialtask.FieldRefundedAmount, socialtask.FieldRetailPaidAmount, socialtask.FieldRetailRefundedAmount, socialtask.FieldRefundID, socialtask.FieldNextRunAt, socialtask.FieldLeaseUntil, socialtask.FieldAttempts:
 			values[i] = new(sql.NullInt64)
 		case socialtask.FieldID, socialtask.FieldRole, socialtask.FieldConnectionIdentity, socialtask.FieldConnectionRevision, socialtask.FieldQuoteID, socialtask.FieldSchemaRevision, socialtask.FieldRequestNo, socialtask.FieldRequestHash, socialtask.FieldRequestJSON, socialtask.FieldUpstreamProductID, socialtask.FieldUpstreamOrderID, socialtask.FieldUpstreamOperationID, socialtask.FieldPhase, socialtask.FieldState, socialtask.FieldCurrency, socialtask.FieldSettlementState, socialtask.FieldRefundReference, socialtask.FieldRetailRefundState, socialtask.FieldLeaseToken, socialtask.FieldLastError:
 			values[i] = new(sql.NullString)
@@ -340,6 +350,36 @@ func (_m *SocialTask) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CostCents = value.Int64
 			}
+		case socialtask.FieldChargedUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field charged_units", values[i])
+			} else if value.Valid {
+				_m.ChargedUnits = value.Int64
+			}
+		case socialtask.FieldCostUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field cost_units", values[i])
+			} else if value.Valid {
+				_m.CostUnits = value.Int64
+			}
+		case socialtask.FieldRefundedUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field refunded_units", values[i])
+			} else if value.Valid {
+				_m.RefundedUnits = value.Int64
+			}
+		case socialtask.FieldRetailPaidUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field retail_paid_units", values[i])
+			} else if value.Valid {
+				_m.RetailPaidUnits = value.Int64
+			}
+		case socialtask.FieldRetailRefundedUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field retail_refunded_units", values[i])
+			} else if value.Valid {
+				_m.RetailRefundedUnits = value.Int64
+			}
 		case socialtask.FieldSettlementState:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field settlement_state", values[i])
@@ -555,6 +595,21 @@ func (_m *SocialTask) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("cost_cents=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CostCents))
+	builder.WriteString(", ")
+	builder.WriteString("charged_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.ChargedUnits))
+	builder.WriteString(", ")
+	builder.WriteString("cost_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CostUnits))
+	builder.WriteString(", ")
+	builder.WriteString("refunded_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RefundedUnits))
+	builder.WriteString(", ")
+	builder.WriteString("retail_paid_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RetailPaidUnits))
+	builder.WriteString(", ")
+	builder.WriteString("retail_refunded_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RetailRefundedUnits))
 	builder.WriteString(", ")
 	builder.WriteString("settlement_state=")
 	builder.WriteString(_m.SettlementState)

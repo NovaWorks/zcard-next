@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root=process.env.SOCIAL_STOREFRONT_DIST || path.resolve(__dirname,'../storefront/dist-theme');
+const precise=process.env.SOCIAL_PRECISE==='1';
 const shots=process.env.SOCIAL_SCREENSHOT_DIR || '/tmp';fs.mkdirSync(shots,{recursive:true});
 const server=http.createServer((req,res)=>{
  const name=new URL(req.url,'http://localhost').pathname;
@@ -39,6 +40,11 @@ function schema(profile){return {version:1,revision:'schema-1',profile,fields:pr
       if(p.endsWith('/social/cancel')){const body=req.postDataJSON();actions.push(body);operation={operation_action:'cancel',operation_status:'succeeded',operation_request_id:body.request_id};if(lostAction){lostAction=false;return route.abort('failed')}}
       data={state:'partial',phase:'query',snapshot:{version:'2',...(profile==='package'?{...(width===390?{quantity:null}:{}),remains:0,completed_quantity:0,start_count:0}:{quantity:profile.endsWith('comments')?3:5000,completed_quantity:profile.endsWith('comments')?1:2500,remains:profile.endsWith('comments')?2:2500}),settlement_state:'partially_refunded'},paid_amount_cents:999,refunded_amount_cents:499,refund_status:'partially_refunded',can_cancel:!operation,can_refill:false,active:false,...operation};
      }
+     if(precise){
+      if(p.endsWith('/social/quotes')){assert.equal(req.postDataJSON().settlement_precision,5);Object.assign(data,{amount_cents:4,payable_amount:'0.03960'});}
+      if(p.endsWith('/social/orders') || p.endsWith('/orders/social-1'))Object.assign(data,{total_cents:4,total_amount:'0.03960'});
+      if(p.endsWith('/orders/social-1/social') || p.endsWith('/social/cancel'))Object.assign(data,{paid_amount_cents:4,paid_amount:'0.03960',refunded_amount_cents:2,refunded_amount:'0.01980'});
+     }
      await route.fulfill({json:data}).catch(()=>{});
     });
     await page.goto(base+'/product/1');await page.waitForSelector('#social-1-link');
@@ -54,6 +60,7 @@ function schema(profile){return {version:1,revision:'schema-1',profile,fields:pr
     }
     await page.getByRole('button',{name:'确认总价',exact:true}).click();await page.waitForSelector('.social-price strong');
     assert.equal(quotes.length,1);
+    if(precise)assert.equal(await page.locator(".social-price strong").innerText(),"¥0.03960");
     if(profile.endsWith('comments')){assert.equal(quotes[0].parameters.comments,profile==='csn-comments'?'first\nfirst\n中文 & = +':'first\n\nfirst','comment contents must be submitted unchanged');assert.equal(quotes[0].parameters.notes,'note\n\nnote','non-derived lines must also be submitted unchanged')}
     if(profile==='package')assert.equal(Object.hasOwn(quotes[0].parameters,'quantity'),false);
     await page.evaluate(()=>{document.documentElement.style.scrollBehavior='auto';window.scrollTo(0,0)});
@@ -62,7 +69,7 @@ function schema(profile){return {version:1,revision:'schema-1',profile,fields:pr
     await page.getByRole('button',{name:'余额付款',exact:true}).click();
     if(profile==='default')await page.getByRole('button',{name:'继续原订单',exact:true}).click();
     await page.waitForURL(/\/order\/social-1$/);await page.waitForSelector('.social-order');if(profile==='default'){assert.equal(buys.length,2);assert.deepEqual(buys[0],buys[1],'lost response generated another purchase')}
-    assert((await page.locator('.social-metrics').innerText()).includes('4.99'),'local refund was not shown');
+    assert((await page.locator('.social-metrics').innerText()).includes(precise?'0.01980':'4.99'),'local refund was not shown');
     assert.equal(await page.locator('.od-answer-link').getAttribute('href'),'https://example.test/channel','original target not shown');
     if(profile==='package'){
      assert.equal(await page.locator('.social-order progress').count(),0,'package has fabricated unit progress');
@@ -80,6 +87,6 @@ function schema(profile){return {version:1,revision:'schema-1',profile,fields:pr
     assert.equal(errors.length,0,errors.join('\n'));await page.close();
    }
   }
-  console.log('Social storefront: desktop/mobile Default quantity 5000, duplicate comment lines, CSN blank-line preflight, Package absence, stable purchase/action retries and refund display passed.');
+  console.log((precise?'Five-decimal payable/refund verified. ':'')+'Social storefront: desktop/mobile Default quantity 5000, duplicate comment lines, CSN blank-line preflight, Package absence, stable purchase/action retries and refund display passed.');
  }finally{await browser.close();await new Promise(r=>server.close(r))}
 })().catch(e=>{console.error(e);process.exitCode=1});

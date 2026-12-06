@@ -340,6 +340,48 @@ func (_u *OrderUpdate) SetNillableRequestHash(v *string) *OrderUpdate {
 	return _u
 }
 
+// SetTotalUnits sets the "total_units" field.
+func (_u *OrderUpdate) SetTotalUnits(v int64) *OrderUpdate {
+	_u.mutation.ResetTotalUnits()
+	_u.mutation.SetTotalUnits(v)
+	return _u
+}
+
+// SetNillableTotalUnits sets the "total_units" field if the given value is not nil.
+func (_u *OrderUpdate) SetNillableTotalUnits(v *int64) *OrderUpdate {
+	if v != nil {
+		_u.SetTotalUnits(*v)
+	}
+	return _u
+}
+
+// AddTotalUnits adds value to the "total_units" field.
+func (_u *OrderUpdate) AddTotalUnits(v int64) *OrderUpdate {
+	_u.mutation.AddTotalUnits(v)
+	return _u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_u *OrderUpdate) SetCostUnits(v int64) *OrderUpdate {
+	_u.mutation.ResetCostUnits()
+	_u.mutation.SetCostUnits(v)
+	return _u
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_u *OrderUpdate) SetNillableCostUnits(v *int64) *OrderUpdate {
+	if v != nil {
+		_u.SetCostUnits(*v)
+	}
+	return _u
+}
+
+// AddCostUnits adds value to the "cost_units" field.
+func (_u *OrderUpdate) AddCostUnits(v int64) *OrderUpdate {
+	_u.mutation.AddCostUnits(v)
+	return _u
+}
+
 // SetTotalAmount sets the "total_amount" field.
 func (_u *OrderUpdate) SetTotalAmount(v int64) *OrderUpdate {
 	_u.mutation.ResetTotalAmount()
@@ -1318,6 +1360,18 @@ func (_u *OrderUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.RequestHash(); ok {
 		_spec.SetField(order.FieldRequestHash, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.TotalUnits(); ok {
+		_spec.SetField(order.FieldTotalUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTotalUnits(); ok {
+		_spec.AddField(order.FieldTotalUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CostUnits(); ok {
+		_spec.SetField(order.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCostUnits(); ok {
+		_spec.AddField(order.FieldCostUnits, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.TotalAmount(); ok {
 		_spec.SetField(order.FieldTotalAmount, field.TypeInt64, value)
 	}
@@ -2082,6 +2136,48 @@ func (_u *OrderUpdateOne) SetNillableRequestHash(v *string) *OrderUpdateOne {
 	if v != nil {
 		_u.SetRequestHash(*v)
 	}
+	return _u
+}
+
+// SetTotalUnits sets the "total_units" field.
+func (_u *OrderUpdateOne) SetTotalUnits(v int64) *OrderUpdateOne {
+	_u.mutation.ResetTotalUnits()
+	_u.mutation.SetTotalUnits(v)
+	return _u
+}
+
+// SetNillableTotalUnits sets the "total_units" field if the given value is not nil.
+func (_u *OrderUpdateOne) SetNillableTotalUnits(v *int64) *OrderUpdateOne {
+	if v != nil {
+		_u.SetTotalUnits(*v)
+	}
+	return _u
+}
+
+// AddTotalUnits adds value to the "total_units" field.
+func (_u *OrderUpdateOne) AddTotalUnits(v int64) *OrderUpdateOne {
+	_u.mutation.AddTotalUnits(v)
+	return _u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_u *OrderUpdateOne) SetCostUnits(v int64) *OrderUpdateOne {
+	_u.mutation.ResetCostUnits()
+	_u.mutation.SetCostUnits(v)
+	return _u
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_u *OrderUpdateOne) SetNillableCostUnits(v *int64) *OrderUpdateOne {
+	if v != nil {
+		_u.SetCostUnits(*v)
+	}
+	return _u
+}
+
+// AddCostUnits adds value to the "cost_units" field.
+func (_u *OrderUpdateOne) AddCostUnits(v int64) *OrderUpdateOne {
+	_u.mutation.AddCostUnits(v)
 	return _u
 }
 
@@ -3092,6 +3188,18 @@ func (_u *OrderUpdateOne) sqlSave(ctx context.Context) (_node *Order, err error)
 	}
 	if value, ok := _u.mutation.RequestHash(); ok {
 		_spec.SetField(order.FieldRequestHash, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.TotalUnits(); ok {
+		_spec.SetField(order.FieldTotalUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedTotalUnits(); ok {
+		_spec.AddField(order.FieldTotalUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.CostUnits(); ok {
+		_spec.SetField(order.FieldCostUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCostUnits(); ok {
+		_spec.AddField(order.FieldCostUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.TotalAmount(); ok {
 		_spec.SetField(order.FieldTotalAmount, field.TypeInt64, value)

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -42,11 +43,13 @@ type Payment struct {
 	// 支付尝试的稳定网关订单号；旧流水保持 NULL
 	GatewayOrderRef string `json:"gateway_order_ref,omitempty"`
 	// 非敏感网关请求快照、租约及收银台地址
-	GatewayContext json.RawMessage `json:"gateway_context,omitempty"`
+	GatewayContext jsontext.Value `json:"gateway_context,omitempty"`
 	// 网关单号（回调时回填）
 	ChannelOrderNo string `json:"channel_order_no,omitempty"`
 	// 应收（分，基础货币）
 	Amount int64 `json:"amount,omitempty"`
+	// AmountUnits holds the value of the "amount_units" field.
+	AmountUnits int64 `json:"amount_units,omitempty"`
 	// 实收（分，回调核对；金额核对永远对基础货币）
 	ChargedAmount int64 `json:"charged_amount,omitempty"`
 	// 渠道币种 ISO 码（空=CNY 同币直收）
@@ -60,13 +63,13 @@ type Payment struct {
 	// 用户支付手续费（分）
 	Fee int64 `json:"fee,omitempty"`
 	// 支付本金、费率、承担方及方式快照；空为历史流水
-	PricingSnapshot json.RawMessage `json:"pricing_snapshot,omitempty"`
+	PricingSnapshot jsontext.Value `json:"pricing_snapshot,omitempty"`
 	// Status holds the value of the "status" field.
 	Status payment.Status `json:"status,omitempty"`
 	// PaidAt holds the value of the "paid_at" field.
 	PaidAt time.Time `json:"paid_at,omitempty"`
 	// 回调原文（审计；不含敏感凭据）
-	Raw json.RawMessage `json:"raw,omitempty"`
+	Raw jsontext.Value `json:"raw,omitempty"`
 	// 业务幂等键（写接口 Idempotency-Key 头）
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
@@ -104,7 +107,7 @@ func (*Payment) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case payment.FieldExchangeRate:
 			values[i] = new(sql.NullFloat64)
-		case payment.FieldID, payment.FieldSubsiteID, payment.FieldOrderID, payment.FieldRechargeOrderID, payment.FieldChannelID, payment.FieldAmount, payment.FieldChargedAmount, payment.FieldChargedPrecision, payment.FieldChargedUnits, payment.FieldFee:
+		case payment.FieldID, payment.FieldSubsiteID, payment.FieldOrderID, payment.FieldRechargeOrderID, payment.FieldChannelID, payment.FieldAmount, payment.FieldAmountUnits, payment.FieldChargedAmount, payment.FieldChargedPrecision, payment.FieldChargedUnits, payment.FieldFee:
 			values[i] = new(sql.NullInt64)
 		case payment.FieldChannel, payment.FieldDriverSnapshot, payment.FieldReviewReason, payment.FieldGatewayOrderRef, payment.FieldChannelOrderNo, payment.FieldChargedCurrency, payment.FieldStatus, payment.FieldIdempotencyKey:
 			values[i] = new(sql.NullString)
@@ -216,6 +219,12 @@ func (_m *Payment) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field amount", values[i])
 			} else if value.Valid {
 				_m.Amount = value.Int64
+			}
+		case payment.FieldAmountUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field amount_units", values[i])
+			} else if value.Valid {
+				_m.AmountUnits = value.Int64
 			}
 		case payment.FieldChargedAmount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -369,6 +378,9 @@ func (_m *Payment) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Amount))
+	builder.WriteString(", ")
+	builder.WriteString("amount_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AmountUnits))
 	builder.WriteString(", ")
 	builder.WriteString("charged_amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ChargedAmount))

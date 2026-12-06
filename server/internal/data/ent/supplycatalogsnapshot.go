@@ -4,6 +4,7 @@ package ent
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -45,7 +46,7 @@ type SupplyCatalogSnapshot struct {
 	// Message holds the value of the "message" field.
 	Message string `json:"message,omitempty"`
 	// Payload holds the value of the "payload" field.
-	Payload      json.RawMessage `json:"payload,omitempty"`
+	Payload      jsontext.Value `json:"payload,omitempty"`
 	selectValues sql.SelectValues
 }
 

@@ -135,3 +135,41 @@ func TestZCardSocialChargedRejectedReplay(t *testing.T) {
 		t.Fatal("charged rejection without refund evidence accepted")
 	}
 }
+
+func TestZCardFiveDecimalSettlementContract(t *testing.T) {
+	ctx := supplyport.WithSettlementPrecision(context.Background(), 5)
+	invalid := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var fields map[string]json.RawMessage
+		_ = json.NewDecoder(r.Body).Decode(&fields)
+		if r.URL.Path == "/api/supply/products/1/social/quotes" {
+			if string(fields["settlement_precision"]) != "5" {
+				t.Error("precision negotiation lost")
+			}
+			_ = json.NewEncoder(w).Encode(supplyport.SocialQuote{QuoteID: "q", ProductID: "1", SchemaRevision: "r", Parameters: supplyport.SocialParameters{"quantity": "100"}, AmountCents: 4, AmountUnits: 3960, Currency: "CNY", ExpiresAt: supplyport.Integer(time.Now().Add(time.Minute).Unix())})
+			return
+		}
+		if string(fields["max_supply_amount_units"]) != "3960" {
+			t.Error("exact purchase cap lost", string(fields["max_supply_amount_units"]))
+		}
+		refunded := supplyport.Integer(3960)
+		if invalid {
+			refunded = 3959
+		}
+		_ = json.NewEncoder(w).Encode(supplyport.SocialOrder{SupplyOrderID: "o", DownstreamOrderNo: "request", Amount: 4, AmountUnits: 3960, Charged: true, Status: "rejected", Snapshot: &supplyport.SocialSnapshot{PaidAmountCents: 4, PaidAmountUnits: 3960, RefundedAmountCents: 4, RefundedAmountUnits: refunded, SettlementState: "refunded", RefundReference: "receipt", Currency: "CNY"}})
+	}))
+	defer srv.Close()
+	a := &zCardAdapter{t: newTransportWithClient(srv.URL, []int{0}, nil, srv.Client())}
+	q, e := a.QuoteSocial(ctx, "1", supplyport.SocialParameters{"quantity": "100"}, "r")
+	if e != nil || q.AmountUnits != 3960 {
+		t.Fatal(q, e)
+	}
+	req := supplyport.SocialPurchase{QuoteID: q.QuoteID, ProductID: "1", SchemaRevision: "r", Parameters: q.Parameters, DownstreamOrderNo: "request", RequiredCapability: supplyport.SocialCapability, MaxSupplyAmountCents: 4, MaxSupplyAmountUnits: 3960, Currency: "CNY"}
+	if _, e = a.CreateSocial(ctx, req); e != nil {
+		t.Fatal(e)
+	}
+	invalid = true
+	if _, e = a.CreateSocial(ctx, req); e == nil {
+		t.Fatal("cent-equal but incomplete precise refund accepted")
+	}
+}

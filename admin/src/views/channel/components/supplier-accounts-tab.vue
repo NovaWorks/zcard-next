@@ -18,7 +18,7 @@ import {
   setSupplierIPWhitelist,
 } from "@/service/api";
 import { checkAuth } from "@/directives";
-import { currencyUnit, formatTransactionRemark, formatMoney, yuanToFen, fenToYuan } from "@/utils/money";
+import {formatExactMoney, currencyUnit, formatTransactionRemark, formatMoney, yuanToFen, fenToYuan } from "@/utils/money";
 import SupplierPricingDialog from "./supplier-pricing-dialog.vue";
 import FilterTabs from "@/components/common/filter-tabs.vue";
 import { useResponsiveTier, type TableTier } from "./use-responsive-tier";

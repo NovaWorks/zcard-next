@@ -38,7 +38,7 @@
       <div class="pay-state-icon green pop">✓</div>
       <div class="pay-state-title">{{ $t('支付成功') }}</div>
       <div class="muted" style="margin-bottom: 4px;">{{ $t('订单号：') }}{{ orderNo }}</div>
-      <div style="margin-bottom: 6px;">{{ $t('支付金额') }} <b class="pay-amount">{{ formatBaseMoney(order?.paid_total_cents || order?.total_cents || 0) }}</b></div>
+      <div style="margin-bottom: 6px;">{{ $t('支付金额') }} <b class="pay-amount">{{ formatBaseExact(order?.paid_total_amount || order?.total_amount,order?.paid_total_cents || order?.total_cents || 0) }}</b></div>
 
       <div v-if="Number(order?.paid_fee_cents) > 0" class="muted">{{ $t('含支付手续费') }} {{ formatBaseMoney(order?.paid_fee_cents || 0) }}</div>
       <!-- 自动取货：卡密直接展示（会话内记忆查询密码；失败降级提示去取货页） -->
@@ -96,7 +96,7 @@
         <div class="pay-side-row"><span class="muted">{{ $t('订单号') }}</span><span class="pay-mono">{{ orderNo }}</span></div>
         <div class="pay-side-row"><span class="muted">{{ $t('下单时间') }}</span><span>{{ fmtTime(order?.created_at) }}</span></div>
         <div class="pay-side-row"><span class="muted">{{ $t('商品') }}</span><span>{{ itemCount }} {{ $t('件') }}</span></div>
-        <div class="pay-side-row total"><span>{{ $t('实付') }}</span><b class="pay-amount">{{ formatBaseMoney(paidQuote?.total_cents || order?.total_cents || 0) }}</b></div>
+        <div class="pay-side-row total"><span>{{ $t('实付') }}</span><b class="pay-amount">{{ formatBaseExact(paidQuote?.total_amount || order?.total_amount,paidQuote?.total_cents || order?.total_cents || 0) }}</b></div>
       </aside>
     </div>
 
@@ -126,7 +126,7 @@
         </div>
         <div class="pay-summary-amount">
           <span>{{ $t('订单金额') }}</span>
-          <b class="pay-amount">{{ formatMoney(order?.total_cents || 0) }}</b>
+          <b class="pay-amount">{{ formatBaseExact(order?.total_amount,order?.total_cents || 0) }}</b>
         </div>
         <div class="pay-summary-meta">
           <span class="muted">{{ $t('下单时间') }} {{ fmtTime(order?.created_at) }}</span>
@@ -170,7 +170,8 @@ import { useRoute, useRouter } from 'vue-router';
 import QRCode from 'qrcode';
 import OrderAccessRecovery from '@/components/OrderAccessRecovery.vue';
 import { getOrderAccessToken, orderAccessLink, getBalance, createPayment, fetchPaymentChannels, getOrder, fetchDelivery, getOrderPassword, rememberOrderPassword, type ChannelItem, type OrderDetail, type FetchDeliveryReply } from '@/api';
-import { getToken, formatMoney, formatBaseMoney, formatPaymentAmount } from '@/api/client';
+import { amountUnits, fractionalCent } from '../../../packages/money/precise';
+import { getToken, formatBaseExact, formatMoney, formatBaseMoney, formatPaymentAmount } from '@/api/client';
 import { flattenPayOptions, emojiOf } from '@/composables/pay-options';
 import PayChannelGrid from '@/components/PayChannelGrid.vue';
 import PaymentBreakdown from '@/components/PaymentBreakdown.vue';
@@ -239,6 +240,7 @@ const countdownDanger = computed(() => countdown.value !== null && countdown.val
 const itemCount = computed(() => order.value?.items?.reduce((s, i) => s + i.quantity, 0) || 0);
 
 // 渠道 → 收银台方式级选项（共享逻辑见 composables/pay-options.ts）
+const walletExact = ref<string>();
 const walletBalance = ref<number | null>(null);
 const walletState = ref<'loading' | 'ready' | 'error'>('loading');
 const balanceRefreshing = ref(false);
@@ -246,15 +248,16 @@ const hasWallet = computed(() => channels.value.some(c => c.driver === 'wallet')
 let balanceRequest = 0;
 let disposed = false;
 let balanceIdentity: string | null = null;
-const payOptions = computed(() => flattenPayOptions(channels.value).map(option => {
+const payOptions = computed(() => flattenPayOptions(channels.value.filter(c=>!fractionalCent(order.value?.total_amount) || c.driver==='wallet')).map(option => {
   if (channels.value.find(c => c.code === option.channel)?.driver !== 'wallet') return option;
   const available = walletBalance.value;
   const need = Number(order.value?.total_cents || 0);
   const ready = walletState.value === 'ready' && available !== null;
-  const shortage = ready ? Math.max(0, need - available) : 0;
+  const au=amountUnits(walletExact.value,available ?? undefined),nu=amountUnits(order.value?.total_amount,need);
+  const shortage = ready && au!==null && nu!==null && au<nu ? 1 : 0;
   return { ...option, disabled: !ready || shortage > 0,
     availability: !ready ? (walletState.value === 'error' ? $t("余额查询失败，请重试") : $t("正在查询可用余额…"))
-      : $t("可用余额 {0}{1}", [formatMoney(available), shortage > 0 ? $t("，还差 {0}", [formatMoney(shortage)]) : '']) };
+      : $t("可用余额 {0}{1}", [formatBaseExact(walletExact.value,available ?? 0), shortage > 0 ? $t("，余额不足") : '']) };
 }));
 const selectedAvailable = computed(() => payOptions.value.some(o => !o.disabled && o.channel === selected.value.channel && o.method === selected.value.method));
 watch(payOptions, options => {
@@ -277,6 +280,7 @@ async function refreshBalance() {
   if (disposed || request !== balanceRequest) return;
   balanceRefreshing.value = false;
   if (token !== getToken()) { walletBalance.value = null; walletState.value = 'error'; return; }
+  walletExact.value=data?.available_amount;
   const value = Number(data?.available_cents ?? 0);
   walletBalance.value = data && Number.isSafeInteger(value) && value >= 0 ? value : null;
   walletState.value = walletBalance.value === null ? 'error' : 'ready';

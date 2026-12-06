@@ -10,7 +10,7 @@ import { ref, reactive, h, watch } from "vue";
 import { NTag, NSelect, NRadioGroup, NRadioButton, NRadio } from "naive-ui";
 import type { DataTableColumns } from "naive-ui";
 import { fetchWalletBalance, adjustWalletBalance, adjustWalletPoints, fetchWalletTransactions, fetchUsers, fetchCoupons, grantCoupon } from "@/service/api";
-import { currencyUnit, transactionType, transactionAmount, transactionReference, transactionRemark, formatMoney, formatSignedMoney, yuanToFen } from "@/utils/money";
+import { formatExactMoney, formatExactTransaction, currencyUnit, transactionType, transactionAmount, transactionReference, transactionRemark, formatMoney, formatSignedMoney, yuanToFen } from "@/utils/money";
 
 defineOptions({ name: "WalletManagement" });
 const route = useRoute();
@@ -89,19 +89,19 @@ const columns: DataTableColumns<any> = [
     title: "金额",
     key: "amount_cents",
     width: 120,
-    render: (row) => formatSignedMoney(transactionAmount(row)),
+    render: (row) => formatExactTransaction(row),
   },
   {
     title: "余额前",
     key: "balance_before_cents",
     width: 120,
-    render: (row) => formatMoney(row.balance_before_cents),
+    render: (row) => formatExactMoney(row.balance_before,row.balance_before_cents),
   },
   {
     title: "余额后",
     key: "balance_after_cents",
     width: 120,
-    render: (row) => formatMoney(row.balance_after_cents),
+    render: (row) => formatExactMoney(row.balance_after,row.balance_after_cents),
   },
   { title: "关联单号", key: "reference", render: transactionReference, minWidth: 160 },
   { title: "备注", key: "remark", render: (row) => transactionRemark(row), minWidth: 140, ellipsis: { tooltip: true } },
@@ -310,7 +310,7 @@ async function handleAdjust() {
         <NGi>
           <NCard size="small" :bordered="false">
             <div class="text-14px">可用余额</div>
-            <div class="mt-8px text-24px font-bold">{{ formatMoney(balance.available_cents) }}</div>
+            <div class="mt-8px text-24px font-bold">{{ formatExactMoney(balance.available_amount,balance.available_cents) }}</div>
           </NCard>
         </NGi>
         <NGi>

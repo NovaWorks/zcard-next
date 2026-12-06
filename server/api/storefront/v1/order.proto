@@ -88,6 +88,9 @@ message CreateOrderReply {
   string order_no = 1;
   int64 total_cents = 2;
   int64 expires_at = 3;
+
+  // Authoritative decimal major units; legacy *_cents remain cent projections.
+  string total_amount = 9;
 }
 
 message GetOrderRequest {
@@ -112,6 +115,11 @@ message GetOrderReply {
   int64 expires_at = 6; // 订单过期时间（倒计时；0=无过期）
   int64 paid_total_cents = 7;
   int64 paid_fee_cents = 8;
+
+  // Authoritative decimal major units; legacy *_cents remain cent projections.
+  string total_amount = 16;
+  string paid_total_amount = 17;
+  string refunded_amount = 18;
 }
 
 message OrderItemReply {
@@ -135,6 +143,11 @@ message OrderItemReply {
   string product_name = 2;
   int32 quantity = 3;
   int64 unit_price_cents = 4;
+
+  // Authoritative decimal major units; legacy *_cents remain cent projections.
+  string amount = 33;
+  string paid_amount = 34;
+  string refunded_amount = 35;
 }
 
 // ── 游客订单查询（联系方式 + 密码取货闭环）──
@@ -153,6 +166,7 @@ message GuestOrderItem {
   int64 total_cents = 3;
   int64 created_at = 4;
   int64 expires_at = 5;
+  string total_amount = 6;
 }
 
 // ── 我的订单(补全 2026-08-17）──
@@ -182,6 +196,7 @@ message MyOrderItem {
   // Original service target from the encrypted purchase; visible only to the buyer.
   string target_link = 10;
   int32 manual_pending_count = 8;
+  string total_amount = 11;
 }
 
 message CancelMyOrderRequest {

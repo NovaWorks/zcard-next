@@ -55,6 +55,10 @@ const (
 	FieldAmountCents = "amount_cents"
 	// FieldCostCents holds the string denoting the cost_cents field in the database.
 	FieldCostCents = "cost_cents"
+	// FieldAmountUnits holds the string denoting the amount_units field in the database.
+	FieldAmountUnits = "amount_units"
+	// FieldCostUnits holds the string denoting the cost_units field in the database.
+	FieldCostUnits = "cost_units"
 	// FieldExpiresAt holds the string denoting the expires_at field in the database.
 	FieldExpiresAt = "expires_at"
 	// FieldConsumedBy holds the string denoting the consumed_by field in the database.
@@ -87,6 +91,8 @@ var Columns = []string{
 	FieldCurrency,
 	FieldAmountCents,
 	FieldCostCents,
+	FieldAmountUnits,
+	FieldCostUnits,
 	FieldExpiresAt,
 	FieldConsumedBy,
 }
@@ -134,6 +140,10 @@ var (
 	DefaultCurrency string
 	// DefaultCostCents holds the default value on creation for the "cost_cents" field.
 	DefaultCostCents int64
+	// DefaultAmountUnits holds the default value on creation for the "amount_units" field.
+	DefaultAmountUnits int64
+	// DefaultCostUnits holds the default value on creation for the "cost_units" field.
+	DefaultCostUnits int64
 	// DefaultConsumedBy holds the default value on creation for the "consumed_by" field.
 	DefaultConsumedBy string
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
@@ -246,6 +256,16 @@ func ByAmountCents(opts ...sql.OrderTermOption) OrderOption {
 // ByCostCents orders the results by the cost_cents field.
 func ByCostCents(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCostCents, opts...).ToFunc()
+}
+
+// ByAmountUnits orders the results by the amount_units field.
+func ByAmountUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAmountUnits, opts...).ToFunc()
+}
+
+// ByCostUnits orders the results by the cost_units field.
+func ByCostUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCostUnits, opts...).ToFunc()
 }
 
 // ByExpiresAt orders the results by the expires_at field.

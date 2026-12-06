@@ -96,6 +96,20 @@ func (_c *SupplierAccountCreate) SetNillableStatus(v *supplieraccount.Status) *S
 	return _c
 }
 
+// SetBalanceRemainder sets the "balance_remainder" field.
+func (_c *SupplierAccountCreate) SetBalanceRemainder(v int64) *SupplierAccountCreate {
+	_c.mutation.SetBalanceRemainder(v)
+	return _c
+}
+
+// SetNillableBalanceRemainder sets the "balance_remainder" field if the given value is not nil.
+func (_c *SupplierAccountCreate) SetNillableBalanceRemainder(v *int64) *SupplierAccountCreate {
+	if v != nil {
+		_c.SetBalanceRemainder(*v)
+	}
+	return _c
+}
+
 // SetBalanceCache sets the "balance_cache" field.
 func (_c *SupplierAccountCreate) SetBalanceCache(v int64) *SupplierAccountCreate {
 	_c.mutation.SetBalanceCache(v)
@@ -267,6 +281,10 @@ func (_c *SupplierAccountCreate) defaults() {
 		v := supplieraccount.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
+	if _, ok := _c.mutation.BalanceRemainder(); !ok {
+		v := supplieraccount.DefaultBalanceRemainder
+		_c.mutation.SetBalanceRemainder(v)
+	}
 	if _, ok := _c.mutation.BalanceCache(); !ok {
 		v := supplieraccount.DefaultBalanceCache
 		_c.mutation.SetBalanceCache(v)
@@ -320,6 +338,9 @@ func (_c *SupplierAccountCreate) check() error {
 		if err := supplieraccount.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "SupplierAccount.status": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.BalanceRemainder(); !ok {
+		return &ValidationError{Name: "balance_remainder", err: errors.New(`ent: missing required field "SupplierAccount.balance_remainder"`)}
 	}
 	if _, ok := _c.mutation.BalanceCache(); !ok {
 		return &ValidationError{Name: "balance_cache", err: errors.New(`ent: missing required field "SupplierAccount.balance_cache"`)}
@@ -412,6 +433,10 @@ func (_c *SupplierAccountCreate) createSpec() (*SupplierAccount, *sqlgraph.Creat
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(supplieraccount.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
+	}
+	if value, ok := _c.mutation.BalanceRemainder(); ok {
+		_spec.SetField(supplieraccount.FieldBalanceRemainder, field.TypeInt64, value)
+		_node.BalanceRemainder = value
 	}
 	if value, ok := _c.mutation.BalanceCache(); ok {
 		_spec.SetField(supplieraccount.FieldBalanceCache, field.TypeInt64, value)
@@ -576,6 +601,24 @@ func (u *SupplierAccountUpsert) SetStatus(v supplieraccount.Status) *SupplierAcc
 // UpdateStatus sets the "status" field to the value that was provided on create.
 func (u *SupplierAccountUpsert) UpdateStatus() *SupplierAccountUpsert {
 	u.SetExcluded(supplieraccount.FieldStatus)
+	return u
+}
+
+// SetBalanceRemainder sets the "balance_remainder" field.
+func (u *SupplierAccountUpsert) SetBalanceRemainder(v int64) *SupplierAccountUpsert {
+	u.Set(supplieraccount.FieldBalanceRemainder, v)
+	return u
+}
+
+// UpdateBalanceRemainder sets the "balance_remainder" field to the value that was provided on create.
+func (u *SupplierAccountUpsert) UpdateBalanceRemainder() *SupplierAccountUpsert {
+	u.SetExcluded(supplieraccount.FieldBalanceRemainder)
+	return u
+}
+
+// AddBalanceRemainder adds v to the "balance_remainder" field.
+func (u *SupplierAccountUpsert) AddBalanceRemainder(v int64) *SupplierAccountUpsert {
+	u.Add(supplieraccount.FieldBalanceRemainder, v)
 	return u
 }
 
@@ -880,6 +923,27 @@ func (u *SupplierAccountUpsertOne) SetStatus(v supplieraccount.Status) *Supplier
 func (u *SupplierAccountUpsertOne) UpdateStatus() *SupplierAccountUpsertOne {
 	return u.Update(func(s *SupplierAccountUpsert) {
 		s.UpdateStatus()
+	})
+}
+
+// SetBalanceRemainder sets the "balance_remainder" field.
+func (u *SupplierAccountUpsertOne) SetBalanceRemainder(v int64) *SupplierAccountUpsertOne {
+	return u.Update(func(s *SupplierAccountUpsert) {
+		s.SetBalanceRemainder(v)
+	})
+}
+
+// AddBalanceRemainder adds v to the "balance_remainder" field.
+func (u *SupplierAccountUpsertOne) AddBalanceRemainder(v int64) *SupplierAccountUpsertOne {
+	return u.Update(func(s *SupplierAccountUpsert) {
+		s.AddBalanceRemainder(v)
+	})
+}
+
+// UpdateBalanceRemainder sets the "balance_remainder" field to the value that was provided on create.
+func (u *SupplierAccountUpsertOne) UpdateBalanceRemainder() *SupplierAccountUpsertOne {
+	return u.Update(func(s *SupplierAccountUpsert) {
+		s.UpdateBalanceRemainder()
 	})
 }
 
@@ -1377,6 +1441,27 @@ func (u *SupplierAccountUpsertBulk) SetStatus(v supplieraccount.Status) *Supplie
 func (u *SupplierAccountUpsertBulk) UpdateStatus() *SupplierAccountUpsertBulk {
 	return u.Update(func(s *SupplierAccountUpsert) {
 		s.UpdateStatus()
+	})
+}
+
+// SetBalanceRemainder sets the "balance_remainder" field.
+func (u *SupplierAccountUpsertBulk) SetBalanceRemainder(v int64) *SupplierAccountUpsertBulk {
+	return u.Update(func(s *SupplierAccountUpsert) {
+		s.SetBalanceRemainder(v)
+	})
+}
+
+// AddBalanceRemainder adds v to the "balance_remainder" field.
+func (u *SupplierAccountUpsertBulk) AddBalanceRemainder(v int64) *SupplierAccountUpsertBulk {
+	return u.Update(func(s *SupplierAccountUpsert) {
+		s.AddBalanceRemainder(v)
+	})
+}
+
+// UpdateBalanceRemainder sets the "balance_remainder" field to the value that was provided on create.
+func (u *SupplierAccountUpsertBulk) UpdateBalanceRemainder() *SupplierAccountUpsertBulk {
+	return u.Update(func(s *SupplierAccountUpsert) {
+		s.UpdateBalanceRemainder()
 	})
 }
 

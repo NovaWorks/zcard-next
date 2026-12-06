@@ -21,6 +21,7 @@ func (WalletAccount) Fields() []ent.Field {
 		field.Uint64("id"),
 		field.Uint64("user_id").Unique(),
 		field.String("currency").MaxLen(3).Default("CNY").Comment("基础货币"),
+		field.Int64("available_remainder").Default(0).Comment("可用余额的千分之一分尾数，0..999"),
 		field.Int64("available").Default(0).Comment("可用余额（分）"),
 		field.Int64("locked").Default(0).Comment("冻结余额（分）：提现冻结/佣金冻结期"),
 		field.Int32("version").Default(0).Comment("乐观锁（并发扣款/冻结，与行锁双保险）"),
@@ -42,6 +43,9 @@ func (WalletTransaction) Fields() []ent.Field {
 		// 是因枚举值 in 会生成 DirectionIn 常量、与 IN 查询谓词撞名）
 		field.String("direction").MaxLen(8).Comment("方向：in | out"),
 		field.String("type").MaxLen(40).Comment("order_pay/order_refund/recharge/commission/adjust..."),
+		field.Int64("amount_units").Default(0),
+		field.Int64("balance_before_units").Default(0),
+		field.Int64("balance_after_units").Default(0),
 		field.Int64("amount").Comment("金额（分，正数）"),
 		field.Int64("balance_before").Comment("变动前快照"),
 		field.Int64("balance_after").Comment("变动后快照"),

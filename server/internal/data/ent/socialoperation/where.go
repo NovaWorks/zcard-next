@@ -104,6 +104,11 @@ func UpstreamOperationID(v string) predicate.SocialOperation {
 	return predicate.SocialOperation(sql.FieldEQ(FieldUpstreamOperationID, v))
 }
 
+// AmountUnits applies equality check predicate on the "amount_units" field. It's identical to AmountUnitsEQ.
+func AmountUnits(v int64) predicate.SocialOperation {
+	return predicate.SocialOperation(sql.FieldEQ(FieldAmountUnits, v))
+}
+
 // SubmitStarted applies equality check predicate on the "submit_started" field. It's identical to SubmitStartedEQ.
 func SubmitStarted(v bool) predicate.SocialOperation {
 	return predicate.SocialOperation(sql.FieldEQ(FieldSubmitStarted, v))
@@ -582,6 +587,46 @@ func UpstreamOperationIDEqualFold(v string) predicate.SocialOperation {
 // UpstreamOperationIDContainsFold applies the ContainsFold predicate on the "upstream_operation_id" field.
 func UpstreamOperationIDContainsFold(v string) predicate.SocialOperation {
 	return predicate.SocialOperation(sql.FieldContainsFold(FieldUpstreamOperationID, v))
+}
+
+// AmountUnitsEQ applies the EQ predicate on the "amount_units" field.
+func AmountUnitsEQ(v int64) predicate.SocialOperation {
+	return predicate.SocialOperation(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsNEQ applies the NEQ predicate on the "amount_units" field.
+func AmountUnitsNEQ(v int64) predicate.SocialOperation {
+	return predicate.SocialOperation(sql.FieldNEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsIn applies the In predicate on the "amount_units" field.
+func AmountUnitsIn(vs ...int64) predicate.SocialOperation {
+	return predicate.SocialOperation(sql.FieldIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsNotIn applies the NotIn predicate on the "amount_units" field.
+func AmountUnitsNotIn(vs ...int64) predicate.SocialOperation {
+	return predicate.SocialOperation(sql.FieldNotIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsGT applies the GT predicate on the "amount_units" field.
+func AmountUnitsGT(v int64) predicate.SocialOperation {
+	return predicate.SocialOperation(sql.FieldGT(FieldAmountUnits, v))
+}
+
+// AmountUnitsGTE applies the GTE predicate on the "amount_units" field.
+func AmountUnitsGTE(v int64) predicate.SocialOperation {
+	return predicate.SocialOperation(sql.FieldGTE(FieldAmountUnits, v))
+}
+
+// AmountUnitsLT applies the LT predicate on the "amount_units" field.
+func AmountUnitsLT(v int64) predicate.SocialOperation {
+	return predicate.SocialOperation(sql.FieldLT(FieldAmountUnits, v))
+}
+
+// AmountUnitsLTE applies the LTE predicate on the "amount_units" field.
+func AmountUnitsLTE(v int64) predicate.SocialOperation {
+	return predicate.SocialOperation(sql.FieldLTE(FieldAmountUnits, v))
 }
 
 // SubmitStartedEQ applies the EQ predicate on the "submit_started" field.

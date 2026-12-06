@@ -114,6 +114,7 @@ type SupplierAccountReply struct {
 	CreatedAt     int64                  `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	BalanceCache  int64                  `protobuf:"varint,11,opt,name=balance_cache,json=balanceCache,proto3" json:"balance_cache,omitempty"` // 供货余额（分）
 	IpWhitelist   []string               `protobuf:"bytes,12,rep,name=ip_whitelist,json=ipWhitelist,proto3" json:"ip_whitelist,omitempty"`     // IP 白名单（空=所有 IP 放行；精确 IP 或 CIDR）
+	BalanceAmount string                 `protobuf:"bytes,13,opt,name=balance_amount,json=balanceAmount,proto3" json:"balance_amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -230,6 +231,13 @@ func (x *SupplierAccountReply) GetIpWhitelist() []string {
 		return x.IpWhitelist
 	}
 	return nil
+}
+
+func (x *SupplierAccountReply) GetBalanceAmount() string {
+	if x != nil {
+		return x.BalanceAmount
+	}
+	return ""
 }
 
 type ListSupplierAccountsReply struct {
@@ -700,7 +708,7 @@ const file_storefront_v1_supplier_proto_rawDesc = "" +
 	"\acontact\x18\x03 \x01(\tR\acontact\x12!\n" +
 	"\fapply_reason\x18\x04 \x01(\tR\vapplyReason\x12\x1d\n" +
 	"\n" +
-	"notify_url\x18\x05 \x01(\tR\tnotifyUrl\"\xfc\x02\n" +
+	"notify_url\x18\x05 \x01(\tR\tnotifyUrl\"\xa3\x03\n" +
 	"\x14SupplierAccountReply\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1a\n" +
 	"\bprotocol\x18\x02 \x01(\tR\bprotocol\x12\x16\n" +
@@ -717,7 +725,8 @@ const file_storefront_v1_supplier_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\x03R\tcreatedAt\x12#\n" +
 	"\rbalance_cache\x18\v \x01(\x03R\fbalanceCache\x12!\n" +
-	"\fip_whitelist\x18\f \x03(\tR\vipWhitelist\"f\n" +
+	"\fip_whitelist\x18\f \x03(\tR\vipWhitelist\x12%\n" +
+	"\x0ebalance_amount\x18\r \x01(\tR\rbalanceAmount\"f\n" +
 	"\x19ListSupplierAccountsReply\x12I\n" +
 	"\baccounts\x18\x01 \x03(\v2-.zcard.api.storefront.v1.SupplierAccountReplyR\baccounts\"/\n" +
 	"\x1dGetSupplierCredentialsRequest\x12\x0e\n" +

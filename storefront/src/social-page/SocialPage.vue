@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {formatBaseExact} from "../api/client";
+import { amountUnits, sameAmount, fractionalCent } from "../../../packages/money/precise";
 import { computed, onBeforeUnmount, onMounted, nextTick, ref, watch } from "vue";
 import { api, getToken, formatBaseDecimalTotal, formatBaseMoney } from "@/api/client";
 import {
@@ -35,7 +37,7 @@ import {
   randomQuantity,
   MAX_BATCH_ROWS,
   type ProductBatchRow,
-  quoteTotal,
+  quoteTotal, quoteExact, quoteUnits,
   walletQuoteMatches,
   validateParameters,
   type PurchaseIntent,
@@ -121,6 +123,9 @@ const total = computed(() => {
     return 0;
   }
 });
+const balanceExact = ref<string>();
+const totalExact=computed(()=>quoteExact(rows.value));
+const requiresWallet=computed(()=>fractionalCent(totalExact.value));
 const money = (cents: number) => formatBaseMoney(cents, 2);
 const calculatedTotal = computed(() => formatBaseDecimalTotal(rows.value.map(row => row.calculatedAmount)));
 const paidTotal = computed(() => quoteTotal(rows.value.filter((row) => row.paid)));
@@ -140,8 +145,8 @@ const canPay = computed(
     (loggedIn.value
       ? paymentMode.value !== "wallet" ||
         committed.value ||
-        (balance.value !== undefined && balance.value >= total.value)
-      : /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestContact.value.trim()) &&
+        (balance.value !== undefined && amountUnits(balanceExact.value,balance.value)! >= quoteUnits(rows.value))
+      : !requiresWallet.value && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestContact.value.trim()) &&
         (!captchaRequired.value || committed.value || !!captchaCode.value)),
 );
 const loginURL = computed(() => "/login?redirect=" + encodeURIComponent("/" + slug));
@@ -317,7 +322,7 @@ async function refreshMember() {
   }
   const [wallet, level] = await Promise.all([getBalance(), getMyLevel()]);
   if (!sameOwner()) return;
-  if (wallet.data) balance.value = Number(wallet.data.available_cents);
+  if (wallet.data) {balance.value = Number(wallet.data.available_cents);balanceExact.value=wallet.data.available_amount;}
   memberLevel.value = level.data?.current?.name || $t("普通会员");
   memberReady.value = true;
 }
@@ -397,6 +402,7 @@ function intent(
     requestId: newRequestId(),
     amount: Number(quote.amount_cents),
     calculatedAmount: quote.calculated_amount,
+    payableAmount: quote.payable_amount,
     expiresAt: Number(quote.expires_at),
     details: [] as { label: string; value: string }[],
   };
@@ -545,10 +551,10 @@ async function purchaseLegacy() {
           }
           row.orderNo = created.data.order_no;
           save();
-          if (Number(created.data.total_cents) !== row.amount)
+          if ((Number(created.data.total_cents) !== row.amount || (row.payableAmount!==undefined && !sameAmount(created.data.total_amount,row.payableAmount))))
             throw new Error($t("订单金额与报价不一致，请联系客服核对"));
         }
-        const order = await api.get<{ status: string; total_cents: number }>(
+        const order = await api.get<{ status: string; total_amount?:string; total_cents: number }>(
           `/orders/${encodeURIComponent(row.orderNo)}`,
         );
         assertOwner();
@@ -562,7 +568,7 @@ async function purchaseLegacy() {
           save();
           continue;
         }
-        if (Number(order.data.total_cents) !== row.amount)
+        if ((Number(order.data.total_cents) !== row.amount || (row.payableAmount!==undefined && !sameAmount(order.data.total_amount,row.payableAmount))))
           throw new Error($t("订单金额与报价不一致，请联系客服核对"));
         row.channel = wallet.code;
         save();
@@ -572,7 +578,7 @@ async function purchaseLegacy() {
         });
         assertOwner();
         if (!paymentQuote.data) throw new Error(paymentQuote.error || $t("无法确认付款金额"));
-        if (!walletQuoteMatches(paymentQuote.data, row.amount))
+        if (!walletQuoteMatches(paymentQuote.data, row.amount, row.payableAmount))
           throw new Error($t("付款金额已变化，请核对订单后重试"));
         const paid = await createPayment(
           row.orderNo,
@@ -602,7 +608,7 @@ async function purchaseLegacy() {
     }
     const walletBalance = await getBalance();
     if (sameOwner() && walletBalance.data)
-      balance.value = Number(walletBalance.data.available_cents);
+      {balance.value = Number(walletBalance.data.available_cents);balanceExact.value=walletBalance.data.available_amount;}
   } catch (e) {
     if (sameOwner()) error.value = e instanceof Error ? e.message : $t("请使用原请求重试");
   } finally {
@@ -658,7 +664,7 @@ async function purchase() {
       }
       rows.value.forEach((row) => (row.orderNo = created.data!.order_no));
       save();
-      if (Number(created.data.total_cents) !== amount)
+      if ((Number(created.data.total_cents) !== amount || (totalExact.value!==undefined && !sameAmount(created.data.total_amount,totalExact.value))))
         throw new Error($t("订单金额与报价不一致，请联系客服核对"));
     }
     const order = await getOrder(group.orderNo!);
@@ -673,9 +679,9 @@ async function purchase() {
       save();
       return;
     }
-    if (Number(order.data.total_cents) !== amount)
+    if ((Number(order.data.total_cents) !== amount || (totalExact.value!==undefined && !sameAmount(order.data.total_amount,totalExact.value))))
       throw new Error($t("订单金额与报价不一致，请联系客服核对"));
-    if (!loggedIn.value || paymentMode.value === "online") {
+    if (!loggedIn.value || paymentMode.value === "online" && !requiresWallet.value) {
       save();
       window.location.assign(`/payment/${encodeURIComponent(group.orderNo!)}`);
       return;
@@ -688,7 +694,7 @@ async function purchase() {
     if (!wallet) throw new Error(channels.error || $t("请联系商户启用免手续费余额支付"));
     const quote = await quotePayment({ order_no: group.orderNo!, channel: wallet.code });
     assertOwner();
-    if (!quote.data || !walletQuoteMatches(quote.data, amount))
+    if (!quote.data || !walletQuoteMatches(quote.data, amount, totalExact.value))
       throw new Error(quote.error || $t("付款金额已变化，请核对订单后重试"));
     const paid = await createPayment(group.orderNo!, wallet.code, undefined, quote.data.quote_key);
     assertOwner();
@@ -704,7 +710,7 @@ async function purchase() {
     save();
     const walletBalance = await getBalance();
     if (sameOwner() && walletBalance.data)
-      balance.value = Number(walletBalance.data.available_cents);
+      {balance.value = Number(walletBalance.data.available_cents);balanceExact.value=walletBalance.data.available_amount;}
   } catch (e) {
     if (sameOwner()) {
       error.value = e instanceof Error ? e.message : $t("请使用原请求重试");
@@ -813,7 +819,7 @@ onBeforeUnmount(() => {
           <div>
             <small>{{ loggedIn ? $t("账户余额") : $t("付款方式") }}</small
             ><strong>{{
-              loggedIn ? (balance === undefined ? "—" : money(balance)) : $t("在线支付")
+              loggedIn ? (balance === undefined ? "—" : formatBaseExact(balanceExact,balance)) : $t("在线支付")
             }}</strong>
           </div>
           <a
@@ -1217,9 +1223,10 @@ onBeforeUnmount(() => {
                       ? $t("已自动更新价格")
                       : $t("填写完整后自动计算价格")
                 }}</small></span
-              ><strong>{{ rows.length ? money(total) : "—" }}</strong>
+              ><strong>{{ rows.length ? formatBaseExact(totalExact,total) : "—" }}</strong>
             </div>
-            <p v-if="calculatedTotal && calculatedTotal !== money(total)" class="muted">
+            <p v-if="requiresWallet" class="muted">此金额需登录后使用余额精确付款。</p>
+            <p v-if="!totalExact && calculatedTotal && calculatedTotal !== formatBaseExact(totalExact,total)" class="muted">
               {{ $t("按量金额（结算取整前）：{0}", [calculatedTotal]) }}
             </p>
 
@@ -1300,7 +1307,7 @@ onBeforeUnmount(() => {
                 >{{ detail.label }}：{{ detail.value }}</small
               ><small v-if="row.error" class="field-error">{{ uiText(row.error) }}</small>
             </div>
-            <span>{{ money(row.amount) }}</span
+            <span>{{ formatBaseExact(row.payableAmount,row.amount) }}</span
             ><b :class="{ 'result-paid': row.paid }">{{
               row.paid
                 ? $t("已付款")
@@ -1313,9 +1320,10 @@ onBeforeUnmount(() => {
           </div>
           <div class="service-cost">
             <span>{{ $t("合计") }} · {{ rows.length }} {{ $t("条") }}</span
-            ><strong>{{ money(total) }}</strong>
+            ><strong>{{ formatBaseExact(totalExact,total) }}</strong>
           </div>
-          <p v-if="calculatedTotal && calculatedTotal !== money(total)" class="muted">
+          <p v-if="requiresWallet" class="muted">此金额需登录后使用余额精确付款。</p>
+            <p v-if="!totalExact && calculatedTotal && calculatedTotal !== formatBaseExact(totalExact,total)" class="muted">
             {{ $t("按量金额（结算取整前）：{0}", [calculatedTotal]) }}
           </p>
 

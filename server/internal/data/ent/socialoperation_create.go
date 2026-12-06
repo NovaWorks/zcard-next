@@ -111,6 +111,20 @@ func (_c *SocialOperationCreate) SetNillableUpstreamOperationID(v *string) *Soci
 	return _c
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_c *SocialOperationCreate) SetAmountUnits(v int64) *SocialOperationCreate {
+	_c.mutation.SetAmountUnits(v)
+	return _c
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_c *SocialOperationCreate) SetNillableAmountUnits(v *int64) *SocialOperationCreate {
+	if v != nil {
+		_c.SetAmountUnits(*v)
+	}
+	return _c
+}
+
 // SetSubmitStarted sets the "submit_started" field.
 func (_c *SocialOperationCreate) SetSubmitStarted(v bool) *SocialOperationCreate {
 	_c.mutation.SetSubmitStarted(v)
@@ -270,6 +284,10 @@ func (_c *SocialOperationCreate) defaults() {
 		v := socialoperation.DefaultUpstreamOperationID
 		_c.mutation.SetUpstreamOperationID(v)
 	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		v := socialoperation.DefaultAmountUnits
+		_c.mutation.SetAmountUnits(v)
+	}
 	if _, ok := _c.mutation.SubmitStarted(); !ok {
 		v := socialoperation.DefaultSubmitStarted
 		_c.mutation.SetSubmitStarted(v)
@@ -335,6 +353,9 @@ func (_c *SocialOperationCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpstreamOperationID(); !ok {
 		return &ValidationError{Name: "upstream_operation_id", err: errors.New(`ent: missing required field "SocialOperation.upstream_operation_id"`)}
+	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		return &ValidationError{Name: "amount_units", err: errors.New(`ent: missing required field "SocialOperation.amount_units"`)}
 	}
 	if _, ok := _c.mutation.SubmitStarted(); !ok {
 		return &ValidationError{Name: "submit_started", err: errors.New(`ent: missing required field "SocialOperation.submit_started"`)}
@@ -429,6 +450,10 @@ func (_c *SocialOperationCreate) createSpec() (*SocialOperation, *sqlgraph.Creat
 	if value, ok := _c.mutation.UpstreamOperationID(); ok {
 		_spec.SetField(socialoperation.FieldUpstreamOperationID, field.TypeString, value)
 		_node.UpstreamOperationID = value
+	}
+	if value, ok := _c.mutation.AmountUnits(); ok {
+		_spec.SetField(socialoperation.FieldAmountUnits, field.TypeInt64, value)
+		_node.AmountUnits = value
 	}
 	if value, ok := _c.mutation.SubmitStarted(); ok {
 		_spec.SetField(socialoperation.FieldSubmitStarted, field.TypeBool, value)
@@ -597,6 +622,24 @@ func (u *SocialOperationUpsert) SetUpstreamOperationID(v string) *SocialOperatio
 // UpdateUpstreamOperationID sets the "upstream_operation_id" field to the value that was provided on create.
 func (u *SocialOperationUpsert) UpdateUpstreamOperationID() *SocialOperationUpsert {
 	u.SetExcluded(socialoperation.FieldUpstreamOperationID)
+	return u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SocialOperationUpsert) SetAmountUnits(v int64) *SocialOperationUpsert {
+	u.Set(socialoperation.FieldAmountUnits, v)
+	return u
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SocialOperationUpsert) UpdateAmountUnits() *SocialOperationUpsert {
+	u.SetExcluded(socialoperation.FieldAmountUnits)
+	return u
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SocialOperationUpsert) AddAmountUnits(v int64) *SocialOperationUpsert {
+	u.Add(socialoperation.FieldAmountUnits, v)
 	return u
 }
 
@@ -855,6 +898,27 @@ func (u *SocialOperationUpsertOne) SetUpstreamOperationID(v string) *SocialOpera
 func (u *SocialOperationUpsertOne) UpdateUpstreamOperationID() *SocialOperationUpsertOne {
 	return u.Update(func(s *SocialOperationUpsert) {
 		s.UpdateUpstreamOperationID()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SocialOperationUpsertOne) SetAmountUnits(v int64) *SocialOperationUpsertOne {
+	return u.Update(func(s *SocialOperationUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SocialOperationUpsertOne) AddAmountUnits(v int64) *SocialOperationUpsertOne {
+	return u.Update(func(s *SocialOperationUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SocialOperationUpsertOne) UpdateAmountUnits() *SocialOperationUpsertOne {
+	return u.Update(func(s *SocialOperationUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 
@@ -1297,6 +1361,27 @@ func (u *SocialOperationUpsertBulk) SetUpstreamOperationID(v string) *SocialOper
 func (u *SocialOperationUpsertBulk) UpdateUpstreamOperationID() *SocialOperationUpsertBulk {
 	return u.Update(func(s *SocialOperationUpsert) {
 		s.UpdateUpstreamOperationID()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SocialOperationUpsertBulk) SetAmountUnits(v int64) *SocialOperationUpsertBulk {
+	return u.Update(func(s *SocialOperationUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SocialOperationUpsertBulk) AddAmountUnits(v int64) *SocialOperationUpsertBulk {
+	return u.Update(func(s *SocialOperationUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SocialOperationUpsertBulk) UpdateAmountUnits() *SocialOperationUpsertBulk {
+	return u.Update(func(s *SocialOperationUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 

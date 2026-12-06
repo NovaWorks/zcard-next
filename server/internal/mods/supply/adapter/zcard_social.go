@@ -3,6 +3,7 @@ package adapter
 import (
 	"context"
 	"fmt"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"maps"
 	"net/url"
 	"time"
@@ -31,9 +32,10 @@ func (a *zCardAdapter) QuoteSocial(ctx context.Context, productID string, parame
 		return nil, fmt.Errorf("adapter.zcard: missing social quote identity")
 	}
 	body := struct {
-		Parameters     supplyport.SocialParameters `json:"parameters"`
-		SchemaRevision string                      `json:"schema_revision"`
-	}{parameters, revision}
+		Parameters          supplyport.SocialParameters `json:"parameters"`
+		SchemaRevision      string                      `json:"schema_revision"`
+		SettlementPrecision int                         `json:"settlement_precision"`
+	}{parameters, revision, supplyport.SettlementPrecision(ctx)}
 	raw, err := a.request(withoutRetries(ctx), "POST", "/api/supply/products/"+url.PathEscape(productID)+"/social/quotes", nil, body)
 	if err != nil {
 		return nil, err
@@ -41,6 +43,9 @@ func (a *zCardAdapter) QuoteSocial(ctx context.Context, productID string, parame
 	var quote supplyport.SocialQuote
 	if err = decodeZCard(raw, &quote); err != nil || quote.QuoteID == "" || quote.ProductID != productID || quote.SchemaRevision != revision || !maps.Equal(quote.Parameters, parameters) || quote.AmountCents <= 0 || quote.Currency != "CNY" || int64(quote.ExpiresAt) <= time.Now().Unix() {
 		return nil, fmt.Errorf("adapter.zcard: invalid social quote")
+	}
+	if supplyport.SettlementPrecision(ctx) == 5 && (quote.AmountUnits <= 0 || !money.ValidUnits(int64(quote.AmountUnits)) || money.CeilCents(int64(quote.AmountUnits)) != int64(quote.AmountCents)) {
+		return nil, fmt.Errorf("adapter.zcard: supplier does not support precise settlement")
 	}
 	return &quote, nil
 }
@@ -58,8 +63,9 @@ func (a *zCardAdapter) CreateSocial(ctx context.Context, req supplyport.SocialPu
 		DownstreamOrderNo    string                      `json:"downstream_order_no"`
 		RequiredCapability   string                      `json:"required_capability"`
 		MaxSupplyAmountCents int64                       `json:"max_supply_amount_cents"`
+		MaxSupplyAmountUnits int64                       `json:"max_supply_amount_units,omitempty"`
 		Currency             string                      `json:"currency"`
-	}{req.QuoteID, req.ProductID, req.SchemaRevision, req.Parameters, req.DownstreamOrderNo, req.RequiredCapability, int64(req.MaxSupplyAmountCents), req.Currency}
+	}{req.QuoteID, req.ProductID, req.SchemaRevision, req.Parameters, req.DownstreamOrderNo, req.RequiredCapability, int64(req.MaxSupplyAmountCents), int64(req.MaxSupplyAmountUnits), req.Currency}
 	raw, err := a.request(withoutRetries(ctx), "POST", "/api/supply/social/orders", nil, body)
 	if err != nil {
 		return nil, err
@@ -80,6 +86,9 @@ func (a *zCardAdapter) CreateSocial(ctx context.Context, req supplyport.SocialPu
 		}
 	} else if order.Status != "rejected" || order.Amount != 0 || order.ErrorCode == "" {
 		return nil, fmt.Errorf("adapter.zcard: inconsistent uncharged social rejection")
+	}
+	if req.MaxSupplyAmountUnits > 0 && order.Charged && (order.AmountUnits <= 0 || order.AmountUnits > req.MaxSupplyAmountUnits || order.Snapshot == nil || order.Snapshot.PaidAmountUnits != order.AmountUnits || order.Snapshot.RefundedAmountUnits < 0 || order.Snapshot.RefundedAmountUnits > order.AmountUnits || !validPreciseSocialReceipt(order)) {
+		return nil, fmt.Errorf("adapter.zcard: inconsistent precise receipt")
 	}
 	return &order, nil
 }
@@ -104,6 +113,9 @@ func (a *zCardAdapter) QuerySocial(ctx context.Context, ids []string) ([]supplyp
 		var order supplyport.SocialOrder
 		if err = decodeZCard(raw, &order); err != nil || order.SupplyOrderID != id {
 			return nil, fmt.Errorf("adapter.zcard: invalid social order query")
+		}
+		if order.AmountUnits > 0 && !validPreciseSocialReceipt(order) {
+			return nil, fmt.Errorf("adapter.zcard: invalid precise query receipt")
 		}
 		out = append(out, order)
 	}
@@ -146,3 +158,15 @@ func decodeSocialOperation(raw []byte, id string) (*supplyport.SocialOperation, 
 }
 
 var _ supplyport.SocialClient = (*zCardAdapter)(nil)
+
+func validPreciseSocialReceipt(o supplyport.SocialOrder) bool {
+	u := int64(o.AmountUnits)
+	s := o.Snapshot
+	if !money.ValidUnits(u) || u <= 0 || money.CeilCents(u) != int64(o.Amount) || s == nil || s.PaidAmountUnits != o.AmountUnits || money.CeilCents(int64(s.PaidAmountUnits)) != int64(s.PaidAmountCents) || s.RefundedAmountUnits < 0 || s.RefundedAmountUnits > s.PaidAmountUnits || money.CeilCents(int64(s.RefundedAmountUnits)) != int64(s.RefundedAmountCents) {
+		return false
+	}
+	if o.Status == "rejected" && (s.SettlementState != "refunded" || s.RefundedAmountUnits != o.AmountUnits || s.RefundReference == "") {
+		return false
+	}
+	return true
+}

@@ -51,6 +51,11 @@ message BalanceReply {
   int64 locked_cents = 2;
   int64 total_cents = 3;
   int64 points = 4;
+
+  // Authoritative decimal major units; legacy *_cents remain cent projections.
+  string available_amount = 5;
+  string locked_amount = 6;
+  string total_amount = 7;
 }
 
 message ListTxRequest {
@@ -73,6 +78,10 @@ message Tx {
   string remark = 7;
   int64 created_at = 8;
   string display_reference = 9; // 展示用业务单号，reference 保留原始幂等键
+
+  // Authoritative decimal major units; legacy *_cents remain cent projections.
+  string amount = 10;
+  string balance_after = 11;
 }
 
 message CreateRechargeRequest {

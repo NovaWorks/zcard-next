@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -73,13 +73,13 @@ func (_u *OutboxEventUpdate) SetNillableAggregateID(v *string) *OutboxEventUpdat
 }
 
 // SetPayload sets the "payload" field.
-func (_u *OutboxEventUpdate) SetPayload(v json.RawMessage) *OutboxEventUpdate {
+func (_u *OutboxEventUpdate) SetPayload(v jsontext.Value) *OutboxEventUpdate {
 	_u.mutation.SetPayload(v)
 	return _u
 }
 
 // AppendPayload appends value to the "payload" field.
-func (_u *OutboxEventUpdate) AppendPayload(v json.RawMessage) *OutboxEventUpdate {
+func (_u *OutboxEventUpdate) AppendPayload(v jsontext.Value) *OutboxEventUpdate {
 	_u.mutation.AppendPayload(v)
 	return _u
 }
@@ -307,13 +307,13 @@ func (_u *OutboxEventUpdateOne) SetNillableAggregateID(v *string) *OutboxEventUp
 }
 
 // SetPayload sets the "payload" field.
-func (_u *OutboxEventUpdateOne) SetPayload(v json.RawMessage) *OutboxEventUpdateOne {
+func (_u *OutboxEventUpdateOne) SetPayload(v jsontext.Value) *OutboxEventUpdateOne {
 	_u.mutation.SetPayload(v)
 	return _u
 }
 
 // AppendPayload appends value to the "payload" field.
-func (_u *OutboxEventUpdateOne) AppendPayload(v json.RawMessage) *OutboxEventUpdateOne {
+func (_u *OutboxEventUpdateOne) AppendPayload(v jsontext.Value) *OutboxEventUpdateOne {
 	_u.mutation.AppendPayload(v)
 	return _u
 }

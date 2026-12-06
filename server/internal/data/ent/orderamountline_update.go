@@ -83,6 +83,27 @@ func (_u *OrderAmountLineUpdate) SetNillableType(v *orderamountline.Type) *Order
 	return _u
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_u *OrderAmountLineUpdate) SetAmountUnits(v int64) *OrderAmountLineUpdate {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *OrderAmountLineUpdate) SetNillableAmountUnits(v *int64) *OrderAmountLineUpdate {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *OrderAmountLineUpdate) AddAmountUnits(v int64) *OrderAmountLineUpdate {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
 // SetAmount sets the "amount" field.
 func (_u *OrderAmountLineUpdate) SetAmount(v int64) *OrderAmountLineUpdate {
 	_u.mutation.ResetAmount()
@@ -269,6 +290,12 @@ func (_u *OrderAmountLineUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.GetType(); ok {
 		_spec.SetField(orderamountline.FieldType, field.TypeEnum, value)
 	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(orderamountline.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(orderamountline.FieldAmountUnits, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(orderamountline.FieldAmount, field.TypeInt64, value)
 	}
@@ -403,6 +430,27 @@ func (_u *OrderAmountLineUpdateOne) SetNillableType(v *orderamountline.Type) *Or
 	if v != nil {
 		_u.SetType(*v)
 	}
+	return _u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (_u *OrderAmountLineUpdateOne) SetAmountUnits(v int64) *OrderAmountLineUpdateOne {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *OrderAmountLineUpdateOne) SetNillableAmountUnits(v *int64) *OrderAmountLineUpdateOne {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *OrderAmountLineUpdateOne) AddAmountUnits(v int64) *OrderAmountLineUpdateOne {
+	_u.mutation.AddAmountUnits(v)
 	return _u
 }
 
@@ -621,6 +669,12 @@ func (_u *OrderAmountLineUpdateOne) sqlSave(ctx context.Context) (_node *OrderAm
 	}
 	if value, ok := _u.mutation.GetType(); ok {
 		_spec.SetField(orderamountline.FieldType, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(orderamountline.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(orderamountline.FieldAmountUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(orderamountline.FieldAmount, field.TypeInt64, value)

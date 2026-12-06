@@ -76,13 +76,14 @@ func (x *SocialProductRequest) GetPageSlug() string {
 }
 
 type SocialRetailQuoteRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	ProductId      uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
-	SchemaRevision string                 `protobuf:"bytes,2,opt,name=schema_revision,json=schemaRevision,proto3" json:"schema_revision,omitempty"`
-	Parameters     map[string]string      `protobuf:"bytes,3,rep,name=parameters,proto3" json:"parameters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	PageSlug       string                 `protobuf:"bytes,4,opt,name=page_slug,json=pageSlug,proto3" json:"page_slug,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProductId           uint64                 `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
+	SchemaRevision      string                 `protobuf:"bytes,2,opt,name=schema_revision,json=schemaRevision,proto3" json:"schema_revision,omitempty"`
+	Parameters          map[string]string      `protobuf:"bytes,3,rep,name=parameters,proto3" json:"parameters,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	PageSlug            string                 `protobuf:"bytes,4,opt,name=page_slug,json=pageSlug,proto3" json:"page_slug,omitempty"`
+	SettlementPrecision int32                  `protobuf:"varint,5,opt,name=settlement_precision,json=settlementPrecision,proto3" json:"settlement_precision,omitempty"` // 0: legacy cents; 5: exact five-decimal settlement.
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *SocialRetailQuoteRequest) Reset() {
@@ -143,6 +144,13 @@ func (x *SocialRetailQuoteRequest) GetPageSlug() string {
 	return ""
 }
 
+func (x *SocialRetailQuoteRequest) GetSettlementPrecision() int32 {
+	if x != nil {
+		return x.SettlementPrecision
+	}
+	return 0
+}
+
 type SocialRetailQuoteReply struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	QuoteId     string                 `protobuf:"bytes,1,opt,name=quote_id,json=quoteId,proto3" json:"quote_id,omitempty"`
@@ -152,8 +160,10 @@ type SocialRetailQuoteReply struct {
 	Quantity    *int64                 `protobuf:"varint,5,opt,name=quantity,proto3,oneof" json:"quantity,omitempty"`
 	// Retail calculation in major units before cent settlement, when available.
 	CalculatedAmount string `protobuf:"bytes,6,opt,name=calculated_amount,json=calculatedAmount,proto3" json:"calculated_amount,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Authoritative decimal major units; legacy *_cents remain cent projections.
+	PayableAmount string `protobuf:"bytes,7,opt,name=payable_amount,json=payableAmount,proto3" json:"payable_amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SocialRetailQuoteReply) Reset() {
@@ -224,6 +234,13 @@ func (x *SocialRetailQuoteReply) GetQuantity() int64 {
 func (x *SocialRetailQuoteReply) GetCalculatedAmount() string {
 	if x != nil {
 		return x.CalculatedAmount
+	}
+	return ""
+}
+
+func (x *SocialRetailQuoteReply) GetPayableAmount() string {
+	if x != nil {
+		return x.PayableAmount
 	}
 	return ""
 }
@@ -463,8 +480,11 @@ type SocialRetailOrderReply struct {
 	OperationStatus     string                 `protobuf:"bytes,11,opt,name=operation_status,json=operationStatus,proto3" json:"operation_status,omitempty"`
 	OperationAction     string                 `protobuf:"bytes,12,opt,name=operation_action,json=operationAction,proto3" json:"operation_action,omitempty"`
 	OperationRequestId  string                 `protobuf:"bytes,13,opt,name=operation_request_id,json=operationRequestId,proto3" json:"operation_request_id,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Authoritative decimal major units; legacy *_cents remain cent projections.
+	PaidAmount     string `protobuf:"bytes,14,opt,name=paid_amount,json=paidAmount,proto3" json:"paid_amount,omitempty"`
+	RefundedAmount string `protobuf:"bytes,15,opt,name=refunded_amount,json=refundedAmount,proto3" json:"refunded_amount,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SocialRetailOrderReply) Reset() {
@@ -584,6 +604,20 @@ func (x *SocialRetailOrderReply) GetOperationAction() string {
 func (x *SocialRetailOrderReply) GetOperationRequestId() string {
 	if x != nil {
 		return x.OperationRequestId
+	}
+	return ""
+}
+
+func (x *SocialRetailOrderReply) GetPaidAmount() string {
+	if x != nil {
+		return x.PaidAmount
+	}
+	return ""
+}
+
+func (x *SocialRetailOrderReply) GetRefundedAmount() string {
+	if x != nil {
+		return x.RefundedAmount
 	}
 	return ""
 }
@@ -788,7 +822,7 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	"\x14SocialProductRequest\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x04R\tproductId\x12\x1b\n" +
-	"\tpage_slug\x18\x02 \x01(\tR\bpageSlug\"\xa1\x02\n" +
+	"\tpage_slug\x18\x02 \x01(\tR\bpageSlug\"\xd4\x02\n" +
 	"\x18SocialRetailQuoteRequest\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x04R\tproductId\x12'\n" +
@@ -796,10 +830,11 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	"\n" +
 	"parameters\x18\x03 \x03(\v2A.zcard.api.storefront.v1.SocialRetailQuoteRequest.ParametersEntryR\n" +
 	"parameters\x12\x1b\n" +
-	"\tpage_slug\x18\x04 \x01(\tR\bpageSlug\x1a=\n" +
+	"\tpage_slug\x18\x04 \x01(\tR\bpageSlug\x121\n" +
+	"\x14settlement_precision\x18\x05 \x01(\x05R\x13settlementPrecision\x1a=\n" +
 	"\x0fParametersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xec\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x93\x02\n" +
 	"\x16SocialRetailQuoteReply\x12\x19\n" +
 	"\bquote_id\x18\x01 \x01(\tR\aquoteId\x12!\n" +
 	"\famount_cents\x18\x02 \x01(\x03R\vamountCents\x12\x1a\n" +
@@ -807,7 +842,8 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x04 \x01(\x03R\texpiresAt\x12\x1f\n" +
 	"\bquantity\x18\x05 \x01(\x03H\x00R\bquantity\x88\x01\x01\x12+\n" +
-	"\x11calculated_amount\x18\x06 \x01(\tR\x10calculatedAmountB\v\n" +
+	"\x11calculated_amount\x18\x06 \x01(\tR\x10calculatedAmount\x12%\n" +
+	"\x0epayable_amount\x18\a \x01(\tR\rpayableAmountB\v\n" +
 	"\t_quantity\"\x92\x02\n" +
 	"\x16SocialRetailBuyRequest\x12\x1d\n" +
 	"\n" +
@@ -829,7 +865,7 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x03 \x01(\tR\trequestId\x12\x17\n" +
-	"\aitem_id\x18\x04 \x01(\x04R\x06itemId\"\xf6\x03\n" +
+	"\aitem_id\x18\x04 \x01(\x04R\x06itemId\"\xc0\x04\n" +
 	"\x16SocialRetailOrderReply\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x14\n" +
 	"\x05phase\x18\x02 \x01(\tR\x05phase\x123\n" +
@@ -846,7 +882,10 @@ const file_storefront_v1_social_proto_rawDesc = "" +
 	" \x01(\tR\amessage\x12)\n" +
 	"\x10operation_status\x18\v \x01(\tR\x0foperationStatus\x12)\n" +
 	"\x10operation_action\x18\f \x01(\tR\x0foperationAction\x120\n" +
-	"\x14operation_request_id\x18\r \x01(\tR\x12operationRequestId\"\xaf\x01\n" +
+	"\x14operation_request_id\x18\r \x01(\tR\x12operationRequestId\x12\x1f\n" +
+	"\vpaid_amount\x18\x0e \x01(\tR\n" +
+	"paidAmount\x12'\n" +
+	"\x0frefunded_amount\x18\x0f \x01(\tR\x0erefundedAmount\"\xaf\x01\n" +
 	"\x11SocialPageRequest\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x18\n" +
 	"\akeyword\x18\x02 \x01(\tR\akeyword\x12\x1a\n" +

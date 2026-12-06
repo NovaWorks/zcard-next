@@ -579,8 +579,12 @@ type PaymentQuote struct {
 	ChargedCurrency  string                 `protobuf:"bytes,11,opt,name=charged_currency,json=chargedCurrency,proto3" json:"charged_currency,omitempty"`
 	ChargedUnits     int64                  `protobuf:"varint,12,opt,name=charged_units,json=chargedUnits,proto3" json:"charged_units,omitempty"`
 	ChargedPrecision int32                  `protobuf:"varint,13,opt,name=charged_precision,json=chargedPrecision,proto3" json:"charged_precision,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Authoritative decimal major units; legacy *_cents remain cent projections.
+	BaseAmount    string `protobuf:"bytes,14,opt,name=base_amount,json=baseAmount,proto3" json:"base_amount,omitempty"`
+	FeeAmount     string `protobuf:"bytes,15,opt,name=fee_amount,json=feeAmount,proto3" json:"fee_amount,omitempty"`
+	TotalAmount   string `protobuf:"bytes,16,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PaymentQuote) Reset() {
@@ -704,6 +708,27 @@ func (x *PaymentQuote) GetChargedPrecision() int32 {
 	return 0
 }
 
+func (x *PaymentQuote) GetBaseAmount() string {
+	if x != nil {
+		return x.BaseAmount
+	}
+	return ""
+}
+
+func (x *PaymentQuote) GetFeeAmount() string {
+	if x != nil {
+		return x.FeeAmount
+	}
+	return ""
+}
+
+func (x *PaymentQuote) GetTotalAmount() string {
+	if x != nil {
+		return x.TotalAmount
+	}
+	return ""
+}
+
 var File_storefront_v1_payment_proto protoreflect.FileDescriptor
 
 const file_storefront_v1_payment_proto_rawDesc = "" +
@@ -755,7 +780,7 @@ const file_storefront_v1_payment_proto_rawDesc = "" +
 	"\x06method\x18\x03 \x01(\tR\x06method\x12\x14\n" +
 	"\x05scene\x18\x04 \x01(\tR\x05scene\x12!\n" +
 	"\famount_cents\x18\x05 \x01(\x03R\vamountCents\x12%\n" +
-	"\x0equery_password\x18\x06 \x01(\tR\rqueryPassword\"\xab\x03\n" +
+	"\x0equery_password\x18\x06 \x01(\tR\rqueryPassword\"\x8e\x04\n" +
 	"\fPaymentQuote\x12\x1d\n" +
 	"\n" +
 	"base_cents\x18\x01 \x01(\x03R\tbaseCents\x12\x1b\n" +
@@ -774,7 +799,12 @@ const file_storefront_v1_payment_proto_rawDesc = "" +
 	" \x01(\tR\x06method\x12)\n" +
 	"\x10charged_currency\x18\v \x01(\tR\x0fchargedCurrency\x12#\n" +
 	"\rcharged_units\x18\f \x01(\x03R\fchargedUnits\x12+\n" +
-	"\x11charged_precision\x18\r \x01(\x05R\x10chargedPrecision2\xdc\x03\n" +
+	"\x11charged_precision\x18\r \x01(\x05R\x10chargedPrecision\x12\x1f\n" +
+	"\vbase_amount\x18\x0e \x01(\tR\n" +
+	"baseAmount\x12\x1d\n" +
+	"\n" +
+	"fee_amount\x18\x0f \x01(\tR\tfeeAmount\x12!\n" +
+	"\ftotal_amount\x18\x10 \x01(\tR\vtotalAmount2\xdc\x03\n" +
 	"\x13StorePaymentService\x12\x9b\x01\n" +
 	"\fListChannels\x123.zcard.api.storefront.v1.ListPaymentChannelsRequest\x1a).zcard.api.storefront.v1.ChannelListReply\"+\x82\xd3\xe4\x93\x02%\x12#/api/v1/storefront/payment/channels\x12\x90\x01\n" +
 	"\fQuotePayment\x12,.zcard.api.storefront.v1.PaymentQuoteRequest\x1a%.zcard.api.storefront.v1.PaymentQuote\"+\x82\xd3\xe4\x93\x02%:\x01*\" /api/v1/storefront/payment/quote\x12\x93\x01\n" +

@@ -83,6 +83,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			return fmt.Errorf("payment.METHODS_INVALID: 此渠道不支持本地支付方式列表，请在渠道参数中配置币种与网络")
 		}
 		var amount int64
+		var purchaseOrder *ent.Order
 		var subsite uint64
 		scope := ""
 		deadline := time.Now().UTC().Add(time.Duration(timeout) * time.Second)
@@ -98,6 +99,10 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			if err := r.checkPaymentUsage(ch, method, scenePurchase); err != nil {
 				return err
 			}
+			if _, err := r.preciseOrderPricing(ch, o, paymentPricing{}); err != nil {
+				return err
+			}
+			purchaseOrder = o
 			amount, subsite = o.TotalAmount, o.SubsiteID
 			scope = o.OrderNo
 			if o.ExpiredAt.Before(deadline) {
@@ -146,6 +151,9 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			}
 			a.NotifyURL = absolutePayURL(ctx, r.callbackURLFor(ctx, ch))
 			price, e := r.price(txCtx, ch, amount, method)
+			if e == nil && purchaseOrder != nil {
+				price, e = r.preciseOrderPricing(ch, purchaseOrder, price)
+			}
 			if e != nil {
 				return e
 			}
@@ -156,7 +164,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			if ch.Driver == "upay" {
 				prefix = "UP"
 			}
-			b := c.Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).SetSubsiteID(subsite).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).SetChannel(ch.Code).SetAmount(price.Total).SetExpiresAt(deadline).SetGatewayOrderRef(prefix + ref).SetStatus(payment.StatusPending)
+			b := c.Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).SetSubsiteID(subsite).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).SetChannel(ch.Code).SetAmount(price.Total).SetAmountUnits(price.TotalUnits).SetExpiresAt(deadline).SetGatewayOrderRef(prefix + ref).SetStatus(payment.StatusPending)
 			if orderID > 0 {
 				b.SetOrderID(orderID)
 			} else {

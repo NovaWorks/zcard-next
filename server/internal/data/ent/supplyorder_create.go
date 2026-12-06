@@ -68,6 +68,20 @@ func (_c *SupplyOrderCreate) SetItems(v []map[string]interface{}) *SupplyOrderCr
 	return _c
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_c *SupplyOrderCreate) SetAmountUnits(v int64) *SupplyOrderCreate {
+	_c.mutation.SetAmountUnits(v)
+	return _c
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_c *SupplyOrderCreate) SetNillableAmountUnits(v *int64) *SupplyOrderCreate {
+	if v != nil {
+		_c.SetAmountUnits(*v)
+	}
+	return _c
+}
+
 // SetAmount sets the "amount" field.
 func (_c *SupplyOrderCreate) SetAmount(v int64) *SupplyOrderCreate {
 	_c.mutation.SetAmount(v)
@@ -179,6 +193,10 @@ func (_c *SupplyOrderCreate) defaults() {
 		v := supplyorder.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		v := supplyorder.DefaultAmountUnits
+		_c.mutation.SetAmountUnits(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := supplyorder.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -206,6 +224,9 @@ func (_c *SupplyOrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.Items(); !ok {
 		return &ValidationError{Name: "items", err: errors.New(`ent: missing required field "SupplyOrder.items"`)}
+	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		return &ValidationError{Name: "amount_units", err: errors.New(`ent: missing required field "SupplyOrder.amount_units"`)}
 	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		return &ValidationError{Name: "amount", err: errors.New(`ent: missing required field "SupplyOrder.amount"`)}
@@ -270,6 +291,10 @@ func (_c *SupplyOrderCreate) createSpec() (*SupplyOrder, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Items(); ok {
 		_spec.SetField(supplyorder.FieldItems, field.TypeJSON, value)
 		_node.Items = value
+	}
+	if value, ok := _c.mutation.AmountUnits(); ok {
+		_spec.SetField(supplyorder.FieldAmountUnits, field.TypeInt64, value)
+		_node.AmountUnits = value
 	}
 	if value, ok := _c.mutation.Amount(); ok {
 		_spec.SetField(supplyorder.FieldAmount, field.TypeInt64, value)
@@ -394,6 +419,24 @@ func (u *SupplyOrderUpsert) SetItems(v []map[string]interface{}) *SupplyOrderUps
 // UpdateItems sets the "items" field to the value that was provided on create.
 func (u *SupplyOrderUpsert) UpdateItems() *SupplyOrderUpsert {
 	u.SetExcluded(supplyorder.FieldItems)
+	return u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SupplyOrderUpsert) SetAmountUnits(v int64) *SupplyOrderUpsert {
+	u.Set(supplyorder.FieldAmountUnits, v)
+	return u
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SupplyOrderUpsert) UpdateAmountUnits() *SupplyOrderUpsert {
+	u.SetExcluded(supplyorder.FieldAmountUnits)
+	return u
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SupplyOrderUpsert) AddAmountUnits(v int64) *SupplyOrderUpsert {
+	u.Add(supplyorder.FieldAmountUnits, v)
 	return u
 }
 
@@ -598,6 +641,27 @@ func (u *SupplyOrderUpsertOne) SetItems(v []map[string]interface{}) *SupplyOrder
 func (u *SupplyOrderUpsertOne) UpdateItems() *SupplyOrderUpsertOne {
 	return u.Update(func(s *SupplyOrderUpsert) {
 		s.UpdateItems()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SupplyOrderUpsertOne) SetAmountUnits(v int64) *SupplyOrderUpsertOne {
+	return u.Update(func(s *SupplyOrderUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SupplyOrderUpsertOne) AddAmountUnits(v int64) *SupplyOrderUpsertOne {
+	return u.Update(func(s *SupplyOrderUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SupplyOrderUpsertOne) UpdateAmountUnits() *SupplyOrderUpsertOne {
+	return u.Update(func(s *SupplyOrderUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 
@@ -983,6 +1047,27 @@ func (u *SupplyOrderUpsertBulk) SetItems(v []map[string]interface{}) *SupplyOrde
 func (u *SupplyOrderUpsertBulk) UpdateItems() *SupplyOrderUpsertBulk {
 	return u.Update(func(s *SupplyOrderUpsert) {
 		s.UpdateItems()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SupplyOrderUpsertBulk) SetAmountUnits(v int64) *SupplyOrderUpsertBulk {
+	return u.Update(func(s *SupplyOrderUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SupplyOrderUpsertBulk) AddAmountUnits(v int64) *SupplyOrderUpsertBulk {
+	return u.Update(func(s *SupplyOrderUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SupplyOrderUpsertBulk) UpdateAmountUnits() *SupplyOrderUpsertBulk {
+	return u.Update(func(s *SupplyOrderUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 

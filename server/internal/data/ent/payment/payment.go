@@ -43,6 +43,8 @@ const (
 	FieldChannelOrderNo = "channel_order_no"
 	// FieldAmount holds the string denoting the amount field in the database.
 	FieldAmount = "amount"
+	// FieldAmountUnits holds the string denoting the amount_units field in the database.
+	FieldAmountUnits = "amount_units"
 	// FieldChargedAmount holds the string denoting the charged_amount field in the database.
 	FieldChargedAmount = "charged_amount"
 	// FieldChargedCurrency holds the string denoting the charged_currency field in the database.
@@ -95,6 +97,7 @@ var Columns = []string{
 	FieldGatewayContext,
 	FieldChannelOrderNo,
 	FieldAmount,
+	FieldAmountUnits,
 	FieldChargedAmount,
 	FieldChargedCurrency,
 	FieldExchangeRate,
@@ -143,6 +146,8 @@ var (
 	GatewayOrderRefValidator func(string) error
 	// ChannelOrderNoValidator is a validator for the "channel_order_no" field. It is called by the builders before save.
 	ChannelOrderNoValidator func(string) error
+	// DefaultAmountUnits holds the default value on creation for the "amount_units" field.
+	DefaultAmountUnits int64
 	// DefaultChargedAmount holds the default value on creation for the "charged_amount" field.
 	DefaultChargedAmount int64
 	// ChargedCurrencyValidator is a validator for the "charged_currency" field. It is called by the builders before save.
@@ -257,6 +262,11 @@ func ByChannelOrderNo(opts ...sql.OrderTermOption) OrderOption {
 // ByAmount orders the results by the amount field.
 func ByAmount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAmount, opts...).ToFunc()
+}
+
+// ByAmountUnits orders the results by the amount_units field.
+func ByAmountUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAmountUnits, opts...).ToFunc()
 }
 
 // ByChargedAmount orders the results by the charged_amount field.

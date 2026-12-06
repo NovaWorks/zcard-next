@@ -57,6 +57,20 @@ func (_c *RefundOrderCreate) SetOrderID(v uint64) *RefundOrderCreate {
 	return _c
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_c *RefundOrderCreate) SetAmountUnits(v int64) *RefundOrderCreate {
+	_c.mutation.SetAmountUnits(v)
+	return _c
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_c *RefundOrderCreate) SetNillableAmountUnits(v *int64) *RefundOrderCreate {
+	if v != nil {
+		_c.SetAmountUnits(*v)
+	}
+	return _c
+}
+
 // SetAmount sets the "amount" field.
 func (_c *RefundOrderCreate) SetAmount(v int64) *RefundOrderCreate {
 	_c.mutation.SetAmount(v)
@@ -241,6 +255,10 @@ func (_c *RefundOrderCreate) defaults() {
 		v := refundorder.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		v := refundorder.DefaultAmountUnits
+		_c.mutation.SetAmountUnits(v)
+	}
 	if _, ok := _c.mutation.ShippingAmount(); !ok {
 		v := refundorder.DefaultShippingAmount
 		_c.mutation.SetShippingAmount(v)
@@ -265,6 +283,9 @@ func (_c *RefundOrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.OrderID(); !ok {
 		return &ValidationError{Name: "order_id", err: errors.New(`ent: missing required field "RefundOrder.order_id"`)}
+	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		return &ValidationError{Name: "amount_units", err: errors.New(`ent: missing required field "RefundOrder.amount_units"`)}
 	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		return &ValidationError{Name: "amount", err: errors.New(`ent: missing required field "RefundOrder.amount"`)}
@@ -349,6 +370,10 @@ func (_c *RefundOrderCreate) createSpec() (*RefundOrder, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(refundorder.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if value, ok := _c.mutation.AmountUnits(); ok {
+		_spec.SetField(refundorder.FieldAmountUnits, field.TypeInt64, value)
+		_node.AmountUnits = value
 	}
 	if value, ok := _c.mutation.Amount(); ok {
 		_spec.SetField(refundorder.FieldAmount, field.TypeInt64, value)
@@ -484,6 +509,24 @@ func (u *RefundOrderUpsert) SetOrderID(v uint64) *RefundOrderUpsert {
 // UpdateOrderID sets the "order_id" field to the value that was provided on create.
 func (u *RefundOrderUpsert) UpdateOrderID() *RefundOrderUpsert {
 	u.SetExcluded(refundorder.FieldOrderID)
+	return u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *RefundOrderUpsert) SetAmountUnits(v int64) *RefundOrderUpsert {
+	u.Set(refundorder.FieldAmountUnits, v)
+	return u
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *RefundOrderUpsert) UpdateAmountUnits() *RefundOrderUpsert {
+	u.SetExcluded(refundorder.FieldAmountUnits)
+	return u
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *RefundOrderUpsert) AddAmountUnits(v int64) *RefundOrderUpsert {
+	u.Add(refundorder.FieldAmountUnits, v)
 	return u
 }
 
@@ -755,6 +798,27 @@ func (u *RefundOrderUpsertOne) SetOrderID(v uint64) *RefundOrderUpsertOne {
 func (u *RefundOrderUpsertOne) UpdateOrderID() *RefundOrderUpsertOne {
 	return u.Update(func(s *RefundOrderUpsert) {
 		s.UpdateOrderID()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *RefundOrderUpsertOne) SetAmountUnits(v int64) *RefundOrderUpsertOne {
+	return u.Update(func(s *RefundOrderUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *RefundOrderUpsertOne) AddAmountUnits(v int64) *RefundOrderUpsertOne {
+	return u.Update(func(s *RefundOrderUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *RefundOrderUpsertOne) UpdateAmountUnits() *RefundOrderUpsertOne {
+	return u.Update(func(s *RefundOrderUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 
@@ -1224,6 +1288,27 @@ func (u *RefundOrderUpsertBulk) SetOrderID(v uint64) *RefundOrderUpsertBulk {
 func (u *RefundOrderUpsertBulk) UpdateOrderID() *RefundOrderUpsertBulk {
 	return u.Update(func(s *RefundOrderUpsert) {
 		s.UpdateOrderID()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *RefundOrderUpsertBulk) SetAmountUnits(v int64) *RefundOrderUpsertBulk {
+	return u.Update(func(s *RefundOrderUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *RefundOrderUpsertBulk) AddAmountUnits(v int64) *RefundOrderUpsertBulk {
+	return u.Update(func(s *RefundOrderUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *RefundOrderUpsertBulk) UpdateAmountUnits() *RefundOrderUpsertBulk {
+	return u.Update(func(s *RefundOrderUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 

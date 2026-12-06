@@ -96,7 +96,7 @@ func ProvidePortRechargeReader(repo *WalletRepoImpl) port.RechargeReader {
 func toLocalEntry(e port.Entry) Entry {
 	return Entry{
 		UserID: e.UserID, Direction: e.Direction, Type: e.Type,
-		Amount: int64(e.Amount), Reference: e.Reference,
+		Amount: int64(e.Amount), AmountUnits: e.AmountUnits, Reference: e.Reference,
 		OrderID: e.OrderID, OperatorID: e.Operator, Remark: e.Remark,
 	}
 }

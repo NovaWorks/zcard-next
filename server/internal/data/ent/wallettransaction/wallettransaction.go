@@ -19,6 +19,12 @@ const (
 	FieldDirection = "direction"
 	// FieldType holds the string denoting the type field in the database.
 	FieldType = "type"
+	// FieldAmountUnits holds the string denoting the amount_units field in the database.
+	FieldAmountUnits = "amount_units"
+	// FieldBalanceBeforeUnits holds the string denoting the balance_before_units field in the database.
+	FieldBalanceBeforeUnits = "balance_before_units"
+	// FieldBalanceAfterUnits holds the string denoting the balance_after_units field in the database.
+	FieldBalanceAfterUnits = "balance_after_units"
 	// FieldAmount holds the string denoting the amount field in the database.
 	FieldAmount = "amount"
 	// FieldBalanceBefore holds the string denoting the balance_before field in the database.
@@ -47,6 +53,9 @@ var Columns = []string{
 	FieldUserID,
 	FieldDirection,
 	FieldType,
+	FieldAmountUnits,
+	FieldBalanceBeforeUnits,
+	FieldBalanceAfterUnits,
 	FieldAmount,
 	FieldBalanceBefore,
 	FieldBalanceAfter,
@@ -73,6 +82,12 @@ var (
 	DirectionValidator func(string) error
 	// TypeValidator is a validator for the "type" field. It is called by the builders before save.
 	TypeValidator func(string) error
+	// DefaultAmountUnits holds the default value on creation for the "amount_units" field.
+	DefaultAmountUnits int64
+	// DefaultBalanceBeforeUnits holds the default value on creation for the "balance_before_units" field.
+	DefaultBalanceBeforeUnits int64
+	// DefaultBalanceAfterUnits holds the default value on creation for the "balance_after_units" field.
+	DefaultBalanceAfterUnits int64
 	// DefaultCurrency holds the default value on creation for the "currency" field.
 	DefaultCurrency string
 	// CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
@@ -106,6 +121,21 @@ func ByDirection(opts ...sql.OrderTermOption) OrderOption {
 // ByType orders the results by the type field.
 func ByType(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldType, opts...).ToFunc()
+}
+
+// ByAmountUnits orders the results by the amount_units field.
+func ByAmountUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAmountUnits, opts...).ToFunc()
+}
+
+// ByBalanceBeforeUnits orders the results by the balance_before_units field.
+func ByBalanceBeforeUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBalanceBeforeUnits, opts...).ToFunc()
+}
+
+// ByBalanceAfterUnits orders the results by the balance_after_units field.
+func ByBalanceAfterUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBalanceAfterUnits, opts...).ToFunc()
 }
 
 // ByAmount orders the results by the amount field.

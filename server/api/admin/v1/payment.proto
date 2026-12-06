@@ -248,4 +248,5 @@ message RefundOrder {
   int64 shipping_cents = 11;
   string item_allocations_json = 12;
   uint64 operator_id = 13;
+  string amount = 14;
 }

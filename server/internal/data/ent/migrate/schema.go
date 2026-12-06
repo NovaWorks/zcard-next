@@ -1089,6 +1089,8 @@ var (
 		{Name: "shipping_status", Type: field.TypeString, Default: "none"},
 		{Name: "shipping_address", Type: field.TypeJSON, Nullable: true},
 		{Name: "request_hash", Type: field.TypeString, Default: ""},
+		{Name: "total_units", Type: field.TypeInt64, Default: 0},
+		{Name: "cost_units", Type: field.TypeInt64, Default: 0},
 		{Name: "total_amount", Type: field.TypeInt64, Default: 0},
 		{Name: "cost", Type: field.TypeInt64, Default: 0},
 		{Name: "base_currency", Type: field.TypeString, Nullable: true, Size: 3},
@@ -1135,27 +1137,27 @@ var (
 			{
 				Name:    "order_status_expired_at",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[14], OrdersColumns[41]},
+				Columns: []*schema.Column{OrdersColumns[14], OrdersColumns[43]},
 			},
 			{
 				Name:    "order_parent_id",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[31]},
+				Columns: []*schema.Column{OrdersColumns[33]},
 			},
 			{
 				Name:    "order_escrow_id",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[32]},
+				Columns: []*schema.Column{OrdersColumns[34]},
 			},
 			{
 				Name:    "order_invite_l1",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[33]},
+				Columns: []*schema.Column{OrdersColumns[35]},
 			},
 			{
 				Name:    "order_risk_ip_user_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{OrdersColumns[29], OrdersColumns[9], OrdersColumns[14]},
+				Columns: []*schema.Column{OrdersColumns[31], OrdersColumns[9], OrdersColumns[14]},
 			},
 		},
 	}
@@ -1164,6 +1166,7 @@ var (
 		{Name: "id", Type: field.TypeUint64, Increment: true},
 		{Name: "item_id", Type: field.TypeUint64, Nullable: true},
 		{Name: "type", Type: field.TypeEnum, Enums: []string{"base_price", "sku_adjust", "member_discount", "group_discount", "promo_discount", "coupon_discount", "points_discount", "subsite_markup", "fee", "tax", "rounding_adjust", "shipping"}},
+		{Name: "amount_units", Type: field.TypeInt64, Default: 0},
 		{Name: "amount", Type: field.TypeInt64},
 		{Name: "source_type", Type: field.TypeString, Nullable: true, Size: 32},
 		{Name: "source_id", Type: field.TypeUint64, Nullable: true},
@@ -1180,7 +1183,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "order_amount_lines_orders_amount_lines",
-				Columns:    []*schema.Column{OrderAmountLinesColumns[9]},
+				Columns:    []*schema.Column{OrderAmountLinesColumns[10]},
 				RefColumns: []*schema.Column{OrdersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -1189,7 +1192,7 @@ var (
 			{
 				Name:    "orderamountline_order_id",
 				Unique:  false,
-				Columns: []*schema.Column{OrderAmountLinesColumns[9]},
+				Columns: []*schema.Column{OrderAmountLinesColumns[10]},
 			},
 			{
 				Name:    "orderamountline_item_id",
@@ -1261,6 +1264,10 @@ var (
 		{Name: "upstream_source_snapshot", Type: field.TypeJSON, Nullable: true},
 		{Name: "assigned_admin_id", Type: field.TypeUint64, Default: 0},
 		{Name: "sku_name", Type: field.TypeString, Nullable: true, Size: 100},
+		{Name: "amount_units", Type: field.TypeInt64, Default: 0},
+		{Name: "cost_units", Type: field.TypeInt64, Default: 0},
+		{Name: "paid_units", Type: field.TypeInt64, Default: 0},
+		{Name: "refunded_units", Type: field.TypeInt64, Default: 0},
 		{Name: "unit_price", Type: field.TypeInt64},
 		{Name: "quantity", Type: field.TypeInt32},
 		{Name: "amount", Type: field.TypeInt64},
@@ -1290,7 +1297,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "order_items_orders_items",
-				Columns:    []*schema.Column{OrderItemsColumns[36]},
+				Columns:    []*schema.Column{OrderItemsColumns[40]},
 				RefColumns: []*schema.Column{OrdersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -1299,12 +1306,12 @@ var (
 			{
 				Name:    "orderitem_delivery_source_id",
 				Unique:  false,
-				Columns: []*schema.Column{OrderItemsColumns[32]},
+				Columns: []*schema.Column{OrderItemsColumns[36]},
 			},
 			{
 				Name:    "orderitem_order_id",
 				Unique:  false,
-				Columns: []*schema.Column{OrderItemsColumns[36]},
+				Columns: []*schema.Column{OrderItemsColumns[40]},
 			},
 			{
 				Name:    "orderitem_product_id",
@@ -1422,6 +1429,7 @@ var (
 		{Name: "gateway_context", Type: field.TypeJSON, Nullable: true},
 		{Name: "channel_order_no", Type: field.TypeString, Nullable: true, Size: 80},
 		{Name: "amount", Type: field.TypeInt64},
+		{Name: "amount_units", Type: field.TypeInt64, Default: 0},
 		{Name: "charged_amount", Type: field.TypeInt64, Default: 0},
 		{Name: "charged_currency", Type: field.TypeString, Nullable: true, Size: 8},
 		{Name: "exchange_rate", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"mysql": "decimal(20,8)", "postgres": "numeric(20,8)", "sqlite3": "real"}},
@@ -1443,7 +1451,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "payments_orders_payments",
-				Columns:    []*schema.Column{PaymentsColumns[25]},
+				Columns:    []*schema.Column{PaymentsColumns[26]},
 				RefColumns: []*schema.Column{OrdersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1452,7 +1460,7 @@ var (
 			{
 				Name:    "payment_order_id",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentsColumns[25]},
+				Columns: []*schema.Column{PaymentsColumns[26]},
 			},
 			{
 				Name:    "payment_gateway_order_ref",
@@ -1467,7 +1475,7 @@ var (
 			{
 				Name:    "payment_status_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{PaymentsColumns[21], PaymentsColumns[1]},
+				Columns: []*schema.Column{PaymentsColumns[22], PaymentsColumns[1]},
 			},
 		},
 	}
@@ -2091,6 +2099,7 @@ var (
 		{Name: "id", Type: field.TypeUint64, Increment: true},
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"mysql": "datetime(3)"}},
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"mysql": "datetime(3)"}},
+		{Name: "amount_units", Type: field.TypeInt64, Default: 0},
 		{Name: "amount", Type: field.TypeInt64},
 		{Name: "item_allocations", Type: field.TypeJSON, Nullable: true},
 		{Name: "request_key", Type: field.TypeString, Unique: true, Nullable: true, Size: 64},
@@ -2112,7 +2121,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "refund_orders_orders_refunds",
-				Columns:    []*schema.Column{RefundOrdersColumns[14]},
+				Columns:    []*schema.Column{RefundOrdersColumns[15]},
 				RefColumns: []*schema.Column{OrdersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -2121,12 +2130,12 @@ var (
 			{
 				Name:    "refundorder_order_id",
 				Unique:  false,
-				Columns: []*schema.Column{RefundOrdersColumns[14]},
+				Columns: []*schema.Column{RefundOrdersColumns[15]},
 			},
 			{
 				Name:    "refundorder_status",
 				Unique:  false,
-				Columns: []*schema.Column{RefundOrdersColumns[10]},
+				Columns: []*schema.Column{RefundOrdersColumns[11]},
 			},
 		},
 	}
@@ -2625,6 +2634,7 @@ var (
 		{Name: "action", Type: field.TypeString},
 		{Name: "status", Type: field.TypeString, Default: "pending"},
 		{Name: "upstream_operation_id", Type: field.TypeString, Default: ""},
+		{Name: "amount_units", Type: field.TypeInt64, Default: 0},
 		{Name: "submit_started", Type: field.TypeBool, Default: false},
 		{Name: "amount_cents", Type: field.TypeInt64, Default: 0},
 		{Name: "reference", Type: field.TypeString, Default: ""},
@@ -2675,6 +2685,8 @@ var (
 		{Name: "currency", Type: field.TypeString, Default: "CNY"},
 		{Name: "amount_cents", Type: field.TypeInt64},
 		{Name: "cost_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "amount_units", Type: field.TypeInt64, Default: 0},
+		{Name: "cost_units", Type: field.TypeInt64, Default: 0},
 		{Name: "expires_at", Type: field.TypeInt64},
 		{Name: "consumed_by", Type: field.TypeString, Default: ""},
 	}
@@ -2692,7 +2704,7 @@ var (
 			{
 				Name:    "socialquote_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{SocialQuotesColumns[22]},
+				Columns: []*schema.Column{SocialQuotesColumns[24]},
 			},
 		},
 	}
@@ -2731,6 +2743,11 @@ var (
 		{Name: "currency", Type: field.TypeString, Default: "CNY"},
 		{Name: "charged_amount", Type: field.TypeInt64, Default: 0},
 		{Name: "cost_cents", Type: field.TypeInt64, Default: 0},
+		{Name: "charged_units", Type: field.TypeInt64, Default: 0},
+		{Name: "cost_units", Type: field.TypeInt64, Default: 0},
+		{Name: "refunded_units", Type: field.TypeInt64, Default: 0},
+		{Name: "retail_paid_units", Type: field.TypeInt64, Default: 0},
+		{Name: "retail_refunded_units", Type: field.TypeInt64, Default: 0},
 		{Name: "settlement_state", Type: field.TypeString, Default: "paid"},
 		{Name: "refunded_amount", Type: field.TypeInt64, Default: 0},
 		{Name: "refund_reference", Type: field.TypeString, Default: ""},
@@ -2775,7 +2792,7 @@ var (
 			{
 				Name:    "socialtask_role_phase_next_run_at_lease_until",
 				Unique:  false,
-				Columns: []*schema.Column{SocialTasksColumns[4], SocialTasksColumns[23], SocialTasksColumns[42], SocialTasksColumns[43]},
+				Columns: []*schema.Column{SocialTasksColumns[4], SocialTasksColumns[23], SocialTasksColumns[47], SocialTasksColumns[48]},
 			},
 			{
 				Name:    "socialtask_subsite_id_user_id_order_id",
@@ -2825,6 +2842,7 @@ var (
 		{Name: "api_secret", Type: field.TypeBytes},
 		{Name: "contact", Type: field.TypeString, Nullable: true, Size: 255},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"applying", "approved", "rejected", "disabled"}, Default: "applying"},
+		{Name: "balance_remainder", Type: field.TypeInt64, Default: 0},
 		{Name: "balance_cache", Type: field.TypeInt64, Default: 0},
 		{Name: "notify_url", Type: field.TypeString, Nullable: true, Size: 500},
 		{Name: "reviewed_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"mysql": "datetime(3)"}},
@@ -2844,7 +2862,7 @@ var (
 			{
 				Name:    "supplieraccount_owner_user_id",
 				Unique:  false,
-				Columns: []*schema.Column{SupplierAccountsColumns[13]},
+				Columns: []*schema.Column{SupplierAccountsColumns[14]},
 			},
 		},
 	}
@@ -2854,6 +2872,7 @@ var (
 		{Name: "account_id", Type: field.TypeUint64},
 		{Name: "supply_order_id", Type: field.TypeUint64, Nullable: true},
 		{Name: "type", Type: field.TypeString, Size: 40},
+		{Name: "amount_units", Type: field.TypeInt64, Default: 0},
 		{Name: "amount", Type: field.TypeInt64},
 		{Name: "currency", Type: field.TypeString, Size: 3, Default: "CNY"},
 		{Name: "reference", Type: field.TypeString, Unique: true, Size: 120},
@@ -2869,7 +2888,7 @@ var (
 			{
 				Name:    "supplierledgerentry_account_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{SupplierLedgerEntriesColumns[1], SupplierLedgerEntriesColumns[8]},
+				Columns: []*schema.Column{SupplierLedgerEntriesColumns[1], SupplierLedgerEntriesColumns[9]},
 			},
 		},
 	}
@@ -3113,6 +3132,7 @@ var (
 		{Name: "account_id", Type: field.TypeUint64},
 		{Name: "downstream_order_no", Type: field.TypeString, Size: 64},
 		{Name: "items", Type: field.TypeJSON},
+		{Name: "amount_units", Type: field.TypeInt64, Default: 0},
 		{Name: "amount", Type: field.TypeInt64},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "paid", "fulfilling", "fulfilled", "rejected", "refunded"}, Default: "pending"},
 		{Name: "local_order_id", Type: field.TypeUint64, Nullable: true},
@@ -3138,7 +3158,7 @@ var (
 			{
 				Name:    "supplyorder_status",
 				Unique:  false,
-				Columns: []*schema.Column{SupplyOrdersColumns[7]},
+				Columns: []*schema.Column{SupplyOrdersColumns[8]},
 			},
 		},
 	}
@@ -3432,6 +3452,7 @@ var (
 		{Name: "id", Type: field.TypeUint64, Increment: true},
 		{Name: "user_id", Type: field.TypeUint64, Unique: true},
 		{Name: "currency", Type: field.TypeString, Size: 3, Default: "CNY"},
+		{Name: "available_remainder", Type: field.TypeInt64, Default: 0},
 		{Name: "available", Type: field.TypeInt64, Default: 0},
 		{Name: "locked", Type: field.TypeInt64, Default: 0},
 		{Name: "version", Type: field.TypeInt32, Default: 0},
@@ -3449,6 +3470,9 @@ var (
 		{Name: "user_id", Type: field.TypeUint64},
 		{Name: "direction", Type: field.TypeString, Size: 8},
 		{Name: "type", Type: field.TypeString, Size: 40},
+		{Name: "amount_units", Type: field.TypeInt64, Default: 0},
+		{Name: "balance_before_units", Type: field.TypeInt64, Default: 0},
+		{Name: "balance_after_units", Type: field.TypeInt64, Default: 0},
 		{Name: "amount", Type: field.TypeInt64},
 		{Name: "balance_before", Type: field.TypeInt64},
 		{Name: "balance_after", Type: field.TypeInt64},
@@ -3468,12 +3492,12 @@ var (
 			{
 				Name:    "wallettransaction_user_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{WalletTransactionsColumns[1], WalletTransactionsColumns[12]},
+				Columns: []*schema.Column{WalletTransactionsColumns[1], WalletTransactionsColumns[15]},
 			},
 			{
 				Name:    "wallettransaction_type_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{WalletTransactionsColumns[3], WalletTransactionsColumns[12]},
+				Columns: []*schema.Column{WalletTransactionsColumns[3], WalletTransactionsColumns[15]},
 			},
 		},
 	}

@@ -23,6 +23,12 @@ type WalletTransaction struct {
 	Direction string `json:"direction,omitempty"`
 	// order_pay/order_refund/recharge/commission/adjust...
 	Type string `json:"type,omitempty"`
+	// AmountUnits holds the value of the "amount_units" field.
+	AmountUnits int64 `json:"amount_units,omitempty"`
+	// BalanceBeforeUnits holds the value of the "balance_before_units" field.
+	BalanceBeforeUnits int64 `json:"balance_before_units,omitempty"`
+	// BalanceAfterUnits holds the value of the "balance_after_units" field.
+	BalanceAfterUnits int64 `json:"balance_after_units,omitempty"`
 	// 金额（分，正数）
 	Amount int64 `json:"amount,omitempty"`
 	// 变动前快照
@@ -49,7 +55,7 @@ func (*WalletTransaction) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case wallettransaction.FieldID, wallettransaction.FieldUserID, wallettransaction.FieldAmount, wallettransaction.FieldBalanceBefore, wallettransaction.FieldBalanceAfter, wallettransaction.FieldOrderID, wallettransaction.FieldOperatorID:
+		case wallettransaction.FieldID, wallettransaction.FieldUserID, wallettransaction.FieldAmountUnits, wallettransaction.FieldBalanceBeforeUnits, wallettransaction.FieldBalanceAfterUnits, wallettransaction.FieldAmount, wallettransaction.FieldBalanceBefore, wallettransaction.FieldBalanceAfter, wallettransaction.FieldOrderID, wallettransaction.FieldOperatorID:
 			values[i] = new(sql.NullInt64)
 		case wallettransaction.FieldDirection, wallettransaction.FieldType, wallettransaction.FieldCurrency, wallettransaction.FieldReference, wallettransaction.FieldRemark:
 			values[i] = new(sql.NullString)
@@ -93,6 +99,24 @@ func (_m *WalletTransaction) assignValues(columns []string, values []any) error 
 				return fmt.Errorf("unexpected type %T for field type", values[i])
 			} else if value.Valid {
 				_m.Type = value.String
+			}
+		case wallettransaction.FieldAmountUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field amount_units", values[i])
+			} else if value.Valid {
+				_m.AmountUnits = value.Int64
+			}
+		case wallettransaction.FieldBalanceBeforeUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field balance_before_units", values[i])
+			} else if value.Valid {
+				_m.BalanceBeforeUnits = value.Int64
+			}
+		case wallettransaction.FieldBalanceAfterUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field balance_after_units", values[i])
+			} else if value.Valid {
+				_m.BalanceAfterUnits = value.Int64
 			}
 		case wallettransaction.FieldAmount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -192,6 +216,15 @@ func (_m *WalletTransaction) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("type=")
 	builder.WriteString(_m.Type)
+	builder.WriteString(", ")
+	builder.WriteString("amount_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AmountUnits))
+	builder.WriteString(", ")
+	builder.WriteString("balance_before_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BalanceBeforeUnits))
+	builder.WriteString(", ")
+	builder.WriteString("balance_after_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BalanceAfterUnits))
 	builder.WriteString(", ")
 	builder.WriteString("amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Amount))

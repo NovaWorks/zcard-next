@@ -275,6 +275,10 @@ type AdminOrder struct {
 	ExpiryAttempts   int32                  `protobuf:"varint,17,opt,name=expiry_attempts,json=expiryAttempts,proto3" json:"expiry_attempts,omitempty"`
 	ExpiryReview     bool                   `protobuf:"varint,18,opt,name=expiry_review,json=expiryReview,proto3" json:"expiry_review,omitempty"`
 	ExpiryReason     string                 `protobuf:"bytes,19,opt,name=expiry_reason,json=expiryReason,proto3" json:"expiry_reason,omitempty"`
+	TotalAmount      string                 `protobuf:"bytes,45,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	CostAmount       string                 `protobuf:"bytes,46,opt,name=cost_amount,json=costAmount,proto3" json:"cost_amount,omitempty"`
+	PaidTotalAmount  string                 `protobuf:"bytes,47,opt,name=paid_total_amount,json=paidTotalAmount,proto3" json:"paid_total_amount,omitempty"`
+	RefundedAmount   string                 `protobuf:"bytes,48,opt,name=refunded_amount,json=refundedAmount,proto3" json:"refunded_amount,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -505,6 +509,34 @@ func (x *AdminOrder) GetExpiryReason() string {
 	return ""
 }
 
+func (x *AdminOrder) GetTotalAmount() string {
+	if x != nil {
+		return x.TotalAmount
+	}
+	return ""
+}
+
+func (x *AdminOrder) GetCostAmount() string {
+	if x != nil {
+		return x.CostAmount
+	}
+	return ""
+}
+
+func (x *AdminOrder) GetPaidTotalAmount() string {
+	if x != nil {
+		return x.PaidTotalAmount
+	}
+	return ""
+}
+
+func (x *AdminOrder) GetRefundedAmount() string {
+	if x != nil {
+		return x.RefundedAmount
+	}
+	return ""
+}
+
 type AdminOrderItem struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	UpstreamSource        *structpb.Struct       `protobuf:"bytes,41,opt,name=upstream_source,json=upstreamSource,proto3" json:"upstream_source,omitempty"` // 仅后台：直接上游及来源快照
@@ -538,6 +570,10 @@ type AdminOrderItem struct {
 	UpstreamDriver        string                 `protobuf:"bytes,14,opt,name=upstream_driver,json=upstreamDriver,proto3" json:"upstream_driver,omitempty"`                  // 上游驱动（zcard/dujiao_next/acg_faka）
 	UpstreamProductCode   string                 `protobuf:"bytes,15,opt,name=upstream_product_code,json=upstreamProductCode,proto3" json:"upstream_product_code,omitempty"` // 上游商品标识
 	UpstreamUrl           string                 `protobuf:"bytes,16,opt,name=upstream_url,json=upstreamUrl,proto3" json:"upstream_url,omitempty"`                           // 上游地址（base_url）
+	Amount                string                 `protobuf:"bytes,42,opt,name=amount,proto3" json:"amount,omitempty"`
+	CostAmount            string                 `protobuf:"bytes,43,opt,name=cost_amount,json=costAmount,proto3" json:"cost_amount,omitempty"`
+	PaidAmount            string                 `protobuf:"bytes,44,opt,name=paid_amount,json=paidAmount,proto3" json:"paid_amount,omitempty"`
+	RefundedAmount        string                 `protobuf:"bytes,45,opt,name=refunded_amount,json=refundedAmount,proto3" json:"refunded_amount,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -789,6 +825,34 @@ func (x *AdminOrderItem) GetUpstreamUrl() string {
 	return ""
 }
 
+func (x *AdminOrderItem) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
+func (x *AdminOrderItem) GetCostAmount() string {
+	if x != nil {
+		return x.CostAmount
+	}
+	return ""
+}
+
+func (x *AdminOrderItem) GetPaidAmount() string {
+	if x != nil {
+		return x.PaidAmount
+	}
+	return ""
+}
+
+func (x *AdminOrderItem) GetRefundedAmount() string {
+	if x != nil {
+		return x.RefundedAmount
+	}
+	return ""
+}
+
 type AmountLine struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
@@ -796,6 +860,7 @@ type AmountLine struct {
 	SourceType    string                 `protobuf:"bytes,3,opt,name=source_type,json=sourceType,proto3" json:"source_type,omitempty"`
 	SourceId      uint64                 `protobuf:"varint,4,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
 	Seq           int32                  `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
+	Amount        string                 `protobuf:"bytes,6,opt,name=amount,proto3" json:"amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -863,6 +928,13 @@ func (x *AmountLine) GetSeq() int32 {
 		return x.Seq
 	}
 	return 0
+}
+
+func (x *AmountLine) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
 }
 
 type StatusEvent struct {
@@ -1072,7 +1144,8 @@ const file_admin_v1_order_proto_rawDesc = "" +
 	"\vnext_cursor\x18\x02 \x01(\x04R\n" +
 	"nextCursor\"6\n" +
 	"\x14GetAdminOrderRequest\x12\x1e\n" +
-	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\"\xa4\t\n" +
+	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\"\xbd\n" +
+	"\n" +
 	"\n" +
 	"AdminOrder\x12'\n" +
 	"\x0fshipping_status\x18( \x01(\tR\x0eshippingStatus\x12%\n" +
@@ -1107,10 +1180,16 @@ const file_admin_v1_order_proto_rawDesc = "" +
 	"\x0fexpiry_retry_at\x18\x10 \x01(\x03R\rexpiryRetryAt\x12'\n" +
 	"\x0fexpiry_attempts\x18\x11 \x01(\x05R\x0eexpiryAttempts\x12#\n" +
 	"\rexpiry_review\x18\x12 \x01(\bR\fexpiryReview\x12#\n" +
-	"\rexpiry_reason\x18\x13 \x01(\tR\fexpiryReason\x1aB\n" +
+	"\rexpiry_reason\x18\x13 \x01(\tR\fexpiryReason\x12!\n" +
+	"\ftotal_amount\x18- \x01(\tR\vtotalAmount\x12\x1f\n" +
+	"\vcost_amount\x18. \x01(\tR\n" +
+	"costAmount\x12*\n" +
+	"\x11paid_total_amount\x18/ \x01(\tR\x0fpaidTotalAmount\x12'\n" +
+	"\x0frefunded_amount\x180 \x01(\tR\x0erefundedAmount\x1aB\n" +
 	"\x14ShippingAddressEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe3\t\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\n" +
+	"\n" +
 	"\x0eAdminOrderItem\x12@\n" +
 	"\x0fupstream_source\x18) \x01(\v2\x17.google.protobuf.StructR\x0eupstreamSource\x12)\n" +
 	"\x10shipping_collect\x18( \x01(\bR\x0fshippingCollect\x12\x1d\n" +
@@ -1147,8 +1226,14 @@ const file_admin_v1_order_proto_rawDesc = "" +
 	"\x14upstream_source_name\x18\r \x01(\tR\x12upstreamSourceName\x12'\n" +
 	"\x0fupstream_driver\x18\x0e \x01(\tR\x0eupstreamDriver\x122\n" +
 	"\x15upstream_product_code\x18\x0f \x01(\tR\x13upstreamProductCode\x12!\n" +
-	"\fupstream_url\x18\x10 \x01(\tR\vupstreamUrlB\x14\n" +
-	"\x12_inventory_tracked\"\x93\x01\n" +
+	"\fupstream_url\x18\x10 \x01(\tR\vupstreamUrl\x12\x16\n" +
+	"\x06amount\x18* \x01(\tR\x06amount\x12\x1f\n" +
+	"\vcost_amount\x18+ \x01(\tR\n" +
+	"costAmount\x12\x1f\n" +
+	"\vpaid_amount\x18, \x01(\tR\n" +
+	"paidAmount\x12'\n" +
+	"\x0frefunded_amount\x18- \x01(\tR\x0erefundedAmountB\x14\n" +
+	"\x12_inventory_tracked\"\xab\x01\n" +
 	"\n" +
 	"AmountLine\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12!\n" +
@@ -1156,7 +1241,8 @@ const file_admin_v1_order_proto_rawDesc = "" +
 	"\vsource_type\x18\x03 \x01(\tR\n" +
 	"sourceType\x12\x1b\n" +
 	"\tsource_id\x18\x04 \x01(\x04R\bsourceId\x12\x10\n" +
-	"\x03seq\x18\x05 \x01(\x05R\x03seq\"\xb4\x01\n" +
+	"\x03seq\x18\x05 \x01(\x05R\x03seq\x12\x16\n" +
+	"\x06amount\x18\x06 \x01(\tR\x06amount\"\xb4\x01\n" +
 	"\vStatusEvent\x12\x1f\n" +
 	"\vfrom_status\x18\x01 \x01(\tR\n" +
 	"fromStatus\x12\x1b\n" +

@@ -21,6 +21,8 @@ const (
 	FieldItemID = "item_id"
 	// FieldType holds the string denoting the type field in the database.
 	FieldType = "type"
+	// FieldAmountUnits holds the string denoting the amount_units field in the database.
+	FieldAmountUnits = "amount_units"
 	// FieldAmount holds the string denoting the amount field in the database.
 	FieldAmount = "amount"
 	// FieldSourceType holds the string denoting the source_type field in the database.
@@ -52,6 +54,7 @@ var Columns = []string{
 	FieldOrderID,
 	FieldItemID,
 	FieldType,
+	FieldAmountUnits,
 	FieldAmount,
 	FieldSourceType,
 	FieldSourceID,
@@ -71,6 +74,8 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultAmountUnits holds the default value on creation for the "amount_units" field.
+	DefaultAmountUnits int64
 	// SourceTypeValidator is a validator for the "source_type" field. It is called by the builders before save.
 	SourceTypeValidator func(string) error
 	// DefaultSeq holds the default value on creation for the "seq" field.
@@ -133,6 +138,11 @@ func ByItemID(opts ...sql.OrderTermOption) OrderOption {
 // ByType orders the results by the type field.
 func ByType(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldType, opts...).ToFunc()
+}
+
+// ByAmountUnits orders the results by the amount_units field.
+func ByAmountUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAmountUnits, opts...).ToFunc()
 }
 
 // ByAmount orders the results by the amount field.

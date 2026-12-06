@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import {amountUnits} from "../../../../../packages/money/precise";
 // 账单流水（全站钱包流水：user_id=0 拉全部用户；归属用户列 + 类型筛选 + 金额汇总）。
 import { onMounted, ref, h } from "vue";
 import { NDataTable, NInput, NSelect, NTag } from "naive-ui";
 import type { DataTableColumns } from "naive-ui";
 import { fetchWalletTransactions } from "@/service/api";
 import TablePager from "@/components/common/table-pager.vue";
-import { TRANSACTION_TYPES, transactionType, transactionAmount, transactionReference, transactionRemark, formatMoney, formatSignedMoney } from "@/utils/money";
+import { formatExactMoney, formatExactTransaction, TRANSACTION_TYPES, transactionType, transactionAmount, transactionReference, transactionRemark, formatMoney, formatSignedMoney } from "@/utils/money";
 
 defineOptions({ name: "WalletBillsTab" });
 
@@ -44,13 +45,10 @@ async function load() {
 
 // 当页收支汇总（随筛选联动，给运营一眼对账）
 function sums() {
-  let inCents = 0;
-  let outCents = 0;
-  for (const b of filtered()) {
-    if (b.direction === "in") inCents += b.amount_cents || 0;
-    else if (b.direction === "out") outCents += b.amount_cents || 0;
-  }
-  return { inCents, outCents };
+ let incoming=0n,outgoing=0n;
+ for(const row of filtered()){const u=amountUnits(row.amount,row.amount_cents);if(u===null)continue;if(row.direction==="in")incoming+=u;else if(row.direction==="out")outgoing+=u;}
+ const decimal=(u:bigint)=>`${u/100000n}.${String(u%100000n).padStart(5,"0")}`;
+ return {incoming:decimal(incoming),outgoing:decimal(outgoing)};
 }
 
 function formatTime(ts?: number) {
@@ -83,13 +81,13 @@ const columns: DataTableColumns<any> = [
     title: "金额",
     key: "amount_cents",
     width: 110,
-    render: (row) => formatSignedMoney(transactionAmount(row)),
+    render: (row) => formatExactTransaction(row),
   },
   {
     title: "变动后余额",
     key: "balance_after_cents",
     width: 110,
-    render: (row) => formatMoney(row.balance_after_cents),
+    render: (row) => formatExactMoney(row.balance_after,row.balance_after_cents),
   },
   { title: "关联单号", key: "reference", render: transactionReference, minWidth: 150, ellipsis: { tooltip: true } },
   { title: "备注", key: "remark", render: (row) => transactionRemark(row), minWidth: 120, ellipsis: { tooltip: true } },
@@ -111,8 +109,8 @@ onMounted(load);
       />
       <NInput readonly disabled class="w-0px hidden" />
       <span class="text-12px text-gray-400">
-        当页收入 <b class="text-success">{{ formatMoney(sums().inCents) }}</b> · 支出
-        <b class="text-error">{{ formatMoney(sums().outCents) }}</b>
+        当页收入 <b class="text-success">{{ formatExactMoney(sums().incoming) }}</b> · 支出
+        <b class="text-error">{{ formatExactMoney(sums().outgoing) }}</b>
         · 共 {{ total }} 笔（充值/消费/退款/佣金/提现/调账全量流水）
       </span>
     </div>

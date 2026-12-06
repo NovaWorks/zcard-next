@@ -88,6 +88,10 @@ message AdminOrder {
   int32 expiry_attempts = 17;
   bool expiry_review = 18;
   string expiry_reason = 19;
+  string total_amount = 45;
+  string cost_amount = 46;
+  string paid_total_amount = 47;
+  string refunded_amount = 48;
 }
 
 message AdminOrderItem {
@@ -122,6 +126,10 @@ message AdminOrderItem {
   string upstream_driver = 14; // 上游驱动（zcard/dujiao_next/acg_faka）
   string upstream_product_code = 15; // 上游商品标识
   string upstream_url = 16; // 上游地址（base_url）
+  string amount = 42;
+  string cost_amount = 43;
+  string paid_amount = 44;
+  string refunded_amount = 45;
 }
 
 message AmountLine {
@@ -130,6 +138,7 @@ message AmountLine {
   string source_type = 3;
   uint64 source_id = 4;
   int32 seq = 5;
+  string amount = 6;
 }
 
 message StatusEvent {

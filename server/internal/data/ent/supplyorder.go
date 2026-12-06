@@ -28,6 +28,8 @@ type SupplyOrder struct {
 	DownstreamOrderNo string `json:"downstream_order_no,omitempty"`
 	// 商品行快照（上游商品/SKU/数量/单价）
 	Items []map[string]interface{} `json:"items,omitempty"`
+	// AmountUnits holds the value of the "amount_units" field.
+	AmountUnits int64 `json:"amount_units,omitempty"`
 	// 应付（分，供货价口径）
 	Amount int64 `json:"amount,omitempty"`
 	// Status holds the value of the "status" field.
@@ -48,7 +50,7 @@ func (*SupplyOrder) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case supplyorder.FieldItems:
 			values[i] = new([]byte)
-		case supplyorder.FieldID, supplyorder.FieldAccountID, supplyorder.FieldAmount, supplyorder.FieldLocalOrderID:
+		case supplyorder.FieldID, supplyorder.FieldAccountID, supplyorder.FieldAmountUnits, supplyorder.FieldAmount, supplyorder.FieldLocalOrderID:
 			values[i] = new(sql.NullInt64)
 		case supplyorder.FieldDownstreamOrderNo, supplyorder.FieldStatus:
 			values[i] = new(sql.NullString)
@@ -106,6 +108,12 @@ func (_m *SupplyOrder) assignValues(columns []string, values []any) error {
 				if err := json.Unmarshal(*value, &_m.Items); err != nil {
 					return fmt.Errorf("unmarshal field items: %w", err)
 				}
+			}
+		case supplyorder.FieldAmountUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field amount_units", values[i])
+			} else if value.Valid {
+				_m.AmountUnits = value.Int64
 			}
 		case supplyorder.FieldAmount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -187,6 +195,9 @@ func (_m *SupplyOrder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("items=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Items))
+	builder.WriteString(", ")
+	builder.WriteString("amount_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AmountUnits))
 	builder.WriteString(", ")
 	builder.WriteString("amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Amount))

@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -174,7 +174,7 @@ func (_c *SupplyCatalogSnapshotCreate) SetNillableMessage(v *string) *SupplyCata
 }
 
 // SetPayload sets the "payload" field.
-func (_c *SupplyCatalogSnapshotCreate) SetPayload(v json.RawMessage) *SupplyCatalogSnapshotCreate {
+func (_c *SupplyCatalogSnapshotCreate) SetPayload(v jsontext.Value) *SupplyCatalogSnapshotCreate {
 	_c.mutation.SetPayload(v)
 	return _c
 }
@@ -641,7 +641,7 @@ func (u *SupplyCatalogSnapshotUpsert) UpdateMessage() *SupplyCatalogSnapshotUpse
 }
 
 // SetPayload sets the "payload" field.
-func (u *SupplyCatalogSnapshotUpsert) SetPayload(v json.RawMessage) *SupplyCatalogSnapshotUpsert {
+func (u *SupplyCatalogSnapshotUpsert) SetPayload(v jsontext.Value) *SupplyCatalogSnapshotUpsert {
 	u.Set(supplycatalogsnapshot.FieldPayload, v)
 	return u
 }
@@ -920,7 +920,7 @@ func (u *SupplyCatalogSnapshotUpsertOne) UpdateMessage() *SupplyCatalogSnapshotU
 }
 
 // SetPayload sets the "payload" field.
-func (u *SupplyCatalogSnapshotUpsertOne) SetPayload(v json.RawMessage) *SupplyCatalogSnapshotUpsertOne {
+func (u *SupplyCatalogSnapshotUpsertOne) SetPayload(v jsontext.Value) *SupplyCatalogSnapshotUpsertOne {
 	return u.Update(func(s *SupplyCatalogSnapshotUpsert) {
 		s.SetPayload(v)
 	})
@@ -1368,7 +1368,7 @@ func (u *SupplyCatalogSnapshotUpsertBulk) UpdateMessage() *SupplyCatalogSnapshot
 }
 
 // SetPayload sets the "payload" field.
-func (u *SupplyCatalogSnapshotUpsertBulk) SetPayload(v json.RawMessage) *SupplyCatalogSnapshotUpsertBulk {
+func (u *SupplyCatalogSnapshotUpsertBulk) SetPayload(v jsontext.Value) *SupplyCatalogSnapshotUpsertBulk {
 	return u.Update(func(s *SupplyCatalogSnapshotUpsert) {
 		s.SetPayload(v)
 	})

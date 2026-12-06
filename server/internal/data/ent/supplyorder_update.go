@@ -82,6 +82,27 @@ func (_u *SupplyOrderUpdate) AppendItems(v []map[string]interface{}) *SupplyOrde
 	return _u
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_u *SupplyOrderUpdate) SetAmountUnits(v int64) *SupplyOrderUpdate {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *SupplyOrderUpdate) SetNillableAmountUnits(v *int64) *SupplyOrderUpdate {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *SupplyOrderUpdate) AddAmountUnits(v int64) *SupplyOrderUpdate {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
 // SetAmount sets the "amount" field.
 func (_u *SupplyOrderUpdate) SetAmount(v int64) *SupplyOrderUpdate {
 	_u.mutation.ResetAmount()
@@ -272,6 +293,12 @@ func (_u *SupplyOrderUpdate) sqlSave(ctx context.Context) (_node int, err error)
 			sqljson.Append(u, supplyorder.FieldItems, value)
 		})
 	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(supplyorder.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(supplyorder.FieldAmountUnits, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(supplyorder.FieldAmount, field.TypeInt64, value)
 	}
@@ -372,6 +399,27 @@ func (_u *SupplyOrderUpdateOne) SetItems(v []map[string]interface{}) *SupplyOrde
 // AppendItems appends value to the "items" field.
 func (_u *SupplyOrderUpdateOne) AppendItems(v []map[string]interface{}) *SupplyOrderUpdateOne {
 	_u.mutation.AppendItems(v)
+	return _u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (_u *SupplyOrderUpdateOne) SetAmountUnits(v int64) *SupplyOrderUpdateOne {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *SupplyOrderUpdateOne) SetNillableAmountUnits(v *int64) *SupplyOrderUpdateOne {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *SupplyOrderUpdateOne) AddAmountUnits(v int64) *SupplyOrderUpdateOne {
+	_u.mutation.AddAmountUnits(v)
 	return _u
 }
 
@@ -594,6 +642,12 @@ func (_u *SupplyOrderUpdateOne) sqlSave(ctx context.Context) (_node *SupplyOrder
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, supplyorder.FieldItems, value)
 		})
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(supplyorder.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(supplyorder.FieldAmountUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(supplyorder.FieldAmount, field.TypeInt64, value)

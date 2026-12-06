@@ -69,6 +69,21 @@ func Type(v string) predicate.WalletTransaction {
 	return predicate.WalletTransaction(sql.FieldEQ(FieldType, v))
 }
 
+// AmountUnits applies equality check predicate on the "amount_units" field. It's identical to AmountUnitsEQ.
+func AmountUnits(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// BalanceBeforeUnits applies equality check predicate on the "balance_before_units" field. It's identical to BalanceBeforeUnitsEQ.
+func BalanceBeforeUnits(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldEQ(FieldBalanceBeforeUnits, v))
+}
+
+// BalanceAfterUnits applies equality check predicate on the "balance_after_units" field. It's identical to BalanceAfterUnitsEQ.
+func BalanceAfterUnits(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldEQ(FieldBalanceAfterUnits, v))
+}
+
 // Amount applies equality check predicate on the "amount" field. It's identical to AmountEQ.
 func Amount(v int64) predicate.WalletTransaction {
 	return predicate.WalletTransaction(sql.FieldEQ(FieldAmount, v))
@@ -282,6 +297,126 @@ func TypeEqualFold(v string) predicate.WalletTransaction {
 // TypeContainsFold applies the ContainsFold predicate on the "type" field.
 func TypeContainsFold(v string) predicate.WalletTransaction {
 	return predicate.WalletTransaction(sql.FieldContainsFold(FieldType, v))
+}
+
+// AmountUnitsEQ applies the EQ predicate on the "amount_units" field.
+func AmountUnitsEQ(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsNEQ applies the NEQ predicate on the "amount_units" field.
+func AmountUnitsNEQ(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldNEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsIn applies the In predicate on the "amount_units" field.
+func AmountUnitsIn(vs ...int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsNotIn applies the NotIn predicate on the "amount_units" field.
+func AmountUnitsNotIn(vs ...int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldNotIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsGT applies the GT predicate on the "amount_units" field.
+func AmountUnitsGT(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldGT(FieldAmountUnits, v))
+}
+
+// AmountUnitsGTE applies the GTE predicate on the "amount_units" field.
+func AmountUnitsGTE(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldGTE(FieldAmountUnits, v))
+}
+
+// AmountUnitsLT applies the LT predicate on the "amount_units" field.
+func AmountUnitsLT(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldLT(FieldAmountUnits, v))
+}
+
+// AmountUnitsLTE applies the LTE predicate on the "amount_units" field.
+func AmountUnitsLTE(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldLTE(FieldAmountUnits, v))
+}
+
+// BalanceBeforeUnitsEQ applies the EQ predicate on the "balance_before_units" field.
+func BalanceBeforeUnitsEQ(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldEQ(FieldBalanceBeforeUnits, v))
+}
+
+// BalanceBeforeUnitsNEQ applies the NEQ predicate on the "balance_before_units" field.
+func BalanceBeforeUnitsNEQ(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldNEQ(FieldBalanceBeforeUnits, v))
+}
+
+// BalanceBeforeUnitsIn applies the In predicate on the "balance_before_units" field.
+func BalanceBeforeUnitsIn(vs ...int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldIn(FieldBalanceBeforeUnits, vs...))
+}
+
+// BalanceBeforeUnitsNotIn applies the NotIn predicate on the "balance_before_units" field.
+func BalanceBeforeUnitsNotIn(vs ...int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldNotIn(FieldBalanceBeforeUnits, vs...))
+}
+
+// BalanceBeforeUnitsGT applies the GT predicate on the "balance_before_units" field.
+func BalanceBeforeUnitsGT(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldGT(FieldBalanceBeforeUnits, v))
+}
+
+// BalanceBeforeUnitsGTE applies the GTE predicate on the "balance_before_units" field.
+func BalanceBeforeUnitsGTE(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldGTE(FieldBalanceBeforeUnits, v))
+}
+
+// BalanceBeforeUnitsLT applies the LT predicate on the "balance_before_units" field.
+func BalanceBeforeUnitsLT(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldLT(FieldBalanceBeforeUnits, v))
+}
+
+// BalanceBeforeUnitsLTE applies the LTE predicate on the "balance_before_units" field.
+func BalanceBeforeUnitsLTE(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldLTE(FieldBalanceBeforeUnits, v))
+}
+
+// BalanceAfterUnitsEQ applies the EQ predicate on the "balance_after_units" field.
+func BalanceAfterUnitsEQ(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldEQ(FieldBalanceAfterUnits, v))
+}
+
+// BalanceAfterUnitsNEQ applies the NEQ predicate on the "balance_after_units" field.
+func BalanceAfterUnitsNEQ(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldNEQ(FieldBalanceAfterUnits, v))
+}
+
+// BalanceAfterUnitsIn applies the In predicate on the "balance_after_units" field.
+func BalanceAfterUnitsIn(vs ...int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldIn(FieldBalanceAfterUnits, vs...))
+}
+
+// BalanceAfterUnitsNotIn applies the NotIn predicate on the "balance_after_units" field.
+func BalanceAfterUnitsNotIn(vs ...int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldNotIn(FieldBalanceAfterUnits, vs...))
+}
+
+// BalanceAfterUnitsGT applies the GT predicate on the "balance_after_units" field.
+func BalanceAfterUnitsGT(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldGT(FieldBalanceAfterUnits, v))
+}
+
+// BalanceAfterUnitsGTE applies the GTE predicate on the "balance_after_units" field.
+func BalanceAfterUnitsGTE(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldGTE(FieldBalanceAfterUnits, v))
+}
+
+// BalanceAfterUnitsLT applies the LT predicate on the "balance_after_units" field.
+func BalanceAfterUnitsLT(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldLT(FieldBalanceAfterUnits, v))
+}
+
+// BalanceAfterUnitsLTE applies the LTE predicate on the "balance_after_units" field.
+func BalanceAfterUnitsLTE(v int64) predicate.WalletTransaction {
+	return predicate.WalletTransaction(sql.FieldLTE(FieldBalanceAfterUnits, v))
 }
 
 // AmountEQ applies the EQ predicate on the "amount" field.

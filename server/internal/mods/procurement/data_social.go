@@ -14,6 +14,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/socialoperation"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/socialtask"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"github.com/google/uuid"
 	"time"
 )
@@ -90,12 +91,15 @@ func (s *ProcureService) runSocialTask(ctx context.Context, row *ent.SocialTask,
 			return s.socialReview(ctx, row, "invalid_receipt")
 		}
 		rejected := result.Status == "rejected" && !result.Charged && result.Amount == 0 && result.ErrorCode != ""
+		if !rejected && req.MaxSupplyAmountUnits > 0 && (result.AmountUnits <= 0 || result.AmountUnits > req.MaxSupplyAmountUnits || money.CeilCents(int64(result.AmountUnits)) != int64(result.Amount)) {
+			return s.socialReview(ctx, row, "invalid_precise_receipt")
+		}
 		if !rejected && (!result.Charged || result.Amount <= 0 || result.Amount > req.MaxSupplyAmountCents) {
 			return s.socialReview(ctx, row, "invalid_receipt_amount")
 		}
 		finish, done := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer done()
-		q := data.Client(finish, s.repo.data).SocialTask.Update().Where(socialtask.ID(row.ID), socialtask.LeaseToken(row.LeaseToken)).SetUpstreamOrderID(result.SupplyOrderID).SetChargedAmount(int64(result.Amount)).SetPhase("query").SetState("pending").SetAttempts(0).SetLastError("").SetLeaseUntil(0).SetNextRunAt(time.Now().Add(3 * time.Second).Unix())
+		q := data.Client(finish, s.repo.data).SocialTask.Update().Where(socialtask.ID(row.ID), socialtask.LeaseToken(row.LeaseToken)).SetUpstreamOrderID(result.SupplyOrderID).SetChargedAmount(int64(result.Amount)).SetChargedUnits(int64(result.AmountUnits)).SetPhase("query").SetState("pending").SetAttempts(0).SetLastError("").SetLeaseUntil(0).SetNextRunAt(time.Now().Add(3 * time.Second).Unix())
 		if rejected {
 			q.SetState("rejected").SetPhase("refund").SetSettlementState("refunded").SetRefundReference("rejected:" + result.SupplyOrderID).SetRetailRefundState("pending")
 		}
@@ -162,6 +166,11 @@ func (s *ProcureService) socialOperation(ctx context.Context, row *ent.SocialTas
 	})
 }
 func (s *ProcureService) socialSnapshot(ctx context.Context, row *ent.SocialTask, snap *supplyport.SocialSnapshot) error {
+	paidUnits := money.ResolveUnits(int64(snap.PaidAmountUnits), int64(snap.PaidAmountCents))
+	refundedUnits := money.ResolveUnits(int64(snap.RefundedAmountUnits), int64(snap.RefundedAmountCents))
+	if row.ChargedUnits > 0 && (snap.PaidAmountUnits <= 0 || paidUnits != row.ChargedUnits || refundedUnits < 0 || refundedUnits > paidUnits || snap.RefundedAmountUnits < 0 || money.CeilCents(paidUnits) != int64(snap.PaidAmountCents) || money.CeilCents(refundedUnits) != int64(snap.RefundedAmountCents) || (snap.RefundedAmountCents > 0 && snap.RefundedAmountUnits == 0)) {
+		return s.socialReview(ctx, row, "invalid_precise_settlement")
+	}
 	if snap.Version <= 0 || snap.Currency != "CNY" || int64(snap.PaidAmountCents) != row.ChargedAmount || snap.RefundedAmountCents < 0 || snap.RefundedAmountCents > snap.PaidAmountCents {
 		return s.socialReview(ctx, row, "invalid_settlement_amount")
 	}
@@ -172,15 +181,15 @@ func (s *ProcureService) socialSnapshot(ctx context.Context, row *ent.SocialTask
 	}
 	switch snap.SettlementState {
 	case "paid", "review":
-		if snap.RefundedAmountCents != 0 {
+		if refundedUnits != 0 {
 			return s.socialReview(ctx, row, "unconfirmed_refund")
 		}
 	case "partially_refunded":
-		if snap.RefundedAmountCents <= 0 || snap.RefundedAmountCents >= snap.PaidAmountCents || snap.RefundReference == "" {
+		if refundedUnits <= 0 || refundedUnits >= paidUnits || snap.RefundReference == "" {
 			return s.socialReview(ctx, row, "invalid_partial_refund")
 		}
 	case "refunded":
-		if snap.RefundedAmountCents != snap.PaidAmountCents || snap.RefundReference == "" {
+		if refundedUnits != paidUnits || snap.RefundReference == "" {
 			return s.socialReview(ctx, row, "invalid_full_refund")
 		}
 	default:
@@ -203,10 +212,10 @@ func (s *ProcureService) socialSnapshot(ctx context.Context, row *ent.SocialTask
 		if int64(snap.Version) < current.UpstreamVersion {
 			return s.socialReschedule(ctx, row, 10*time.Second)
 		}
-		if int64(snap.RefundedAmountCents) < current.RefundedAmount {
+		if refundedUnits < money.ResolveUnits(current.RefundedUnits, current.RefundedAmount) {
 			return s.socialReview(ctx, row, "refund_regressed")
 		}
-		if int64(snap.RefundedAmountCents) > current.RefundedAmount && current.RefundReference != "" && current.RefundReference == snap.RefundReference {
+		if refundedUnits > money.ResolveUnits(current.RefundedUnits, current.RefundedAmount) && current.RefundReference != "" && current.RefundReference == snap.RefundReference {
 			return s.socialReview(ctx, row, "refund_reference_reused")
 		}
 		raw, _ := json.Marshal(snap)
@@ -225,11 +234,11 @@ func (s *ProcureService) socialSnapshot(ctx context.Context, row *ent.SocialTask
 		}
 		phase := "query"
 		refundStatus := current.RetailRefundState
-		if int64(snap.RefundedAmountCents) > current.RefundedAmount {
+		if refundedUnits > money.ResolveUnits(current.RefundedUnits, current.RefundedAmount) {
 			phase = "refund"
 			refundStatus = "pending"
 		}
-		if phase == "query" && snap.SettlementState == "refunded" && current.RetailPaidAmount > 0 && current.RetailRefundedAmount == current.RetailPaidAmount && refundStatus == "succeeded" {
+		if phase == "query" && snap.SettlementState == "refunded" && current.RetailPaidAmount > 0 && money.ResolveUnits(current.RetailRefundedUnits, current.RetailRefundedAmount) == money.ResolveUnits(current.RetailPaidUnits, current.RetailPaidAmount) && refundStatus == "succeeded" {
 			pending, e := c.SocialOperation.Query().Where(socialoperation.TaskID(current.ID), socialoperation.StatusIn("pending", "unknown")).Exist(ctx)
 			if e != nil {
 				return e
@@ -246,7 +255,7 @@ func (s *ProcureService) socialSnapshot(ctx context.Context, row *ent.SocialTask
 		if phase == "refund" || phase == "done" {
 			nextRun = 0
 		}
-		n, e := c.SocialTask.Update().Where(socialtask.ID(current.ID), socialtask.LeaseToken(row.LeaseToken), socialtask.UpstreamVersion(current.UpstreamVersion)).SetUpstreamVersion(int64(snap.Version)).AddVersion(1).SetSnapshotCipher(sealed).SetState(snap.State).SetSettlementState(snap.SettlementState).SetRefundedAmount(int64(snap.RefundedAmountCents)).SetRefundReference(snap.RefundReference).SetCanCancel(snap.CanCancel).SetCanRefill(snap.CanRefill).SetRetailRefundState(refundStatus).SetPhase(phase).SetLeaseUntil(0).SetNextRunAt(nextRun).SetAttempts(0).SetLastError("").Save(ctx)
+		n, e := c.SocialTask.Update().Where(socialtask.ID(current.ID), socialtask.LeaseToken(row.LeaseToken), socialtask.UpstreamVersion(current.UpstreamVersion)).SetUpstreamVersion(int64(snap.Version)).AddVersion(1).SetSnapshotCipher(sealed).SetState(snap.State).SetSettlementState(snap.SettlementState).SetRefundedAmount(int64(snap.RefundedAmountCents)).SetRefundedUnits(int64(snap.RefundedAmountUnits)).SetRefundReference(snap.RefundReference).SetCanCancel(snap.CanCancel).SetCanRefill(snap.CanRefill).SetRetailRefundState(refundStatus).SetPhase(phase).SetLeaseUntil(0).SetNextRunAt(nextRun).SetAttempts(0).SetLastError("").Save(ctx)
 		if e != nil {
 			return e
 		}

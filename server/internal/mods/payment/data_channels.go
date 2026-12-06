@@ -572,6 +572,9 @@ func (r *PaymentRepoImpl) CreatePayment(ctx context.Context, orderID uint64, cha
 			method = methods[0]
 		}
 		price, err := r.price(ctx, ch, o.TotalAmount, method)
+		if err == nil {
+			price, err = r.preciseOrderPricing(ch, o, price)
+		}
 		if err != nil {
 			return err
 		}
@@ -594,7 +597,7 @@ func (r *PaymentRepoImpl) CreatePayment(ctx context.Context, orderID uint64, cha
 		if err != nil {
 			return err
 		}
-		result, err = client.Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).SetGatewayOrderRef("ZP" + ref[:30]).SetOrderID(orderID).SetSubsiteID(o.SubsiteID).SetChannel(channel).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).SetExpiresAt(o.ExpiredAt).SetAmount(price.Total).SetChargedUnits(price.Charge.Units).SetChargedCurrency(price.Charge.Currency).SetChargedPrecision(price.Charge.Precision).SetExchangeRate(price.Charge.Rate).SetStatus(payment.StatusPending).SetIdempotencyKey(idemKey).Save(ctx)
+		result, err = client.Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).SetGatewayOrderRef("ZP" + ref[:30]).SetOrderID(orderID).SetSubsiteID(o.SubsiteID).SetChannel(channel).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).SetExpiresAt(o.ExpiredAt).SetAmount(price.Total).SetAmountUnits(price.TotalUnits).SetChargedUnits(price.Charge.Units).SetChargedCurrency(price.Charge.Currency).SetChargedPrecision(price.Charge.Precision).SetExchangeRate(price.Charge.Rate).SetStatus(payment.StatusPending).SetIdempotencyKey(idemKey).Save(ctx)
 		return err
 	})
 	return result, err
@@ -904,9 +907,12 @@ func (r *PaymentRepoImpl) settleOrder(ctx context.Context, p *ent.Payment, fact 
 		if err != nil {
 			return err
 		}
+		if o.TotalUnits > 0 && p.AmountUnits != o.TotalUnits {
+			return fmt.Errorf("payment.PRECISE_AMOUNT_MISMATCH")
+		}
 		if err := r.wallet.DebitInTx(ctx, walletport.Entry{
 			UserID: o.UserID, Direction: walletport.DirectionOut,
-			Type: "order_pay", Amount: money.Cents(p.Amount),
+			Type: "order_pay", Amount: money.Cents(p.Amount), AmountUnits: p.AmountUnits,
 			Reference: fmt.Sprintf("order_pay:%d", p.OrderID),
 			OrderID:   p.OrderID,
 		}); err != nil {
@@ -1120,7 +1126,7 @@ func ToRefundPB(rf *ent.RefundOrder, orderNo string) *adminv1.RefundOrder {
 	allocations, _ := json.Marshal(rf.ItemAllocations)
 	return &adminv1.RefundOrder{
 		Id: rf.ID, OrderId: rf.OrderID, OrderNo: orderNo,
-		AmountCents: rf.Amount, FeeCents: rf.FeeAmount, Channel: string(rf.Channel),
+		AmountCents: rf.Amount, Amount: money.FormatUnits(money.ResolveUnits(rf.AmountUnits, rf.Amount)), FeeCents: rf.FeeAmount, Channel: string(rf.Channel),
 		Status: string(rf.Status), Reason: rf.Reason,
 		UpstreamRefundId: rf.UpstreamRefundID, CreatedAt: rf.CreatedAt.Unix(), ShippingCents: rf.ShippingAmount, ItemAllocationsJson: string(allocations), OperatorId: rf.OperatorID,
 	}

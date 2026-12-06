@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -78,7 +78,7 @@ func (_c *ProductContentBatchCreate) SetActorID(v uint64) *ProductContentBatchCr
 }
 
 // SetPayload sets the "payload" field.
-func (_c *ProductContentBatchCreate) SetPayload(v json.RawMessage) *ProductContentBatchCreate {
+func (_c *ProductContentBatchCreate) SetPayload(v jsontext.Value) *ProductContentBatchCreate {
 	_c.mutation.SetPayload(v)
 	return _c
 }
@@ -446,7 +446,7 @@ func (u *ProductContentBatchUpsert) AddActorID(v uint64) *ProductContentBatchUps
 }
 
 // SetPayload sets the "payload" field.
-func (u *ProductContentBatchUpsert) SetPayload(v json.RawMessage) *ProductContentBatchUpsert {
+func (u *ProductContentBatchUpsert) SetPayload(v jsontext.Value) *ProductContentBatchUpsert {
 	u.Set(productcontentbatch.FieldPayload, v)
 	return u
 }
@@ -657,7 +657,7 @@ func (u *ProductContentBatchUpsertOne) UpdateActorID() *ProductContentBatchUpser
 }
 
 // SetPayload sets the "payload" field.
-func (u *ProductContentBatchUpsertOne) SetPayload(v json.RawMessage) *ProductContentBatchUpsertOne {
+func (u *ProductContentBatchUpsertOne) SetPayload(v jsontext.Value) *ProductContentBatchUpsertOne {
 	return u.Update(func(s *ProductContentBatchUpsert) {
 		s.SetPayload(v)
 	})
@@ -1049,7 +1049,7 @@ func (u *ProductContentBatchUpsertBulk) UpdateActorID() *ProductContentBatchUpse
 }
 
 // SetPayload sets the "payload" field.
-func (u *ProductContentBatchUpsertBulk) SetPayload(v json.RawMessage) *ProductContentBatchUpsertBulk {
+func (u *ProductContentBatchUpsertBulk) SetPayload(v jsontext.Value) *ProductContentBatchUpsertBulk {
 	return u.Update(func(s *ProductContentBatchUpsert) {
 		s.SetPayload(v)
 	})

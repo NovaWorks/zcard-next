@@ -31,6 +31,8 @@ import (
 // Fee is a customer surcharge, not the provider's settlement cost.
 // Amount on a payment remains the exact gross amount requested from the gateway.
 type paymentPricing struct {
+	BaseUnits    int64          `json:"base_units,omitempty"`
+	TotalUnits   int64          `json:"total_units,omitempty"`
 	BaseCurrency string         `json:"base_currency,omitempty"`
 	Base         int64          `json:"base"`
 	Fee          int64          `json:"fee"`
@@ -118,7 +120,7 @@ func pricingQuote(p paymentPricing, channel string, channelID uint64, scope stri
 		S  string
 		ID uint64
 	}{p, channelID, scope, paymentID})
-	return &storefrontv1.PaymentQuote{BaseCents: p.Base, FeeCents: p.Fee, TotalCents: p.Total, FeeType: p.Type, FeeRate: p.Rate, FeeBearer: p.Bearer, QuoteKey: fmt.Sprintf("%x", sha256.Sum256(raw)), PaymentId: paymentID, Channel: channel, Method: p.Method, ChargedCurrency: p.Charge.Currency, ChargedUnits: p.Charge.Units, ChargedPrecision: p.Charge.Precision}
+	return &storefrontv1.PaymentQuote{BaseCents: p.Base, FeeCents: p.Fee, TotalCents: p.Total, BaseAmount: money.FormatUnits(money.ResolveUnits(p.BaseUnits, p.Base)), FeeAmount: money.FormatUnits(money.UnitsFromCents(p.Fee)), TotalAmount: money.FormatUnits(money.ResolveUnits(p.TotalUnits, p.Total)), FeeType: p.Type, FeeRate: p.Rate, FeeBearer: p.Bearer, QuoteKey: fmt.Sprintf("%x", sha256.Sum256(raw)), PaymentId: paymentID, Channel: channel, Method: p.Method, ChargedCurrency: p.Charge.Currency, ChargedUnits: p.Charge.Units, ChargedPrecision: p.Charge.Precision}
 }
 func checkQuote(ctx context.Context, q *storefrontv1.PaymentQuote) error {
 	key := port.QuoteKey(ctx)
@@ -217,6 +219,11 @@ func (s *StorePaymentService) QuotePayment(ctx context.Context, req *storefrontv
 			return nil, err
 		}
 	}
+	if purchaseOrder != nil {
+		if _, err := s.repo.preciseOrderPricing(ch, purchaseOrder, paymentPricing{}); err != nil {
+			return nil, err
+		}
+	}
 	if isNativeCryptoDriver(ch.Driver) && orderID > 0 {
 		old, e := s.repo.nativeAttempt(ctx, data.Client(ctx, s.data).Payment.Query().Where(payment.ChannelID(ch.ID), payment.OrderID(orderID), payment.DriverSnapshot(ch.Driver)), ch, req.GetMethod())
 		if e == nil {
@@ -230,6 +237,9 @@ func (s *StorePaymentService) QuotePayment(ctx context.Context, req *storefrontv
 		}
 	}
 	p, err := s.repo.price(ctx, ch, base, req.GetMethod())
+	if err == nil && purchaseOrder != nil {
+		p, err = s.repo.preciseOrderPricing(ch, purchaseOrder, p)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -298,4 +308,22 @@ func paymentCreationError(err error) error {
 		return err
 	}
 	return errors.InternalServer("payment.CREATE_FAILED", "创建支付失败")
+}
+
+func (r *PaymentRepoImpl) preciseOrderPricing(ch *ent.PaymentChannel, o *ent.Order, p paymentPricing) (paymentPricing, error) {
+	if o.TotalUnits <= 0 {
+		return p, nil
+	}
+	if !money.ValidUnits(o.TotalUnits) || money.CeilCents(o.TotalUnits) != o.TotalAmount {
+		return p, errors.BadRequest("payment.INVALID_AMOUNT", "订单精确金额异常")
+	}
+	if o.TotalUnits%money.UnitsPerCent != 0 && ch.Driver != "wallet" {
+		return p, errors.BadRequest("payment.PRECISION_UNSUPPORTED", "此金额精确到五位小数，当前在线支付通道仅支持整分，请使用会员余额支付")
+	}
+	p.BaseUnits = o.TotalUnits
+	p.TotalUnits = o.TotalUnits + money.UnitsFromCents(p.Fee)
+	if !money.ValidUnits(p.TotalUnits) {
+		return p, errors.BadRequest("payment.INVALID_AMOUNT", "支付精确金额超限")
+	}
+	return p, nil
 }

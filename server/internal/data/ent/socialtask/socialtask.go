@@ -77,6 +77,16 @@ const (
 	FieldChargedAmount = "charged_amount"
 	// FieldCostCents holds the string denoting the cost_cents field in the database.
 	FieldCostCents = "cost_cents"
+	// FieldChargedUnits holds the string denoting the charged_units field in the database.
+	FieldChargedUnits = "charged_units"
+	// FieldCostUnits holds the string denoting the cost_units field in the database.
+	FieldCostUnits = "cost_units"
+	// FieldRefundedUnits holds the string denoting the refunded_units field in the database.
+	FieldRefundedUnits = "refunded_units"
+	// FieldRetailPaidUnits holds the string denoting the retail_paid_units field in the database.
+	FieldRetailPaidUnits = "retail_paid_units"
+	// FieldRetailRefundedUnits holds the string denoting the retail_refunded_units field in the database.
+	FieldRetailRefundedUnits = "retail_refunded_units"
 	// FieldSettlementState holds the string denoting the settlement_state field in the database.
 	FieldSettlementState = "settlement_state"
 	// FieldRefundedAmount holds the string denoting the refunded_amount field in the database.
@@ -144,6 +154,11 @@ var Columns = []string{
 	FieldCurrency,
 	FieldChargedAmount,
 	FieldCostCents,
+	FieldChargedUnits,
+	FieldCostUnits,
+	FieldRefundedUnits,
+	FieldRetailPaidUnits,
+	FieldRetailRefundedUnits,
 	FieldSettlementState,
 	FieldRefundedAmount,
 	FieldRefundReference,
@@ -225,6 +240,16 @@ var (
 	DefaultChargedAmount int64
 	// DefaultCostCents holds the default value on creation for the "cost_cents" field.
 	DefaultCostCents int64
+	// DefaultChargedUnits holds the default value on creation for the "charged_units" field.
+	DefaultChargedUnits int64
+	// DefaultCostUnits holds the default value on creation for the "cost_units" field.
+	DefaultCostUnits int64
+	// DefaultRefundedUnits holds the default value on creation for the "refunded_units" field.
+	DefaultRefundedUnits int64
+	// DefaultRetailPaidUnits holds the default value on creation for the "retail_paid_units" field.
+	DefaultRetailPaidUnits int64
+	// DefaultRetailRefundedUnits holds the default value on creation for the "retail_refunded_units" field.
+	DefaultRetailRefundedUnits int64
 	// DefaultSettlementState holds the default value on creation for the "settlement_state" field.
 	DefaultSettlementState string
 	// DefaultRefundedAmount holds the default value on creation for the "refunded_amount" field.
@@ -413,6 +438,31 @@ func ByChargedAmount(opts ...sql.OrderTermOption) OrderOption {
 // ByCostCents orders the results by the cost_cents field.
 func ByCostCents(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCostCents, opts...).ToFunc()
+}
+
+// ByChargedUnits orders the results by the charged_units field.
+func ByChargedUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldChargedUnits, opts...).ToFunc()
+}
+
+// ByCostUnits orders the results by the cost_units field.
+func ByCostUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCostUnits, opts...).ToFunc()
+}
+
+// ByRefundedUnits orders the results by the refunded_units field.
+func ByRefundedUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRefundedUnits, opts...).ToFunc()
+}
+
+// ByRetailPaidUnits orders the results by the retail_paid_units field.
+func ByRetailPaidUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRetailPaidUnits, opts...).ToFunc()
+}
+
+// ByRetailRefundedUnits orders the results by the retail_refunded_units field.
+func ByRetailRefundedUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRetailRefundedUnits, opts...).ToFunc()
 }
 
 // BySettlementState orders the results by the settlement_state field.

@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -42,7 +42,7 @@ func (_c *OutboxEventCreate) SetAggregateID(v string) *OutboxEventCreate {
 }
 
 // SetPayload sets the "payload" field.
-func (_c *OutboxEventCreate) SetPayload(v json.RawMessage) *OutboxEventCreate {
+func (_c *OutboxEventCreate) SetPayload(v jsontext.Value) *OutboxEventCreate {
 	_c.mutation.SetPayload(v)
 	return _c
 }
@@ -345,7 +345,7 @@ func (u *OutboxEventUpsert) UpdateAggregateID() *OutboxEventUpsert {
 }
 
 // SetPayload sets the "payload" field.
-func (u *OutboxEventUpsert) SetPayload(v json.RawMessage) *OutboxEventUpsert {
+func (u *OutboxEventUpsert) SetPayload(v jsontext.Value) *OutboxEventUpsert {
 	u.Set(outboxevent.FieldPayload, v)
 	return u
 }
@@ -498,7 +498,7 @@ func (u *OutboxEventUpsertOne) UpdateAggregateID() *OutboxEventUpsertOne {
 }
 
 // SetPayload sets the "payload" field.
-func (u *OutboxEventUpsertOne) SetPayload(v json.RawMessage) *OutboxEventUpsertOne {
+func (u *OutboxEventUpsertOne) SetPayload(v jsontext.Value) *OutboxEventUpsertOne {
 	return u.Update(func(s *OutboxEventUpsert) {
 		s.SetPayload(v)
 	})
@@ -827,7 +827,7 @@ func (u *OutboxEventUpsertBulk) UpdateAggregateID() *OutboxEventUpsertBulk {
 }
 
 // SetPayload sets the "payload" field.
-func (u *OutboxEventUpsertBulk) SetPayload(v json.RawMessage) *OutboxEventUpsertBulk {
+func (u *OutboxEventUpsertBulk) SetPayload(v jsontext.Value) *OutboxEventUpsertBulk {
 	return u.Update(func(s *OutboxEventUpsert) {
 		s.SetPayload(v)
 	})

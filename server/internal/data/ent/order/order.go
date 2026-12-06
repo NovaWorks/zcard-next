@@ -53,6 +53,10 @@ const (
 	FieldShippingAddress = "shipping_address"
 	// FieldRequestHash holds the string denoting the request_hash field in the database.
 	FieldRequestHash = "request_hash"
+	// FieldTotalUnits holds the string denoting the total_units field in the database.
+	FieldTotalUnits = "total_units"
+	// FieldCostUnits holds the string denoting the cost_units field in the database.
+	FieldCostUnits = "cost_units"
 	// FieldTotalAmount holds the string denoting the total_amount field in the database.
 	FieldTotalAmount = "total_amount"
 	// FieldCost holds the string denoting the cost field in the database.
@@ -185,6 +189,8 @@ var Columns = []string{
 	FieldShippingStatus,
 	FieldShippingAddress,
 	FieldRequestHash,
+	FieldTotalUnits,
+	FieldCostUnits,
 	FieldTotalAmount,
 	FieldCost,
 	FieldBaseCurrency,
@@ -258,6 +264,10 @@ var (
 	DefaultShippingStatus string
 	// DefaultRequestHash holds the default value on creation for the "request_hash" field.
 	DefaultRequestHash string
+	// DefaultTotalUnits holds the default value on creation for the "total_units" field.
+	DefaultTotalUnits int64
+	// DefaultCostUnits holds the default value on creation for the "cost_units" field.
+	DefaultCostUnits int64
 	// DefaultTotalAmount holds the default value on creation for the "total_amount" field.
 	DefaultTotalAmount int64
 	// DefaultCost holds the default value on creation for the "cost" field.
@@ -411,6 +421,16 @@ func ByShippingStatus(opts ...sql.OrderTermOption) OrderOption {
 // ByRequestHash orders the results by the request_hash field.
 func ByRequestHash(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRequestHash, opts...).ToFunc()
+}
+
+// ByTotalUnits orders the results by the total_units field.
+func ByTotalUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldTotalUnits, opts...).ToFunc()
+}
+
+// ByCostUnits orders the results by the cost_units field.
+func ByCostUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCostUnits, opts...).ToFunc()
 }
 
 // ByTotalAmount orders the results by the total_amount field.

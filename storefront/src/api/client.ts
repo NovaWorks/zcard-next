@@ -1,3 +1,4 @@
+import { exactDecimal } from "../../../packages/money/precise";
 import { shallowRef } from 'vue';
 import { apiError, languageHeaders } from '@/i18n';
 import { t as $t } from '@/i18n';
@@ -140,6 +141,11 @@ export function formatBaseMoney(cents: number, minPrecision = 0): string {
   return meta.position === 'suffix' ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
 }
 
+export function formatBaseExact(value: string | undefined, cents = 0): string {
+  const amount = exactDecimal(value); if (amount === undefined) return formatBaseMoney(cents);
+  const meta = getBaseCurrency(); return meta.position === "suffix" ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
+}
+
 export function formatBaseDecimalTotal(values: (string | undefined)[]): string | undefined {
   if (!values.every((value): value is string => typeof value === 'string')) return;
   const meta = getBaseCurrency();
@@ -148,11 +154,11 @@ export function formatBaseDecimalTotal(values: (string | undefined)[]): string |
   return meta.position === 'suffix' ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
 }
 
-export function formatPaymentAmount(quote: { total_cents: number; charged_currency?: string; charged_units?: number; charged_precision?: number }): string {
-  if (!quote.charged_currency || quote.charged_currency === getBaseCurrency().code) return formatBaseMoney(quote.total_cents);
+export function formatPaymentAmount(quote: { total_amount?: string; total_cents: number; charged_currency?: string; charged_units?: number; charged_precision?: number }): string {
+  if (!quote.charged_currency || quote.charged_currency === getBaseCurrency().code) return formatBaseExact(quote.total_amount, quote.total_cents);
   const units = String(quote.charged_units ?? 0);
   const precision = Number(quote.charged_precision ?? 0);
-  if (!/^\d+$/.test(units) || !Number.isInteger(precision) || precision < 0 || precision > 8) return formatBaseMoney(quote.total_cents);
+  if (!/^\d+$/.test(units) || !Number.isInteger(precision) || precision < 0 || precision > 8) return formatBaseExact(quote.total_amount, quote.total_cents);
   const padded = units.padStart(precision + 1, '0');
   const amount = precision ? `${padded.slice(0, -precision)}.${padded.slice(-precision)}` : padded;
   return `${quote.charged_currency} ${amount}`;

@@ -30,6 +30,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/captcha"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	notifyport "github.com/NovaWorks/zcard-next/server/internal/mods/notify/port"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/orderaccess"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 
@@ -154,7 +155,7 @@ func (s *StoreOrderService) GetOrder(ctx context.Context, req *storefrontv1.GetO
 	}
 	reply := &storefrontv1.GetOrderReply{
 		ShippingStatus: o.ShippingStatus, ShippingCents: o.ShippingAmount, ShippingAddress: o.ShippingAddress, CommerceVersion: o.CommerceVersion,
-		OrderNo: o.OrderNo, Status: string(o.Status), TotalCents: o.TotalAmount,
+		OrderNo: o.OrderNo, Status: string(o.Status), TotalCents: o.TotalAmount, TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)),
 		CreatedAt: o.CreatedAt.Unix(),
 	}
 	paid, payErr := data.Client(ctx, s.uc.Data).Payment.Query().Where(payment.OrderID(o.ID), payment.StatusEQ(payment.StatusSuccess), payment.ReviewReasonEQ("")).Order(ent.Asc(payment.FieldID)).First(ctx)
@@ -163,6 +164,7 @@ func (s *StoreOrderService) GetOrder(ctx context.Context, req *storefrontv1.GetO
 	}
 	if payErr == nil {
 		reply.PaidTotalCents = paid.Amount
+		reply.PaidTotalAmount = money.FormatUnits(money.ResolveUnits(paid.AmountUnits, paid.Amount))
 		reply.PaidFeeCents = paid.Fee
 	}
 	if !o.ExpiredAt.IsZero() {
@@ -205,14 +207,18 @@ func (s *StoreOrderService) GetOrder(ctx context.Context, req *storefrontv1.GetO
 		}
 		reply.Items = append(reply.Items, &storefrontv1.OrderItemReply{
 			ShippingCollect: shippingCollectProducts(o)[strconv.FormatUint(it.ProductID, 10)] == true,
-			DeliveryKind:    it.DeliveryKind, SmsProduct: it.SmsProduct, GoodsType: it.GoodsType, PaidCents: it.PaidAmount, ShippingCents: it.ShippingAmount, ShippedQuantity: it.ShippedQuantity, ReceivedQuantity: it.ReceivedQuantity, CanceledQuantity: it.CanceledQuantity, ReturnedQuantity: it.ReturnedQuantity, Id: it.ID, ProductId: it.ProductID, ProductName: name, Quantity: it.Quantity, UnitPriceCents: it.UnitPrice, AmountCents: it.Amount, SkuName: it.SkuName, FulfillmentType: string(it.FulfillmentType), FulfillmentStatus: it.FulfillmentStatus, FormAnswersJson: answersJSON(formAnswers),
+			Amount:          money.FormatUnits(money.ResolveUnits(it.AmountUnits, it.Amount)), PaidAmount: money.FormatUnits(money.ResolveUnits(it.PaidUnits, it.PaidAmount)), RefundedAmount: money.FormatUnits(money.ResolveUnits(it.RefundedUnits, it.RefundedAmount)),
+			DeliveryKind: it.DeliveryKind, SmsProduct: it.SmsProduct, GoodsType: it.GoodsType, PaidCents: it.PaidAmount, ShippingCents: it.ShippingAmount, ShippedQuantity: it.ShippedQuantity, ReceivedQuantity: it.ReceivedQuantity, CanceledQuantity: it.CanceledQuantity, ReturnedQuantity: it.ReturnedQuantity, Id: it.ID, ProductId: it.ProductID, ProductName: name, Quantity: it.Quantity, UnitPriceCents: it.UnitPrice, AmountCents: it.Amount, SkuName: it.SkuName, FulfillmentType: string(it.FulfillmentType), FulfillmentStatus: it.FulfillmentStatus, FormAnswersJson: answersJSON(formAnswers),
 		})
 	}
 	refunds, e := data.Client(ctx, s.uc.Data).RefundOrder.Query().Where(refundorder.OrderID(o.ID), refundorder.StatusEQ(refundorder.StatusSucceeded)).All(ctx)
 	if e != nil {
 		return nil, e
 	}
+	var refundedUnits int64
 	for _, rf := range refunds {
+		refundedUnits += money.ResolveUnits(rf.AmountUnits, rf.Amount)
+		reply.RefundedAmount = money.FormatUnits(refundedUnits)
 		reply.RefundedCents += rf.Amount
 		reply.RefundedFeeCents += rf.FeeAmount
 	}
@@ -235,7 +241,7 @@ func (s *StoreOrderService) ListMyOrders(ctx context.Context, req *storefrontv1.
 	}
 	reply := &storefrontv1.ListMyOrdersReply{Total: total}
 	for _, o := range rows {
-		item := &storefrontv1.MyOrderItem{ShippingStatus: o.ShippingStatus,
+		item := &storefrontv1.MyOrderItem{TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)), ShippingStatus: o.ShippingStatus,
 			OrderNo: o.OrderNo, Status: string(o.Status), TotalCents: o.TotalAmount,
 		}
 		names := []string{}
@@ -310,7 +316,7 @@ func (s *StoreOrderService) ListGuestOrders(ctx context.Context, req *storefront
 	}
 	reply := &storefrontv1.ListGuestOrdersReply{}
 	for _, o := range rows {
-		item := &storefrontv1.GuestOrderItem{
+		item := &storefrontv1.GuestOrderItem{TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)),
 			OrderNo: o.OrderNo, Status: string(o.Status), TotalCents: o.TotalAmount,
 			CreatedAt: o.CreatedAt.Unix(), ExpiresAt: o.ExpiredAt.Unix(),
 		}
@@ -474,7 +480,10 @@ func (s *AdminOrderService) GetOrder(ctx context.Context, req *adminv1.GetAdminO
 	if err != nil {
 		return nil, errors.InternalServer("order.REFUND_QUERY_FAILED", "读取退款金额失败")
 	}
+	var refundUnits int64
 	for _, r := range refunds {
+		refundUnits += money.ResolveUnits(r.AmountUnits, r.Amount)
+		out.RefundedAmount = money.FormatUnits(refundUnits)
 		out.RefundedCents += r.Amount
 		out.RefundedFeeCents += r.FeeAmount
 	}
@@ -484,6 +493,7 @@ func (s *AdminOrderService) GetOrder(ctx context.Context, req *adminv1.GetAdminO
 	}
 	if payErr == nil {
 		out.PaidTotalCents = paid.Amount
+		out.PaidTotalAmount = money.FormatUnits(money.ResolveUnits(paid.AmountUnits, paid.Amount))
 		out.PaidFeeCents = paid.Fee
 	}
 	return out, nil
@@ -536,7 +546,7 @@ func toAdminOrderPB(o *ent.Order, items []*ent.OrderItem, lines []*ent.OrderAmou
 	products map[uint64]*ent.Product, connections map[uint64]*ent.SupplyConnection) *adminv1.AdminOrder {
 	out := &adminv1.AdminOrder{ShippingStatus: o.ShippingStatus, ShippingCents: o.ShippingAmount, ShippingAddress: o.ShippingAddress, CommerceVersion: o.CommerceVersion,
 		Id: o.ID, OrderNo: o.OrderNo, Status: string(o.Status),
-		TotalCents: o.TotalAmount, CostCents: o.Cost,
+		TotalCents: o.TotalAmount, CostCents: o.Cost, TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)), CostAmount: money.FormatUnits(money.ResolveUnits(o.CostUnits, o.Cost)),
 		UserId: o.UserID, GuestContact: o.GuestContact, Contact: o.Contact,
 		ClientIp:  o.ClientIP,
 		CreatedAt: o.CreatedAt.Unix(),
@@ -554,7 +564,7 @@ func toAdminOrderPB(o *ent.Order, items []*ent.OrderItem, lines []*ent.OrderAmou
 		out.ExpiryRetryAt = o.ExpiryRetryAt.Unix()
 	}
 	for _, it := range items {
-		pb := &adminv1.AdminOrderItem{InventoryTracked: proto.Bool(it.InventoryTracked), GoodsType: it.GoodsType, PaidCents: it.PaidAmount, ShippingCents: it.ShippingAmount, RefundedCents: it.RefundedAmount, RefundedShippingCents: it.RefundedShipping, ShippedQuantity: it.ShippedQuantity, ReceivedQuantity: it.ReceivedQuantity, CanceledQuantity: it.CanceledQuantity, ReturnedQuantity: it.ReturnedQuantity,
+		pb := &adminv1.AdminOrderItem{Amount: money.FormatUnits(money.ResolveUnits(it.AmountUnits, it.Amount)), CostAmount: money.FormatUnits(money.ResolveUnits(it.CostUnits, it.Cost)), PaidAmount: money.FormatUnits(money.ResolveUnits(it.PaidUnits, it.PaidAmount)), RefundedAmount: money.FormatUnits(money.ResolveUnits(it.RefundedUnits, it.RefundedAmount)), InventoryTracked: proto.Bool(it.InventoryTracked), GoodsType: it.GoodsType, PaidCents: it.PaidAmount, ShippingCents: it.ShippingAmount, RefundedCents: it.RefundedAmount, RefundedShippingCents: it.RefundedShipping, ShippedQuantity: it.ShippedQuantity, ReceivedQuantity: it.ReceivedQuantity, CanceledQuantity: it.CanceledQuantity, ReturnedQuantity: it.ReturnedQuantity,
 			ShippingCollect: shippingCollectProducts(o)[strconv.FormatUint(it.ProductID, 10)] == true,
 			FormAnswersJson: answersJSON(it.FormAnswers), AssignedAdminId: it.AssignedAdminID,
 			ProductId: it.ProductID, SkuId: it.SkuID, Quantity: it.Quantity,
@@ -582,7 +592,7 @@ func toAdminOrderPB(o *ent.Order, items []*ent.OrderItem, lines []*ent.OrderAmou
 		out.Items = append(out.Items, pb)
 	}
 	for _, l := range lines {
-		out.AmountLines = append(out.AmountLines, &adminv1.AmountLine{
+		out.AmountLines = append(out.AmountLines, &adminv1.AmountLine{Amount: money.FormatUnits(money.ResolveUnits(l.AmountUnits, l.Amount)),
 			Type: string(l.Type), AmountCents: l.Amount,
 			SourceType: l.SourceType, SourceId: l.SourceID, Seq: l.Seq,
 		})

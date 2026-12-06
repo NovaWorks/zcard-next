@@ -169,6 +169,16 @@ func CostCents(v int64) predicate.SocialQuote {
 	return predicate.SocialQuote(sql.FieldEQ(FieldCostCents, v))
 }
 
+// AmountUnits applies equality check predicate on the "amount_units" field. It's identical to AmountUnitsEQ.
+func AmountUnits(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// CostUnits applies equality check predicate on the "cost_units" field. It's identical to CostUnitsEQ.
+func CostUnits(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldEQ(FieldCostUnits, v))
+}
+
 // ExpiresAt applies equality check predicate on the "expires_at" field. It's identical to ExpiresAtEQ.
 func ExpiresAt(v int64) predicate.SocialQuote {
 	return predicate.SocialQuote(sql.FieldEQ(FieldExpiresAt, v))
@@ -1277,6 +1287,86 @@ func CostCentsLT(v int64) predicate.SocialQuote {
 // CostCentsLTE applies the LTE predicate on the "cost_cents" field.
 func CostCentsLTE(v int64) predicate.SocialQuote {
 	return predicate.SocialQuote(sql.FieldLTE(FieldCostCents, v))
+}
+
+// AmountUnitsEQ applies the EQ predicate on the "amount_units" field.
+func AmountUnitsEQ(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsNEQ applies the NEQ predicate on the "amount_units" field.
+func AmountUnitsNEQ(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldNEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsIn applies the In predicate on the "amount_units" field.
+func AmountUnitsIn(vs ...int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsNotIn applies the NotIn predicate on the "amount_units" field.
+func AmountUnitsNotIn(vs ...int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldNotIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsGT applies the GT predicate on the "amount_units" field.
+func AmountUnitsGT(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldGT(FieldAmountUnits, v))
+}
+
+// AmountUnitsGTE applies the GTE predicate on the "amount_units" field.
+func AmountUnitsGTE(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldGTE(FieldAmountUnits, v))
+}
+
+// AmountUnitsLT applies the LT predicate on the "amount_units" field.
+func AmountUnitsLT(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldLT(FieldAmountUnits, v))
+}
+
+// AmountUnitsLTE applies the LTE predicate on the "amount_units" field.
+func AmountUnitsLTE(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldLTE(FieldAmountUnits, v))
+}
+
+// CostUnitsEQ applies the EQ predicate on the "cost_units" field.
+func CostUnitsEQ(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldEQ(FieldCostUnits, v))
+}
+
+// CostUnitsNEQ applies the NEQ predicate on the "cost_units" field.
+func CostUnitsNEQ(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldNEQ(FieldCostUnits, v))
+}
+
+// CostUnitsIn applies the In predicate on the "cost_units" field.
+func CostUnitsIn(vs ...int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldIn(FieldCostUnits, vs...))
+}
+
+// CostUnitsNotIn applies the NotIn predicate on the "cost_units" field.
+func CostUnitsNotIn(vs ...int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldNotIn(FieldCostUnits, vs...))
+}
+
+// CostUnitsGT applies the GT predicate on the "cost_units" field.
+func CostUnitsGT(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldGT(FieldCostUnits, v))
+}
+
+// CostUnitsGTE applies the GTE predicate on the "cost_units" field.
+func CostUnitsGTE(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldGTE(FieldCostUnits, v))
+}
+
+// CostUnitsLT applies the LT predicate on the "cost_units" field.
+func CostUnitsLT(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldLT(FieldCostUnits, v))
+}
+
+// CostUnitsLTE applies the LTE predicate on the "cost_units" field.
+func CostUnitsLTE(v int64) predicate.SocialQuote {
+	return predicate.SocialQuote(sql.FieldLTE(FieldCostUnits, v))
 }
 
 // ExpiresAtEQ applies the EQ predicate on the "expires_at" field.

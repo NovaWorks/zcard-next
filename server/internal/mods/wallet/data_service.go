@@ -57,9 +57,13 @@ func (s *StoreWalletService) GetBalance(ctx context.Context, _ *emptypb.Empty) (
 		}
 		return nil, errors.InternalServer("wallet.BALANCE_FAILED", "查询余额失败")
 	}
+	availableUnits, lockedUnits, err := s.repo.GetBalanceUnits(ctx, claims.Subject)
+	if err != nil {
+		return nil, errors.InternalServer("wallet.BALANCE_FAILED", "查询精确余额失败")
+	}
 	points, _ := s.repo.GetPoints(ctx, claims.Subject)
 	return &storefrontv1.BalanceReply{
-		AvailableCents: avail, LockedCents: locked, TotalCents: avail + locked,
+		AvailableCents: avail, LockedCents: locked, TotalCents: avail + locked, AvailableAmount: money.FormatUnits(availableUnits), LockedAmount: money.FormatUnits(lockedUnits), TotalAmount: money.FormatUnits(availableUnits + lockedUnits),
 		Points: points,
 	}, nil
 }
@@ -93,7 +97,7 @@ func (s *StoreWalletService) ListTransactions(ctx context.Context, req *storefro
 	for _, r := range rows {
 		reply.Transactions = append(reply.Transactions, &storefrontv1.Tx{
 			Id: r.ID, Direction: r.Direction, Type: r.Type,
-			AmountCents: r.Amount, BalanceAfterCents: r.BalanceAfter,
+			AmountCents: r.Amount, BalanceAfterCents: r.BalanceAfter, Amount: money.FormatUnits(money.ResolveUnits(r.AmountUnits, r.Amount)), BalanceAfter: money.FormatUnits(money.ResolveUnits(r.BalanceAfterUnits, r.BalanceAfter)),
 			DisplayReference: references[r.ID], Reference: r.Reference, Remark: r.Remark, CreatedAt: r.CreatedAt.Unix(),
 		})
 	}
@@ -249,7 +253,12 @@ func (s *AdminWalletService) GetBalance(ctx context.Context, req *adminv1.GetBal
 		}
 		return nil, errors.InternalServer("wallet.BALANCE_FAILED", "查询失败")
 	}
+	au, lu, err := s.repo.GetBalanceUnits(ctx, req.GetUserId())
+	if err != nil {
+		return nil, err
+	}
 	return &adminv1.Balance{
+		AvailableAmount: money.FormatUnits(au), LockedAmount: money.FormatUnits(lu), TotalAmount: money.FormatUnits(au + lu),
 		UserId: req.GetUserId(), AvailableCents: avail, LockedCents: locked,
 		TotalCents: avail + locked,
 	}, nil
@@ -324,7 +333,12 @@ func (s *AdminWalletService) Adjust(ctx context.Context, req *adminv1.AdjustRequ
 	}
 	// 返回新余额
 	avail, locked, _ := s.repo.GetBalance(ctx, req.GetUserId())
+	au, lu, err := s.repo.GetBalanceUnits(ctx, req.GetUserId())
+	if err != nil {
+		return nil, err
+	}
 	return &adminv1.Balance{
+		AvailableAmount: money.FormatUnits(au), LockedAmount: money.FormatUnits(lu), TotalAmount: money.FormatUnits(au + lu),
 		UserId: req.GetUserId(), AvailableCents: avail, LockedCents: locked,
 		TotalCents: avail + locked,
 	}, nil
@@ -369,6 +383,7 @@ func (s *AdminWalletService) ListTransactions(ctx context.Context, req *adminv1.
 	reply := &adminv1.ListWalletTxReply{Total: total}
 	for _, r := range rows {
 		reply.Transactions = append(reply.Transactions, &adminv1.WalletTx{
+			Amount: money.FormatUnits(money.ResolveUnits(r.AmountUnits, r.Amount)), BalanceBefore: money.FormatUnits(money.ResolveUnits(r.BalanceBeforeUnits, r.BalanceBefore)), BalanceAfter: money.FormatUnits(money.ResolveUnits(r.BalanceAfterUnits, r.BalanceAfter)),
 			Id: r.ID, Direction: r.Direction, Type: r.Type,
 			AmountCents: r.Amount, BalanceBeforeCents: r.BalanceBefore,
 			DisplayReference: references[r.ID], BalanceAfterCents: r.BalanceAfter, Reference: r.Reference, Remark: r.Remark,

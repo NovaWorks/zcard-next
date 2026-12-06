@@ -32,6 +32,8 @@ type SupplierAccount struct {
 	Contact string `json:"contact,omitempty"`
 	// Status holds the value of the "status" field.
 	Status supplieraccount.Status `json:"status,omitempty"`
+	// BalanceRemainder holds the value of the "balance_remainder" field.
+	BalanceRemainder int64 `json:"balance_remainder,omitempty"`
 	// 供货余额缓存（可由流水重算）
 	BalanceCache int64 `json:"balance_cache,omitempty"`
 	// 交付回调地址（HTTPS 强制）
@@ -60,7 +62,7 @@ func (*SupplierAccount) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case supplieraccount.FieldAPISecret, supplieraccount.FieldIPWhitelist:
 			values[i] = new([]byte)
-		case supplieraccount.FieldID, supplieraccount.FieldBalanceCache, supplieraccount.FieldOwnerUserID:
+		case supplieraccount.FieldID, supplieraccount.FieldBalanceRemainder, supplieraccount.FieldBalanceCache, supplieraccount.FieldOwnerUserID:
 			values[i] = new(sql.NullInt64)
 		case supplieraccount.FieldName, supplieraccount.FieldAPIKey, supplieraccount.FieldContact, supplieraccount.FieldStatus, supplieraccount.FieldNotifyURL, supplieraccount.FieldProtocol, supplieraccount.FieldDisplayName, supplieraccount.FieldApplyReason, supplieraccount.FieldReviewNote:
 			values[i] = new(sql.NullString)
@@ -128,6 +130,12 @@ func (_m *SupplierAccount) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
 			} else if value.Valid {
 				_m.Status = supplieraccount.Status(value.String)
+			}
+		case supplieraccount.FieldBalanceRemainder:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field balance_remainder", values[i])
+			} else if value.Valid {
+				_m.BalanceRemainder = value.Int64
 			}
 		case supplieraccount.FieldBalanceCache:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -241,6 +249,9 @@ func (_m *SupplierAccount) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))
+	builder.WriteString(", ")
+	builder.WriteString("balance_remainder=")
+	builder.WriteString(fmt.Sprintf("%v", _m.BalanceRemainder))
 	builder.WriteString(", ")
 	builder.WriteString("balance_cache=")
 	builder.WriteString(fmt.Sprintf("%v", _m.BalanceCache))

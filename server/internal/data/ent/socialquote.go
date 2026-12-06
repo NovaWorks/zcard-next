@@ -59,6 +59,10 @@ type SocialQuote struct {
 	AmountCents int64 `json:"amount_cents,omitempty"`
 	// CostCents holds the value of the "cost_cents" field.
 	CostCents int64 `json:"cost_cents,omitempty"`
+	// AmountUnits holds the value of the "amount_units" field.
+	AmountUnits int64 `json:"amount_units,omitempty"`
+	// CostUnits holds the value of the "cost_units" field.
+	CostUnits int64 `json:"cost_units,omitempty"`
 	// ExpiresAt holds the value of the "expires_at" field.
 	ExpiresAt int64 `json:"expires_at,omitempty"`
 	// ConsumedBy holds the value of the "consumed_by" field.
@@ -73,7 +77,7 @@ func (*SocialQuote) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case socialquote.FieldParamsCipher:
 			values[i] = new([]byte)
-		case socialquote.FieldSubsiteID, socialquote.FieldAccountID, socialquote.FieldUserID, socialquote.FieldProductID, socialquote.FieldConnectionID, socialquote.FieldProductRevision, socialquote.FieldAmountCents, socialquote.FieldCostCents, socialquote.FieldExpiresAt:
+		case socialquote.FieldSubsiteID, socialquote.FieldAccountID, socialquote.FieldUserID, socialquote.FieldProductID, socialquote.FieldConnectionID, socialquote.FieldProductRevision, socialquote.FieldAmountCents, socialquote.FieldCostCents, socialquote.FieldAmountUnits, socialquote.FieldCostUnits, socialquote.FieldExpiresAt:
 			values[i] = new(sql.NullInt64)
 		case socialquote.FieldID, socialquote.FieldRole, socialquote.FieldConnectionIdentity, socialquote.FieldConnectionRevision, socialquote.FieldSchemaRevision, socialquote.FieldPricingRevision, socialquote.FieldUpstreamProductID, socialquote.FieldParamsJSON, socialquote.FieldSchemaJSON, socialquote.FieldSupplyQuoteID, socialquote.FieldCurrency, socialquote.FieldConsumedBy:
 			values[i] = new(sql.NullString)
@@ -226,6 +230,18 @@ func (_m *SocialQuote) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CostCents = value.Int64
 			}
+		case socialquote.FieldAmountUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field amount_units", values[i])
+			} else if value.Valid {
+				_m.AmountUnits = value.Int64
+			}
+		case socialquote.FieldCostUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field cost_units", values[i])
+			} else if value.Valid {
+				_m.CostUnits = value.Int64
+			}
 		case socialquote.FieldExpiresAt:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field expires_at", values[i])
@@ -336,6 +352,12 @@ func (_m *SocialQuote) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("cost_cents=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CostCents))
+	builder.WriteString(", ")
+	builder.WriteString("amount_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AmountUnits))
+	builder.WriteString(", ")
+	builder.WriteString("cost_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CostUnits))
 	builder.WriteString(", ")
 	builder.WriteString("expires_at=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ExpiresAt))

@@ -269,6 +269,34 @@ func (_c *SocialQuoteCreate) SetNillableCostCents(v *int64) *SocialQuoteCreate {
 	return _c
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_c *SocialQuoteCreate) SetAmountUnits(v int64) *SocialQuoteCreate {
+	_c.mutation.SetAmountUnits(v)
+	return _c
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_c *SocialQuoteCreate) SetNillableAmountUnits(v *int64) *SocialQuoteCreate {
+	if v != nil {
+		_c.SetAmountUnits(*v)
+	}
+	return _c
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (_c *SocialQuoteCreate) SetCostUnits(v int64) *SocialQuoteCreate {
+	_c.mutation.SetCostUnits(v)
+	return _c
+}
+
+// SetNillableCostUnits sets the "cost_units" field if the given value is not nil.
+func (_c *SocialQuoteCreate) SetNillableCostUnits(v *int64) *SocialQuoteCreate {
+	if v != nil {
+		_c.SetCostUnits(*v)
+	}
+	return _c
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (_c *SocialQuoteCreate) SetExpiresAt(v int64) *SocialQuoteCreate {
 	_c.mutation.SetExpiresAt(v)
@@ -390,6 +418,14 @@ func (_c *SocialQuoteCreate) defaults() {
 		v := socialquote.DefaultCostCents
 		_c.mutation.SetCostCents(v)
 	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		v := socialquote.DefaultAmountUnits
+		_c.mutation.SetAmountUnits(v)
+	}
+	if _, ok := _c.mutation.CostUnits(); !ok {
+		v := socialquote.DefaultCostUnits
+		_c.mutation.SetCostUnits(v)
+	}
 	if _, ok := _c.mutation.ConsumedBy(); !ok {
 		v := socialquote.DefaultConsumedBy
 		_c.mutation.SetConsumedBy(v)
@@ -457,6 +493,12 @@ func (_c *SocialQuoteCreate) check() error {
 	}
 	if _, ok := _c.mutation.CostCents(); !ok {
 		return &ValidationError{Name: "cost_cents", err: errors.New(`ent: missing required field "SocialQuote.cost_cents"`)}
+	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		return &ValidationError{Name: "amount_units", err: errors.New(`ent: missing required field "SocialQuote.amount_units"`)}
+	}
+	if _, ok := _c.mutation.CostUnits(); !ok {
+		return &ValidationError{Name: "cost_units", err: errors.New(`ent: missing required field "SocialQuote.cost_units"`)}
 	}
 	if _, ok := _c.mutation.ExpiresAt(); !ok {
 		return &ValidationError{Name: "expires_at", err: errors.New(`ent: missing required field "SocialQuote.expires_at"`)}
@@ -588,6 +630,14 @@ func (_c *SocialQuoteCreate) createSpec() (*SocialQuote, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CostCents(); ok {
 		_spec.SetField(socialquote.FieldCostCents, field.TypeInt64, value)
 		_node.CostCents = value
+	}
+	if value, ok := _c.mutation.AmountUnits(); ok {
+		_spec.SetField(socialquote.FieldAmountUnits, field.TypeInt64, value)
+		_node.AmountUnits = value
+	}
+	if value, ok := _c.mutation.CostUnits(); ok {
+		_spec.SetField(socialquote.FieldCostUnits, field.TypeInt64, value)
+		_node.CostUnits = value
 	}
 	if value, ok := _c.mutation.ExpiresAt(); ok {
 		_spec.SetField(socialquote.FieldExpiresAt, field.TypeInt64, value)
@@ -940,6 +990,42 @@ func (u *SocialQuoteUpsert) UpdateCostCents() *SocialQuoteUpsert {
 // AddCostCents adds v to the "cost_cents" field.
 func (u *SocialQuoteUpsert) AddCostCents(v int64) *SocialQuoteUpsert {
 	u.Add(socialquote.FieldCostCents, v)
+	return u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SocialQuoteUpsert) SetAmountUnits(v int64) *SocialQuoteUpsert {
+	u.Set(socialquote.FieldAmountUnits, v)
+	return u
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SocialQuoteUpsert) UpdateAmountUnits() *SocialQuoteUpsert {
+	u.SetExcluded(socialquote.FieldAmountUnits)
+	return u
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SocialQuoteUpsert) AddAmountUnits(v int64) *SocialQuoteUpsert {
+	u.Add(socialquote.FieldAmountUnits, v)
+	return u
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *SocialQuoteUpsert) SetCostUnits(v int64) *SocialQuoteUpsert {
+	u.Set(socialquote.FieldCostUnits, v)
+	return u
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *SocialQuoteUpsert) UpdateCostUnits() *SocialQuoteUpsert {
+	u.SetExcluded(socialquote.FieldCostUnits)
+	return u
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *SocialQuoteUpsert) AddCostUnits(v int64) *SocialQuoteUpsert {
+	u.Add(socialquote.FieldCostUnits, v)
 	return u
 }
 
@@ -1364,6 +1450,48 @@ func (u *SocialQuoteUpsertOne) AddCostCents(v int64) *SocialQuoteUpsertOne {
 func (u *SocialQuoteUpsertOne) UpdateCostCents() *SocialQuoteUpsertOne {
 	return u.Update(func(s *SocialQuoteUpsert) {
 		s.UpdateCostCents()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SocialQuoteUpsertOne) SetAmountUnits(v int64) *SocialQuoteUpsertOne {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SocialQuoteUpsertOne) AddAmountUnits(v int64) *SocialQuoteUpsertOne {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SocialQuoteUpsertOne) UpdateAmountUnits() *SocialQuoteUpsertOne {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.UpdateAmountUnits()
+	})
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *SocialQuoteUpsertOne) SetCostUnits(v int64) *SocialQuoteUpsertOne {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.SetCostUnits(v)
+	})
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *SocialQuoteUpsertOne) AddCostUnits(v int64) *SocialQuoteUpsertOne {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.AddCostUnits(v)
+	})
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *SocialQuoteUpsertOne) UpdateCostUnits() *SocialQuoteUpsertOne {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.UpdateCostUnits()
 	})
 }
 
@@ -1960,6 +2088,48 @@ func (u *SocialQuoteUpsertBulk) AddCostCents(v int64) *SocialQuoteUpsertBulk {
 func (u *SocialQuoteUpsertBulk) UpdateCostCents() *SocialQuoteUpsertBulk {
 	return u.Update(func(s *SocialQuoteUpsert) {
 		s.UpdateCostCents()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SocialQuoteUpsertBulk) SetAmountUnits(v int64) *SocialQuoteUpsertBulk {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SocialQuoteUpsertBulk) AddAmountUnits(v int64) *SocialQuoteUpsertBulk {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SocialQuoteUpsertBulk) UpdateAmountUnits() *SocialQuoteUpsertBulk {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.UpdateAmountUnits()
+	})
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (u *SocialQuoteUpsertBulk) SetCostUnits(v int64) *SocialQuoteUpsertBulk {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.SetCostUnits(v)
+	})
+}
+
+// AddCostUnits adds v to the "cost_units" field.
+func (u *SocialQuoteUpsertBulk) AddCostUnits(v int64) *SocialQuoteUpsertBulk {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.AddCostUnits(v)
+	})
+}
+
+// UpdateCostUnits sets the "cost_units" field to the value that was provided on create.
+func (u *SocialQuoteUpsertBulk) UpdateCostUnits() *SocialQuoteUpsertBulk {
+	return u.Update(func(s *SocialQuoteUpsert) {
+		s.UpdateCostUnits()
 	})
 }
 

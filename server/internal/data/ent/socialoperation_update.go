@@ -125,6 +125,27 @@ func (_u *SocialOperationUpdate) SetNillableUpstreamOperationID(v *string) *Soci
 	return _u
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_u *SocialOperationUpdate) SetAmountUnits(v int64) *SocialOperationUpdate {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *SocialOperationUpdate) SetNillableAmountUnits(v *int64) *SocialOperationUpdate {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *SocialOperationUpdate) AddAmountUnits(v int64) *SocialOperationUpdate {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
 // SetSubmitStarted sets the "submit_started" field.
 func (_u *SocialOperationUpdate) SetSubmitStarted(v bool) *SocialOperationUpdate {
 	_u.mutation.SetSubmitStarted(v)
@@ -336,6 +357,12 @@ func (_u *SocialOperationUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpstreamOperationID(); ok {
 		_spec.SetField(socialoperation.FieldUpstreamOperationID, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(socialoperation.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(socialoperation.FieldAmountUnits, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.SubmitStarted(); ok {
 		_spec.SetField(socialoperation.FieldSubmitStarted, field.TypeBool, value)
 	}
@@ -480,6 +507,27 @@ func (_u *SocialOperationUpdateOne) SetNillableUpstreamOperationID(v *string) *S
 	if v != nil {
 		_u.SetUpstreamOperationID(*v)
 	}
+	return _u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (_u *SocialOperationUpdateOne) SetAmountUnits(v int64) *SocialOperationUpdateOne {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *SocialOperationUpdateOne) SetNillableAmountUnits(v *int64) *SocialOperationUpdateOne {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *SocialOperationUpdateOne) AddAmountUnits(v int64) *SocialOperationUpdateOne {
+	_u.mutation.AddAmountUnits(v)
 	return _u
 }
 
@@ -723,6 +771,12 @@ func (_u *SocialOperationUpdateOne) sqlSave(ctx context.Context) (_node *SocialO
 	}
 	if value, ok := _u.mutation.UpstreamOperationID(); ok {
 		_spec.SetField(socialoperation.FieldUpstreamOperationID, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(socialoperation.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(socialoperation.FieldAmountUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.SubmitStarted(); ok {
 		_spec.SetField(socialoperation.FieldSubmitStarted, field.TypeBool, value)

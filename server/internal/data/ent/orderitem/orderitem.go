@@ -49,6 +49,14 @@ const (
 	FieldAssignedAdminID = "assigned_admin_id"
 	// FieldSkuName holds the string denoting the sku_name field in the database.
 	FieldSkuName = "sku_name"
+	// FieldAmountUnits holds the string denoting the amount_units field in the database.
+	FieldAmountUnits = "amount_units"
+	// FieldCostUnits holds the string denoting the cost_units field in the database.
+	FieldCostUnits = "cost_units"
+	// FieldPaidUnits holds the string denoting the paid_units field in the database.
+	FieldPaidUnits = "paid_units"
+	// FieldRefundedUnits holds the string denoting the refunded_units field in the database.
+	FieldRefundedUnits = "refunded_units"
 	// FieldUnitPrice holds the string denoting the unit_price field in the database.
 	FieldUnitPrice = "unit_price"
 	// FieldQuantity holds the string denoting the quantity field in the database.
@@ -120,6 +128,10 @@ var Columns = []string{
 	FieldUpstreamSourceSnapshot,
 	FieldAssignedAdminID,
 	FieldSkuName,
+	FieldAmountUnits,
+	FieldCostUnits,
+	FieldPaidUnits,
+	FieldRefundedUnits,
 	FieldUnitPrice,
 	FieldQuantity,
 	FieldAmount,
@@ -170,6 +182,14 @@ var (
 	DefaultAssignedAdminID uint64
 	// SkuNameValidator is a validator for the "sku_name" field. It is called by the builders before save.
 	SkuNameValidator func(string) error
+	// DefaultAmountUnits holds the default value on creation for the "amount_units" field.
+	DefaultAmountUnits int64
+	// DefaultCostUnits holds the default value on creation for the "cost_units" field.
+	DefaultCostUnits int64
+	// DefaultPaidUnits holds the default value on creation for the "paid_units" field.
+	DefaultPaidUnits int64
+	// DefaultRefundedUnits holds the default value on creation for the "refunded_units" field.
+	DefaultRefundedUnits int64
 	// DefaultCost holds the default value on creation for the "cost" field.
 	DefaultCost int64
 	// DefaultGoodsType holds the default value on creation for the "goods_type" field.
@@ -290,6 +310,26 @@ func ByAssignedAdminID(opts ...sql.OrderTermOption) OrderOption {
 // BySkuName orders the results by the sku_name field.
 func BySkuName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSkuName, opts...).ToFunc()
+}
+
+// ByAmountUnits orders the results by the amount_units field.
+func ByAmountUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAmountUnits, opts...).ToFunc()
+}
+
+// ByCostUnits orders the results by the cost_units field.
+func ByCostUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCostUnits, opts...).ToFunc()
+}
+
+// ByPaidUnits orders the results by the paid_units field.
+func ByPaidUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPaidUnits, opts...).ToFunc()
+}
+
+// ByRefundedUnits orders the results by the refunded_units field.
+func ByRefundedUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRefundedUnits, opts...).ToFunc()
 }
 
 // ByUnitPrice orders the results by the unit_price field.

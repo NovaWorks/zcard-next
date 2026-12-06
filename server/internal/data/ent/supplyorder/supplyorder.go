@@ -24,6 +24,8 @@ const (
 	FieldDownstreamOrderNo = "downstream_order_no"
 	// FieldItems holds the string denoting the items field in the database.
 	FieldItems = "items"
+	// FieldAmountUnits holds the string denoting the amount_units field in the database.
+	FieldAmountUnits = "amount_units"
 	// FieldAmount holds the string denoting the amount field in the database.
 	FieldAmount = "amount"
 	// FieldStatus holds the string denoting the status field in the database.
@@ -46,6 +48,7 @@ var Columns = []string{
 	FieldAccountID,
 	FieldDownstreamOrderNo,
 	FieldItems,
+	FieldAmountUnits,
 	FieldAmount,
 	FieldStatus,
 	FieldLocalOrderID,
@@ -72,6 +75,8 @@ var (
 	UpdateDefaultUpdatedAt func() time.Time
 	// DownstreamOrderNoValidator is a validator for the "downstream_order_no" field. It is called by the builders before save.
 	DownstreamOrderNoValidator func(string) error
+	// DefaultAmountUnits holds the default value on creation for the "amount_units" field.
+	DefaultAmountUnits int64
 )
 
 // Status defines the type for the "status" enum field.
@@ -130,6 +135,11 @@ func ByAccountID(opts ...sql.OrderTermOption) OrderOption {
 // ByDownstreamOrderNo orders the results by the downstream_order_no field.
 func ByDownstreamOrderNo(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDownstreamOrderNo, opts...).ToFunc()
+}
+
+// ByAmountUnits orders the results by the amount_units field.
+func ByAmountUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAmountUnits, opts...).ToFunc()
 }
 
 // ByAmount orders the results by the amount field.

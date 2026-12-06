@@ -41,6 +41,7 @@ type SupplierAccountReply struct {
 	ApplyReason   string                 `protobuf:"bytes,14,opt,name=apply_reason,json=applyReason,proto3" json:"apply_reason,omitempty"`    // 申请理由（前台申请时填）
 	ReviewNote    string                 `protobuf:"bytes,15,opt,name=review_note,json=reviewNote,proto3" json:"review_note,omitempty"`       // 审核意见/驳回理由
 	IpWhitelist   []string               `protobuf:"bytes,16,rep,name=ip_whitelist,json=ipWhitelist,proto3" json:"ip_whitelist,omitempty"`    // IP 白名单（空=所有 IP 放行；精确 IP 或 CIDR）
+	BalanceAmount string                 `protobuf:"bytes,17,opt,name=balance_amount,json=balanceAmount,proto3" json:"balance_amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -185,6 +186,13 @@ func (x *SupplierAccountReply) GetIpWhitelist() []string {
 		return x.IpWhitelist
 	}
 	return nil
+}
+
+func (x *SupplierAccountReply) GetBalanceAmount() string {
+	if x != nil {
+		return x.BalanceAmount
+	}
+	return ""
 }
 
 type CreateSupplierAccountRequest struct {
@@ -790,6 +798,7 @@ type SupplierLedgerEntry struct {
 	Reference     string                 `protobuf:"bytes,6,opt,name=reference,proto3" json:"reference,omitempty"`
 	Remark        string                 `protobuf:"bytes,7,opt,name=remark,proto3" json:"remark,omitempty"`
 	CreatedAt     int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ExactAmount   string                 `protobuf:"bytes,9,opt,name=exact_amount,json=exactAmount,proto3" json:"exact_amount,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -878,6 +887,13 @@ func (x *SupplierLedgerEntry) GetCreatedAt() int64 {
 		return x.CreatedAt
 	}
 	return 0
+}
+
+func (x *SupplierLedgerEntry) GetExactAmount() string {
+	if x != nil {
+		return x.ExactAmount
+	}
+	return ""
 }
 
 type ListSupplierLedgerReply struct {
@@ -1640,7 +1656,7 @@ var File_admin_v1_supplier_proto protoreflect.FileDescriptor
 
 const file_admin_v1_supplier_proto_rawDesc = "" +
 	"\n" +
-	"\x17admin/v1/supplier.proto\x12\x12zcard.api.admin.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/protobuf/empty.proto\"\xf2\x03\n" +
+	"\x17admin/v1/supplier.proto\x12\x12zcard.api.admin.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/protobuf/empty.proto\"\x99\x04\n" +
 	"\x14SupplierAccountReply\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
@@ -1663,7 +1679,8 @@ const file_admin_v1_supplier_proto_rawDesc = "" +
 	"\fapply_reason\x18\x0e \x01(\tR\vapplyReason\x12\x1f\n" +
 	"\vreview_note\x18\x0f \x01(\tR\n" +
 	"reviewNote\x12!\n" +
-	"\fip_whitelist\x18\x10 \x03(\tR\vipWhitelist\"\xd2\x01\n" +
+	"\fip_whitelist\x18\x10 \x03(\tR\vipWhitelist\x12%\n" +
+	"\x0ebalance_amount\x18\x11 \x01(\tR\rbalanceAmount\"\xd2\x01\n" +
 	"\x1cCreateSupplierAccountRequest\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\x02R\x04name\x12\x1c\n" +
 	"\aapi_key\x18\x02 \x01(\tB\x03\xe0A\x02R\x06apiKey\x12\"\n" +
@@ -1708,7 +1725,7 @@ const file_admin_v1_supplier_proto_rawDesc = "" +
 	"\n" +
 	"account_id\x18\x01 \x01(\x04R\taccountId\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"\xed\x01\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"\x90\x02\n" +
 	"\x13SupplierLedgerEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
 	"\n" +
@@ -1719,7 +1736,8 @@ const file_admin_v1_supplier_proto_rawDesc = "" +
 	"\treference\x18\x06 \x01(\tR\treference\x12\x16\n" +
 	"\x06remark\x18\a \x01(\tR\x06remark\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\b \x01(\x03R\tcreatedAt\"\xa3\x01\n" +
+	"created_at\x18\b \x01(\x03R\tcreatedAt\x12!\n" +
+	"\fexact_amount\x18\t \x01(\tR\vexactAmount\"\xa3\x01\n" +
 	"\x17ListSupplierLedgerReply\x12A\n" +
 	"\aentries\x18\x01 \x03(\v2'.zcard.api.admin.v1.SupplierLedgerEntryR\aentries\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +

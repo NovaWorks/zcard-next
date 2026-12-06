@@ -162,7 +162,7 @@ func (s *AdminSupplierService) ListLedger(ctx context.Context, req *adminv1.List
 	for _, r := range rows {
 		reply.Entries = append(reply.Entries, &adminv1.SupplierLedgerEntry{
 			Id: r.ID, AccountId: r.AccountID, SupplyOrderId: r.SupplyOrderID,
-			Type: r.Type, Amount: r.Amount, Reference: r.Reference, Remark: r.Remark,
+			Type: r.Type, Amount: r.Amount, ExactAmount: money.FormatUnits(money.UnitsFromCents(r.Amount)), Reference: r.Reference, Remark: r.Remark,
 			CreatedAt: r.CreatedAt.Unix(),
 		})
 	}

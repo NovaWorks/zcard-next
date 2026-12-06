@@ -103,6 +103,27 @@ func (_u *SupplierAccountUpdate) SetNillableStatus(v *supplieraccount.Status) *S
 	return _u
 }
 
+// SetBalanceRemainder sets the "balance_remainder" field.
+func (_u *SupplierAccountUpdate) SetBalanceRemainder(v int64) *SupplierAccountUpdate {
+	_u.mutation.ResetBalanceRemainder()
+	_u.mutation.SetBalanceRemainder(v)
+	return _u
+}
+
+// SetNillableBalanceRemainder sets the "balance_remainder" field if the given value is not nil.
+func (_u *SupplierAccountUpdate) SetNillableBalanceRemainder(v *int64) *SupplierAccountUpdate {
+	if v != nil {
+		_u.SetBalanceRemainder(*v)
+	}
+	return _u
+}
+
+// AddBalanceRemainder adds value to the "balance_remainder" field.
+func (_u *SupplierAccountUpdate) AddBalanceRemainder(v int64) *SupplierAccountUpdate {
+	_u.mutation.AddBalanceRemainder(v)
+	return _u
+}
+
 // SetBalanceCache sets the "balance_cache" field.
 func (_u *SupplierAccountUpdate) SetBalanceCache(v int64) *SupplierAccountUpdate {
 	_u.mutation.ResetBalanceCache()
@@ -407,6 +428,12 @@ func (_u *SupplierAccountUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(supplieraccount.FieldStatus, field.TypeEnum, value)
 	}
+	if value, ok := _u.mutation.BalanceRemainder(); ok {
+		_spec.SetField(supplieraccount.FieldBalanceRemainder, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBalanceRemainder(); ok {
+		_spec.AddField(supplieraccount.FieldBalanceRemainder, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.BalanceCache(); ok {
 		_spec.SetField(supplieraccount.FieldBalanceCache, field.TypeInt64, value)
 	}
@@ -557,6 +584,27 @@ func (_u *SupplierAccountUpdateOne) SetNillableStatus(v *supplieraccount.Status)
 	if v != nil {
 		_u.SetStatus(*v)
 	}
+	return _u
+}
+
+// SetBalanceRemainder sets the "balance_remainder" field.
+func (_u *SupplierAccountUpdateOne) SetBalanceRemainder(v int64) *SupplierAccountUpdateOne {
+	_u.mutation.ResetBalanceRemainder()
+	_u.mutation.SetBalanceRemainder(v)
+	return _u
+}
+
+// SetNillableBalanceRemainder sets the "balance_remainder" field if the given value is not nil.
+func (_u *SupplierAccountUpdateOne) SetNillableBalanceRemainder(v *int64) *SupplierAccountUpdateOne {
+	if v != nil {
+		_u.SetBalanceRemainder(*v)
+	}
+	return _u
+}
+
+// AddBalanceRemainder adds value to the "balance_remainder" field.
+func (_u *SupplierAccountUpdateOne) AddBalanceRemainder(v int64) *SupplierAccountUpdateOne {
+	_u.mutation.AddBalanceRemainder(v)
 	return _u
 }
 
@@ -893,6 +941,12 @@ func (_u *SupplierAccountUpdateOne) sqlSave(ctx context.Context) (_node *Supplie
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(supplieraccount.FieldStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.BalanceRemainder(); ok {
+		_spec.SetField(supplieraccount.FieldBalanceRemainder, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBalanceRemainder(); ok {
+		_spec.AddField(supplieraccount.FieldBalanceRemainder, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.BalanceCache(); ok {
 		_spec.SetField(supplieraccount.FieldBalanceCache, field.TypeInt64, value)

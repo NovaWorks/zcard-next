@@ -152,3 +152,40 @@ func TestSocialGuestOnlinePaymentUsesOrderCredentialAndConfirmedFee(t *testing.T
 		t.Fatal("guest created a wallet debit")
 	}
 }
+
+func TestFiveDecimalSocialRefundsPreservePerLinkRemainders(t *testing.T) {
+	d, r, rows := seedSocialBatchRefund(t, false)
+	ctx := context.Background()
+	o := d.Client.Order.Query().OnlyX(ctx)
+	d.Client.Order.UpdateOneID(o.ID).SetTotalAmount(5).SetTotalUnits(4970).ExecX(ctx)
+	p := d.Client.Payment.Query().OnlyX(ctx)
+	d.Client.Payment.UpdateOneID(p.ID).SetAmount(5).SetAmountUnits(4970).SetFee(0).ExecX(ctx)
+	for i, u := range []int64{3960, 1010} {
+		row := rows[i]
+		d.Client.OrderItem.UpdateOneID(row.OrderItemID).SetAmount((u + 999) / 1000).SetAmountUnits(u).SetPaidAmount((u + 999) / 1000).SetPaidUnits(u).ExecX(ctx)
+		d.Client.SocialTask.UpdateOneID(row.ID).SetRetailPaidAmount((u + 999) / 1000).SetRetailPaidUnits(u).SetChargedAmount(4).SetChargedUnits(3600).SetRefundedAmount(4).SetRefundedUnits(3600).ExecX(ctx)
+	}
+	d.Client.SocialTask.UpdateOneID(rows[0].ID).SetRefundedAmount(2).SetRefundedUnits(1800).SetSettlementState("partially_refunded").ExecX(ctx)
+	for i := 0; i < 2; i++ {
+		if _, e := r.RefundSocial(ctx, rows[0].ID); e != nil {
+			t.Fatal(e)
+		}
+	}
+	account := d.Client.WalletAccount.Query().OnlyX(ctx)
+	if account.Available*1000+account.AvailableRemainder != 1980 {
+		t.Fatal("partial refund", account)
+	}
+	if _, e := r.RefundSocial(ctx, rows[1].ID); e != nil {
+		t.Fatal(e)
+	}
+	d.Client.SocialTask.UpdateOneID(rows[0].ID).SetRefundedAmount(4).SetRefundedUnits(3600).SetSettlementState("refunded").ExecX(ctx)
+	for i := 0; i < 2; i++ {
+		if _, e := r.RefundSocial(ctx, rows[0].ID); e != nil {
+			t.Fatal(e)
+		}
+	}
+	account = d.Client.WalletAccount.Query().OnlyX(ctx)
+	if account.Available*1000+account.AvailableRemainder != 4970 || d.Client.RefundOrder.Query().CountX(ctx) != 3 || d.Client.Order.GetX(ctx, o.ID).Status != "refunded" {
+		t.Fatal("full precise refund", account)
+	}
+}

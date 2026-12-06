@@ -3,7 +3,7 @@
 
 openapi: 3.0.3
 info:
-    title: "ZCard API"
+    title: ""
     version: 0.0.1
 paths:
     /api/supply/categories:
@@ -8168,6 +8168,14 @@ components:
                     type: boolean
                 expiryReason:
                     type: string
+                totalAmount:
+                    type: string
+                costAmount:
+                    type: string
+                paidTotalAmount:
+                    type: string
+                refundedAmount:
+                    type: string
             description: AdminOrder 管理面订单（含成本；StripCostPrice 由 service 判权限）。
         zcard.api.admin.v1.AdminOrderItem:
             type: object
@@ -8238,6 +8246,14 @@ components:
                 upstreamProductCode:
                     type: string
                 upstreamUrl:
+                    type: string
+                amount:
+                    type: string
+                costAmount:
+                    type: string
+                paidAmount:
+                    type: string
+                refundedAmount:
                     type: string
         zcard.api.admin.v1.AdminProduct:
             type: object
@@ -8454,6 +8470,8 @@ components:
                 seq:
                     type: integer
                     format: int32
+                amount:
+                    type: string
         zcard.api.admin.v1.ApplyUpdateRequest:
             type: object
             properties:
@@ -8536,6 +8554,12 @@ components:
                 lockedCents:
                     type: string
                 totalCents:
+                    type: string
+                availableAmount:
+                    type: string
+                lockedAmount:
+                    type: string
+                totalAmount:
                     type: string
         zcard.api.admin.v1.BalanceReply:
             type: object
@@ -12334,6 +12358,8 @@ components:
                     type: string
                 operatorId:
                     type: string
+                amount:
+                    type: string
             description: RefundOrder 退款单。
         zcard.api.admin.v1.RejectReviewRequest:
             required:
@@ -12951,6 +12977,8 @@ components:
                     type: array
                     items:
                         type: string
+                balanceAmount:
+                    type: string
         zcard.api.admin.v1.SupplierCallback:
             type: object
             properties:
@@ -12993,6 +13021,8 @@ components:
                 remark:
                     type: string
                 createdAt:
+                    type: string
+                exactAmount:
                     type: string
         zcard.api.admin.v1.SupplierPriceItem:
             type: object
@@ -14190,6 +14220,12 @@ components:
                     type: string
                 displayReference:
                     type: string
+                amount:
+                    type: string
+                balanceBefore:
+                    type: string
+                balanceAfter:
+                    type: string
         zcard.api.admin.v1.WithdrawalItem:
             type: object
             properties:
@@ -14246,6 +14282,13 @@ components:
                 totalCents:
                     type: string
                 points:
+                    type: string
+                availableAmount:
+                    type: string
+                    description: Authoritative decimal major units; legacy *_cents remain cent projections.
+                lockedAmount:
+                    type: string
+                totalAmount:
                     type: string
         zcard.api.storefront.v1.CancelMyOrderRequest:
             required:
@@ -14405,6 +14448,9 @@ components:
                     type: string
                 expiresAt:
                     type: string
+                totalAmount:
+                    type: string
+                    description: Authoritative decimal major units; legacy *_cents remain cent projections.
         zcard.api.storefront.v1.CreateOrderRequest:
             required:
                 - items
@@ -14715,6 +14761,13 @@ components:
                     type: string
                 paidFeeCents:
                     type: string
+                totalAmount:
+                    type: string
+                    description: Authoritative decimal major units; legacy *_cents remain cent projections.
+                paidTotalAmount:
+                    type: string
+                refundedAmount:
+                    type: string
         zcard.api.storefront.v1.GetPostReply:
             type: object
             properties:
@@ -14749,6 +14802,8 @@ components:
                 createdAt:
                     type: string
                 expiresAt:
+                    type: string
+                totalAmount:
                     type: string
         zcard.api.storefront.v1.InviteBenefitReply:
             type: object
@@ -15308,6 +15363,8 @@ components:
                 manualPendingCount:
                     type: integer
                     format: int32
+                totalAmount:
+                    type: string
             description: MyOrderItem 我的订单行（金额/状态/时间；卡密取回走 GetOrder）。
         zcard.api.storefront.v1.MyWithdrawalItem:
             type: object
@@ -15445,6 +15502,13 @@ components:
                     format: int32
                 unitPriceCents:
                     type: string
+                amount:
+                    type: string
+                    description: Authoritative decimal major units; legacy *_cents remain cent projections.
+                paidAmount:
+                    type: string
+                refundedAmount:
+                    type: string
         zcard.api.storefront.v1.OrderReviewState:
             type: object
             properties:
@@ -15515,6 +15579,13 @@ components:
                 chargedPrecision:
                     type: integer
                     format: int32
+                baseAmount:
+                    type: string
+                    description: Authoritative decimal major units; legacy *_cents remain cent projections.
+                feeAmount:
+                    type: string
+                totalAmount:
+                    type: string
         zcard.api.storefront.v1.PaymentQuoteRequest:
             type: object
             properties:
@@ -16103,6 +16174,11 @@ components:
                     type: string
                 operationRequestId:
                     type: string
+                paidAmount:
+                    type: string
+                    description: Authoritative decimal major units; legacy *_cents remain cent projections.
+                refundedAmount:
+                    type: string
         zcard.api.storefront.v1.SocialRetailQuoteReply:
             type: object
             properties:
@@ -16119,6 +16195,9 @@ components:
                 calculatedAmount:
                     type: string
                     description: Retail calculation in major units before cent settlement, when available.
+                payableAmount:
+                    type: string
+                    description: Authoritative decimal major units; legacy *_cents remain cent projections.
         zcard.api.storefront.v1.SocialRetailQuoteRequest:
             type: object
             properties:
@@ -16132,6 +16211,9 @@ components:
                         type: string
                 pageSlug:
                     type: string
+                settlementPrecision:
+                    type: integer
+                    format: int32
         zcard.api.storefront.v1.StoreBanner:
             type: object
             properties:
@@ -16264,6 +16346,8 @@ components:
                     type: array
                     items:
                         type: string
+                balanceAmount:
+                    type: string
         zcard.api.storefront.v1.SupplierCredentialsReply:
             type: object
             properties:
@@ -16350,6 +16434,11 @@ components:
                 createdAt:
                     type: string
                 displayReference:
+                    type: string
+                amount:
+                    type: string
+                    description: Authoritative decimal major units; legacy *_cents remain cent projections.
+                balanceAfter:
                     type: string
         zcard.api.storefront.v1.UnreadCountReply:
             type: object

@@ -29,6 +29,8 @@ const (
 	FieldStatus = "status"
 	// FieldUpstreamOperationID holds the string denoting the upstream_operation_id field in the database.
 	FieldUpstreamOperationID = "upstream_operation_id"
+	// FieldAmountUnits holds the string denoting the amount_units field in the database.
+	FieldAmountUnits = "amount_units"
 	// FieldSubmitStarted holds the string denoting the submit_started field in the database.
 	FieldSubmitStarted = "submit_started"
 	// FieldAmountCents holds the string denoting the amount_cents field in the database.
@@ -58,6 +60,7 @@ var Columns = []string{
 	FieldAction,
 	FieldStatus,
 	FieldUpstreamOperationID,
+	FieldAmountUnits,
 	FieldSubmitStarted,
 	FieldAmountCents,
 	FieldReference,
@@ -94,6 +97,8 @@ var (
 	DefaultStatus string
 	// DefaultUpstreamOperationID holds the default value on creation for the "upstream_operation_id" field.
 	DefaultUpstreamOperationID string
+	// DefaultAmountUnits holds the default value on creation for the "amount_units" field.
+	DefaultAmountUnits int64
 	// DefaultSubmitStarted holds the default value on creation for the "submit_started" field.
 	DefaultSubmitStarted bool
 	// DefaultAmountCents holds the default value on creation for the "amount_cents" field.
@@ -158,6 +163,11 @@ func ByStatus(opts ...sql.OrderTermOption) OrderOption {
 // ByUpstreamOperationID orders the results by the upstream_operation_id field.
 func ByUpstreamOperationID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpstreamOperationID, opts...).ToFunc()
+}
+
+// ByAmountUnits orders the results by the amount_units field.
+func ByAmountUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAmountUnits, opts...).ToFunc()
 }
 
 // BySubmitStarted orders the results by the submit_started field.

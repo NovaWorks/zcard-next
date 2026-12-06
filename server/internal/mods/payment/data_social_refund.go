@@ -33,6 +33,10 @@ func (r *PaymentRepoImpl) RefundSocial(ctx context.Context, taskID string) (refu
 		if e != nil {
 			return e
 		}
+		if o.TotalUnits > 0 {
+			refundID, e = r.refundSocialUnits(ctx, row, o)
+			return e
+		}
 		items, e := c.OrderItem.Query().Where(orderitem.OrderID(o.ID)).All(ctx)
 		if e != nil {
 			return e

@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -209,13 +209,13 @@ func (_u *PaymentUpdate) ClearGatewayOrderRef() *PaymentUpdate {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (_u *PaymentUpdate) SetGatewayContext(v json.RawMessage) *PaymentUpdate {
+func (_u *PaymentUpdate) SetGatewayContext(v jsontext.Value) *PaymentUpdate {
 	_u.mutation.SetGatewayContext(v)
 	return _u
 }
 
 // AppendGatewayContext appends value to the "gateway_context" field.
-func (_u *PaymentUpdate) AppendGatewayContext(v json.RawMessage) *PaymentUpdate {
+func (_u *PaymentUpdate) AppendGatewayContext(v jsontext.Value) *PaymentUpdate {
 	_u.mutation.AppendGatewayContext(v)
 	return _u
 }
@@ -264,6 +264,27 @@ func (_u *PaymentUpdate) SetNillableAmount(v *int64) *PaymentUpdate {
 // AddAmount adds value to the "amount" field.
 func (_u *PaymentUpdate) AddAmount(v int64) *PaymentUpdate {
 	_u.mutation.AddAmount(v)
+	return _u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (_u *PaymentUpdate) SetAmountUnits(v int64) *PaymentUpdate {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *PaymentUpdate) SetNillableAmountUnits(v *int64) *PaymentUpdate {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *PaymentUpdate) AddAmountUnits(v int64) *PaymentUpdate {
+	_u.mutation.AddAmountUnits(v)
 	return _u
 }
 
@@ -393,13 +414,13 @@ func (_u *PaymentUpdate) AddFee(v int64) *PaymentUpdate {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (_u *PaymentUpdate) SetPricingSnapshot(v json.RawMessage) *PaymentUpdate {
+func (_u *PaymentUpdate) SetPricingSnapshot(v jsontext.Value) *PaymentUpdate {
 	_u.mutation.SetPricingSnapshot(v)
 	return _u
 }
 
 // AppendPricingSnapshot appends value to the "pricing_snapshot" field.
-func (_u *PaymentUpdate) AppendPricingSnapshot(v json.RawMessage) *PaymentUpdate {
+func (_u *PaymentUpdate) AppendPricingSnapshot(v jsontext.Value) *PaymentUpdate {
 	_u.mutation.AppendPricingSnapshot(v)
 	return _u
 }
@@ -445,13 +466,13 @@ func (_u *PaymentUpdate) ClearPaidAt() *PaymentUpdate {
 }
 
 // SetRaw sets the "raw" field.
-func (_u *PaymentUpdate) SetRaw(v json.RawMessage) *PaymentUpdate {
+func (_u *PaymentUpdate) SetRaw(v jsontext.Value) *PaymentUpdate {
 	_u.mutation.SetRaw(v)
 	return _u
 }
 
 // AppendRaw appends value to the "raw" field.
-func (_u *PaymentUpdate) AppendRaw(v json.RawMessage) *PaymentUpdate {
+func (_u *PaymentUpdate) AppendRaw(v jsontext.Value) *PaymentUpdate {
 	_u.mutation.AppendRaw(v)
 	return _u
 }
@@ -658,6 +679,12 @@ func (_u *PaymentUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedAmount(); ok {
 		_spec.AddField(payment.FieldAmount, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(payment.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(payment.FieldAmountUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.ChargedAmount(); ok {
 		_spec.SetField(payment.FieldChargedAmount, field.TypeInt64, value)
@@ -959,13 +986,13 @@ func (_u *PaymentUpdateOne) ClearGatewayOrderRef() *PaymentUpdateOne {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (_u *PaymentUpdateOne) SetGatewayContext(v json.RawMessage) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) SetGatewayContext(v jsontext.Value) *PaymentUpdateOne {
 	_u.mutation.SetGatewayContext(v)
 	return _u
 }
 
 // AppendGatewayContext appends value to the "gateway_context" field.
-func (_u *PaymentUpdateOne) AppendGatewayContext(v json.RawMessage) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) AppendGatewayContext(v jsontext.Value) *PaymentUpdateOne {
 	_u.mutation.AppendGatewayContext(v)
 	return _u
 }
@@ -1014,6 +1041,27 @@ func (_u *PaymentUpdateOne) SetNillableAmount(v *int64) *PaymentUpdateOne {
 // AddAmount adds value to the "amount" field.
 func (_u *PaymentUpdateOne) AddAmount(v int64) *PaymentUpdateOne {
 	_u.mutation.AddAmount(v)
+	return _u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (_u *PaymentUpdateOne) SetAmountUnits(v int64) *PaymentUpdateOne {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *PaymentUpdateOne) SetNillableAmountUnits(v *int64) *PaymentUpdateOne {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *PaymentUpdateOne) AddAmountUnits(v int64) *PaymentUpdateOne {
+	_u.mutation.AddAmountUnits(v)
 	return _u
 }
 
@@ -1143,13 +1191,13 @@ func (_u *PaymentUpdateOne) AddFee(v int64) *PaymentUpdateOne {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (_u *PaymentUpdateOne) SetPricingSnapshot(v json.RawMessage) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) SetPricingSnapshot(v jsontext.Value) *PaymentUpdateOne {
 	_u.mutation.SetPricingSnapshot(v)
 	return _u
 }
 
 // AppendPricingSnapshot appends value to the "pricing_snapshot" field.
-func (_u *PaymentUpdateOne) AppendPricingSnapshot(v json.RawMessage) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) AppendPricingSnapshot(v jsontext.Value) *PaymentUpdateOne {
 	_u.mutation.AppendPricingSnapshot(v)
 	return _u
 }
@@ -1195,13 +1243,13 @@ func (_u *PaymentUpdateOne) ClearPaidAt() *PaymentUpdateOne {
 }
 
 // SetRaw sets the "raw" field.
-func (_u *PaymentUpdateOne) SetRaw(v json.RawMessage) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) SetRaw(v jsontext.Value) *PaymentUpdateOne {
 	_u.mutation.SetRaw(v)
 	return _u
 }
 
 // AppendRaw appends value to the "raw" field.
-func (_u *PaymentUpdateOne) AppendRaw(v json.RawMessage) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) AppendRaw(v jsontext.Value) *PaymentUpdateOne {
 	_u.mutation.AppendRaw(v)
 	return _u
 }
@@ -1438,6 +1486,12 @@ func (_u *PaymentUpdateOne) sqlSave(ctx context.Context) (_node *Payment, err er
 	}
 	if value, ok := _u.mutation.AddedAmount(); ok {
 		_spec.AddField(payment.FieldAmount, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(payment.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(payment.FieldAmountUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.ChargedAmount(); ok {
 		_spec.SetField(payment.FieldChargedAmount, field.TypeInt64, value)

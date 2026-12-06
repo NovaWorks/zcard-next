@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"sync"
@@ -37187,6 +37187,10 @@ type OrderMutation struct {
 	shipping_status           *string
 	shipping_address          *map[string]string
 	request_hash              *string
+	total_units               *int64
+	addtotal_units            *int64
+	cost_units                *int64
+	addcost_units             *int64
 	total_amount              *int64
 	addtotal_amount           *int64
 	cost                      *int64
@@ -38232,6 +38236,118 @@ func (m *OrderMutation) OldRequestHash(ctx context.Context) (v string, err error
 // ResetRequestHash resets all changes to the "request_hash" field.
 func (m *OrderMutation) ResetRequestHash() {
 	m.request_hash = nil
+}
+
+// SetTotalUnits sets the "total_units" field.
+func (m *OrderMutation) SetTotalUnits(i int64) {
+	m.total_units = &i
+	m.addtotal_units = nil
+}
+
+// TotalUnits returns the value of the "total_units" field in the mutation.
+func (m *OrderMutation) TotalUnits() (r int64, exists bool) {
+	v := m.total_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTotalUnits returns the old "total_units" field's value of the Order entity.
+// If the Order object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrderMutation) OldTotalUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTotalUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTotalUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTotalUnits: %w", err)
+	}
+	return oldValue.TotalUnits, nil
+}
+
+// AddTotalUnits adds i to the "total_units" field.
+func (m *OrderMutation) AddTotalUnits(i int64) {
+	if m.addtotal_units != nil {
+		*m.addtotal_units += i
+	} else {
+		m.addtotal_units = &i
+	}
+}
+
+// AddedTotalUnits returns the value that was added to the "total_units" field in this mutation.
+func (m *OrderMutation) AddedTotalUnits() (r int64, exists bool) {
+	v := m.addtotal_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetTotalUnits resets all changes to the "total_units" field.
+func (m *OrderMutation) ResetTotalUnits() {
+	m.total_units = nil
+	m.addtotal_units = nil
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (m *OrderMutation) SetCostUnits(i int64) {
+	m.cost_units = &i
+	m.addcost_units = nil
+}
+
+// CostUnits returns the value of the "cost_units" field in the mutation.
+func (m *OrderMutation) CostUnits() (r int64, exists bool) {
+	v := m.cost_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCostUnits returns the old "cost_units" field's value of the Order entity.
+// If the Order object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrderMutation) OldCostUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCostUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCostUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCostUnits: %w", err)
+	}
+	return oldValue.CostUnits, nil
+}
+
+// AddCostUnits adds i to the "cost_units" field.
+func (m *OrderMutation) AddCostUnits(i int64) {
+	if m.addcost_units != nil {
+		*m.addcost_units += i
+	} else {
+		m.addcost_units = &i
+	}
+}
+
+// AddedCostUnits returns the value that was added to the "cost_units" field in this mutation.
+func (m *OrderMutation) AddedCostUnits() (r int64, exists bool) {
+	v := m.addcost_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCostUnits resets all changes to the "cost_units" field.
+func (m *OrderMutation) ResetCostUnits() {
+	m.cost_units = nil
+	m.addcost_units = nil
 }
 
 // SetTotalAmount sets the "total_amount" field.
@@ -40008,7 +40124,7 @@ func (m *OrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OrderMutation) Fields() []string {
-	fields := make([]string, 0, 45)
+	fields := make([]string, 0, 47)
 	if m.created_at != nil {
 		fields = append(fields, order.FieldCreatedAt)
 	}
@@ -40065,6 +40181,12 @@ func (m *OrderMutation) Fields() []string {
 	}
 	if m.request_hash != nil {
 		fields = append(fields, order.FieldRequestHash)
+	}
+	if m.total_units != nil {
+		fields = append(fields, order.FieldTotalUnits)
+	}
+	if m.cost_units != nil {
+		fields = append(fields, order.FieldCostUnits)
 	}
 	if m.total_amount != nil {
 		fields = append(fields, order.FieldTotalAmount)
@@ -40190,6 +40312,10 @@ func (m *OrderMutation) Field(name string) (ent.Value, bool) {
 		return m.ShippingAddress()
 	case order.FieldRequestHash:
 		return m.RequestHash()
+	case order.FieldTotalUnits:
+		return m.TotalUnits()
+	case order.FieldCostUnits:
+		return m.CostUnits()
 	case order.FieldTotalAmount:
 		return m.TotalAmount()
 	case order.FieldCost:
@@ -40289,6 +40415,10 @@ func (m *OrderMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldShippingAddress(ctx)
 	case order.FieldRequestHash:
 		return m.OldRequestHash(ctx)
+	case order.FieldTotalUnits:
+		return m.OldTotalUnits(ctx)
+	case order.FieldCostUnits:
+		return m.OldCostUnits(ctx)
 	case order.FieldTotalAmount:
 		return m.OldTotalAmount(ctx)
 	case order.FieldCost:
@@ -40482,6 +40612,20 @@ func (m *OrderMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRequestHash(v)
+		return nil
+	case order.FieldTotalUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTotalUnits(v)
+		return nil
+	case order.FieldCostUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCostUnits(v)
 		return nil
 	case order.FieldTotalAmount:
 		v, ok := value.(int64)
@@ -40691,6 +40835,12 @@ func (m *OrderMutation) AddedFields() []string {
 	if m.addshipping_amount != nil {
 		fields = append(fields, order.FieldShippingAmount)
 	}
+	if m.addtotal_units != nil {
+		fields = append(fields, order.FieldTotalUnits)
+	}
+	if m.addcost_units != nil {
+		fields = append(fields, order.FieldCostUnits)
+	}
 	if m.addtotal_amount != nil {
 		fields = append(fields, order.FieldTotalAmount)
 	}
@@ -40741,6 +40891,10 @@ func (m *OrderMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedCommerceVersion()
 	case order.FieldShippingAmount:
 		return m.AddedShippingAmount()
+	case order.FieldTotalUnits:
+		return m.AddedTotalUnits()
+	case order.FieldCostUnits:
+		return m.AddedCostUnits()
 	case order.FieldTotalAmount:
 		return m.AddedTotalAmount()
 	case order.FieldCost:
@@ -40811,6 +40965,20 @@ func (m *OrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddShippingAmount(v)
+		return nil
+	case order.FieldTotalUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddTotalUnits(v)
+		return nil
+	case order.FieldCostUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCostUnits(v)
 		return nil
 	case order.FieldTotalAmount:
 		v, ok := value.(int64)
@@ -41131,6 +41299,12 @@ func (m *OrderMutation) ResetField(name string) error {
 	case order.FieldRequestHash:
 		m.ResetRequestHash()
 		return nil
+	case order.FieldTotalUnits:
+		m.ResetTotalUnits()
+		return nil
+	case order.FieldCostUnits:
+		m.ResetCostUnits()
+		return nil
 	case order.FieldTotalAmount:
 		m.ResetTotalAmount()
 		return nil
@@ -41430,27 +41604,29 @@ func (m *OrderMutation) ResetEdge(name string) error {
 // OrderAmountLineMutation represents an operation that mutates the OrderAmountLine nodes in the graph.
 type OrderAmountLineMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *uint64
-	item_id       *uint64
-	additem_id    *int64
-	_type         *orderamountline.Type
-	amount        *int64
-	addamount     *int64
-	source_type   *string
-	source_id     *uint64
-	addsource_id  *int64
-	seq           *int32
-	addseq        *int32
-	meta          *map[string]interface{}
-	created_at    *time.Time
-	clearedFields map[string]struct{}
-	_order        *uint64
-	cleared_order bool
-	done          bool
-	oldValue      func(context.Context) (*OrderAmountLine, error)
-	predicates    []predicate.OrderAmountLine
+	op              Op
+	typ             string
+	id              *uint64
+	item_id         *uint64
+	additem_id      *int64
+	_type           *orderamountline.Type
+	amount_units    *int64
+	addamount_units *int64
+	amount          *int64
+	addamount       *int64
+	source_type     *string
+	source_id       *uint64
+	addsource_id    *int64
+	seq             *int32
+	addseq          *int32
+	meta            *map[string]interface{}
+	created_at      *time.Time
+	clearedFields   map[string]struct{}
+	_order          *uint64
+	cleared_order   bool
+	done            bool
+	oldValue        func(context.Context) (*OrderAmountLine, error)
+	predicates      []predicate.OrderAmountLine
 }
 
 var _ ent.Mutation = (*OrderAmountLineMutation)(nil)
@@ -41697,6 +41873,62 @@ func (m *OrderAmountLineMutation) OldType(ctx context.Context) (v orderamountlin
 // ResetType resets all changes to the "type" field.
 func (m *OrderAmountLineMutation) ResetType() {
 	m._type = nil
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (m *OrderAmountLineMutation) SetAmountUnits(i int64) {
+	m.amount_units = &i
+	m.addamount_units = nil
+}
+
+// AmountUnits returns the value of the "amount_units" field in the mutation.
+func (m *OrderAmountLineMutation) AmountUnits() (r int64, exists bool) {
+	v := m.amount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountUnits returns the old "amount_units" field's value of the OrderAmountLine entity.
+// If the OrderAmountLine object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrderAmountLineMutation) OldAmountUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountUnits: %w", err)
+	}
+	return oldValue.AmountUnits, nil
+}
+
+// AddAmountUnits adds i to the "amount_units" field.
+func (m *OrderAmountLineMutation) AddAmountUnits(i int64) {
+	if m.addamount_units != nil {
+		*m.addamount_units += i
+	} else {
+		m.addamount_units = &i
+	}
+}
+
+// AddedAmountUnits returns the value that was added to the "amount_units" field in this mutation.
+func (m *OrderAmountLineMutation) AddedAmountUnits() (r int64, exists bool) {
+	v := m.addamount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountUnits resets all changes to the "amount_units" field.
+func (m *OrderAmountLineMutation) ResetAmountUnits() {
+	m.amount_units = nil
+	m.addamount_units = nil
 }
 
 // SetAmount sets the "amount" field.
@@ -42076,7 +42308,7 @@ func (m *OrderAmountLineMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OrderAmountLineMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 10)
 	if m._order != nil {
 		fields = append(fields, orderamountline.FieldOrderID)
 	}
@@ -42085,6 +42317,9 @@ func (m *OrderAmountLineMutation) Fields() []string {
 	}
 	if m._type != nil {
 		fields = append(fields, orderamountline.FieldType)
+	}
+	if m.amount_units != nil {
+		fields = append(fields, orderamountline.FieldAmountUnits)
 	}
 	if m.amount != nil {
 		fields = append(fields, orderamountline.FieldAmount)
@@ -42118,6 +42353,8 @@ func (m *OrderAmountLineMutation) Field(name string) (ent.Value, bool) {
 		return m.ItemID()
 	case orderamountline.FieldType:
 		return m.GetType()
+	case orderamountline.FieldAmountUnits:
+		return m.AmountUnits()
 	case orderamountline.FieldAmount:
 		return m.Amount()
 	case orderamountline.FieldSourceType:
@@ -42145,6 +42382,8 @@ func (m *OrderAmountLineMutation) OldField(ctx context.Context, name string) (en
 		return m.OldItemID(ctx)
 	case orderamountline.FieldType:
 		return m.OldType(ctx)
+	case orderamountline.FieldAmountUnits:
+		return m.OldAmountUnits(ctx)
 	case orderamountline.FieldAmount:
 		return m.OldAmount(ctx)
 	case orderamountline.FieldSourceType:
@@ -42186,6 +42425,13 @@ func (m *OrderAmountLineMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetType(v)
+		return nil
+	case orderamountline.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountUnits(v)
 		return nil
 	case orderamountline.FieldAmount:
 		v, ok := value.(int64)
@@ -42240,6 +42486,9 @@ func (m *OrderAmountLineMutation) AddedFields() []string {
 	if m.additem_id != nil {
 		fields = append(fields, orderamountline.FieldItemID)
 	}
+	if m.addamount_units != nil {
+		fields = append(fields, orderamountline.FieldAmountUnits)
+	}
 	if m.addamount != nil {
 		fields = append(fields, orderamountline.FieldAmount)
 	}
@@ -42259,6 +42508,8 @@ func (m *OrderAmountLineMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case orderamountline.FieldItemID:
 		return m.AddedItemID()
+	case orderamountline.FieldAmountUnits:
+		return m.AddedAmountUnits()
 	case orderamountline.FieldAmount:
 		return m.AddedAmount()
 	case orderamountline.FieldSourceID:
@@ -42280,6 +42531,13 @@ func (m *OrderAmountLineMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddItemID(v)
+		return nil
+	case orderamountline.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountUnits(v)
 		return nil
 	case orderamountline.FieldAmount:
 		v, ok := value.(int64)
@@ -42364,6 +42622,9 @@ func (m *OrderAmountLineMutation) ResetField(name string) error {
 		return nil
 	case orderamountline.FieldType:
 		m.ResetType()
+		return nil
+	case orderamountline.FieldAmountUnits:
+		m.ResetAmountUnits()
 		return nil
 	case orderamountline.FieldAmount:
 		m.ResetAmount()
@@ -43823,6 +44084,14 @@ type OrderItemMutation struct {
 	assigned_admin_id        *uint64
 	addassigned_admin_id     *int64
 	sku_name                 *string
+	amount_units             *int64
+	addamount_units          *int64
+	cost_units               *int64
+	addcost_units            *int64
+	paid_units               *int64
+	addpaid_units            *int64
+	refunded_units           *int64
+	addrefunded_units        *int64
 	unit_price               *int64
 	addunit_price            *int64
 	quantity                 *int32
@@ -44778,6 +45047,230 @@ func (m *OrderItemMutation) SkuNameCleared() bool {
 func (m *OrderItemMutation) ResetSkuName() {
 	m.sku_name = nil
 	delete(m.clearedFields, orderitem.FieldSkuName)
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (m *OrderItemMutation) SetAmountUnits(i int64) {
+	m.amount_units = &i
+	m.addamount_units = nil
+}
+
+// AmountUnits returns the value of the "amount_units" field in the mutation.
+func (m *OrderItemMutation) AmountUnits() (r int64, exists bool) {
+	v := m.amount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountUnits returns the old "amount_units" field's value of the OrderItem entity.
+// If the OrderItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrderItemMutation) OldAmountUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountUnits: %w", err)
+	}
+	return oldValue.AmountUnits, nil
+}
+
+// AddAmountUnits adds i to the "amount_units" field.
+func (m *OrderItemMutation) AddAmountUnits(i int64) {
+	if m.addamount_units != nil {
+		*m.addamount_units += i
+	} else {
+		m.addamount_units = &i
+	}
+}
+
+// AddedAmountUnits returns the value that was added to the "amount_units" field in this mutation.
+func (m *OrderItemMutation) AddedAmountUnits() (r int64, exists bool) {
+	v := m.addamount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountUnits resets all changes to the "amount_units" field.
+func (m *OrderItemMutation) ResetAmountUnits() {
+	m.amount_units = nil
+	m.addamount_units = nil
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (m *OrderItemMutation) SetCostUnits(i int64) {
+	m.cost_units = &i
+	m.addcost_units = nil
+}
+
+// CostUnits returns the value of the "cost_units" field in the mutation.
+func (m *OrderItemMutation) CostUnits() (r int64, exists bool) {
+	v := m.cost_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCostUnits returns the old "cost_units" field's value of the OrderItem entity.
+// If the OrderItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrderItemMutation) OldCostUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCostUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCostUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCostUnits: %w", err)
+	}
+	return oldValue.CostUnits, nil
+}
+
+// AddCostUnits adds i to the "cost_units" field.
+func (m *OrderItemMutation) AddCostUnits(i int64) {
+	if m.addcost_units != nil {
+		*m.addcost_units += i
+	} else {
+		m.addcost_units = &i
+	}
+}
+
+// AddedCostUnits returns the value that was added to the "cost_units" field in this mutation.
+func (m *OrderItemMutation) AddedCostUnits() (r int64, exists bool) {
+	v := m.addcost_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCostUnits resets all changes to the "cost_units" field.
+func (m *OrderItemMutation) ResetCostUnits() {
+	m.cost_units = nil
+	m.addcost_units = nil
+}
+
+// SetPaidUnits sets the "paid_units" field.
+func (m *OrderItemMutation) SetPaidUnits(i int64) {
+	m.paid_units = &i
+	m.addpaid_units = nil
+}
+
+// PaidUnits returns the value of the "paid_units" field in the mutation.
+func (m *OrderItemMutation) PaidUnits() (r int64, exists bool) {
+	v := m.paid_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPaidUnits returns the old "paid_units" field's value of the OrderItem entity.
+// If the OrderItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrderItemMutation) OldPaidUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPaidUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPaidUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPaidUnits: %w", err)
+	}
+	return oldValue.PaidUnits, nil
+}
+
+// AddPaidUnits adds i to the "paid_units" field.
+func (m *OrderItemMutation) AddPaidUnits(i int64) {
+	if m.addpaid_units != nil {
+		*m.addpaid_units += i
+	} else {
+		m.addpaid_units = &i
+	}
+}
+
+// AddedPaidUnits returns the value that was added to the "paid_units" field in this mutation.
+func (m *OrderItemMutation) AddedPaidUnits() (r int64, exists bool) {
+	v := m.addpaid_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPaidUnits resets all changes to the "paid_units" field.
+func (m *OrderItemMutation) ResetPaidUnits() {
+	m.paid_units = nil
+	m.addpaid_units = nil
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (m *OrderItemMutation) SetRefundedUnits(i int64) {
+	m.refunded_units = &i
+	m.addrefunded_units = nil
+}
+
+// RefundedUnits returns the value of the "refunded_units" field in the mutation.
+func (m *OrderItemMutation) RefundedUnits() (r int64, exists bool) {
+	v := m.refunded_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefundedUnits returns the old "refunded_units" field's value of the OrderItem entity.
+// If the OrderItem object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrderItemMutation) OldRefundedUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefundedUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefundedUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefundedUnits: %w", err)
+	}
+	return oldValue.RefundedUnits, nil
+}
+
+// AddRefundedUnits adds i to the "refunded_units" field.
+func (m *OrderItemMutation) AddRefundedUnits(i int64) {
+	if m.addrefunded_units != nil {
+		*m.addrefunded_units += i
+	} else {
+		m.addrefunded_units = &i
+	}
+}
+
+// AddedRefundedUnits returns the value that was added to the "refunded_units" field in this mutation.
+func (m *OrderItemMutation) AddedRefundedUnits() (r int64, exists bool) {
+	v := m.addrefunded_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRefundedUnits resets all changes to the "refunded_units" field.
+func (m *OrderItemMutation) ResetRefundedUnits() {
+	m.refunded_units = nil
+	m.addrefunded_units = nil
 }
 
 // SetUnitPrice sets the "unit_price" field.
@@ -45825,7 +46318,7 @@ func (m *OrderItemMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OrderItemMutation) Fields() []string {
-	fields := make([]string, 0, 36)
+	fields := make([]string, 0, 40)
 	if m.created_at != nil {
 		fields = append(fields, orderitem.FieldCreatedAt)
 	}
@@ -45876,6 +46369,18 @@ func (m *OrderItemMutation) Fields() []string {
 	}
 	if m.sku_name != nil {
 		fields = append(fields, orderitem.FieldSkuName)
+	}
+	if m.amount_units != nil {
+		fields = append(fields, orderitem.FieldAmountUnits)
+	}
+	if m.cost_units != nil {
+		fields = append(fields, orderitem.FieldCostUnits)
+	}
+	if m.paid_units != nil {
+		fields = append(fields, orderitem.FieldPaidUnits)
+	}
+	if m.refunded_units != nil {
+		fields = append(fields, orderitem.FieldRefundedUnits)
 	}
 	if m.unit_price != nil {
 		fields = append(fields, orderitem.FieldUnitPrice)
@@ -45976,6 +46481,14 @@ func (m *OrderItemMutation) Field(name string) (ent.Value, bool) {
 		return m.AssignedAdminID()
 	case orderitem.FieldSkuName:
 		return m.SkuName()
+	case orderitem.FieldAmountUnits:
+		return m.AmountUnits()
+	case orderitem.FieldCostUnits:
+		return m.CostUnits()
+	case orderitem.FieldPaidUnits:
+		return m.PaidUnits()
+	case orderitem.FieldRefundedUnits:
+		return m.RefundedUnits()
 	case orderitem.FieldUnitPrice:
 		return m.UnitPrice()
 	case orderitem.FieldQuantity:
@@ -46057,6 +46570,14 @@ func (m *OrderItemMutation) OldField(ctx context.Context, name string) (ent.Valu
 		return m.OldAssignedAdminID(ctx)
 	case orderitem.FieldSkuName:
 		return m.OldSkuName(ctx)
+	case orderitem.FieldAmountUnits:
+		return m.OldAmountUnits(ctx)
+	case orderitem.FieldCostUnits:
+		return m.OldCostUnits(ctx)
+	case orderitem.FieldPaidUnits:
+		return m.OldPaidUnits(ctx)
+	case orderitem.FieldRefundedUnits:
+		return m.OldRefundedUnits(ctx)
 	case orderitem.FieldUnitPrice:
 		return m.OldUnitPrice(ctx)
 	case orderitem.FieldQuantity:
@@ -46223,6 +46744,34 @@ func (m *OrderItemMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSkuName(v)
 		return nil
+	case orderitem.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountUnits(v)
+		return nil
+	case orderitem.FieldCostUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCostUnits(v)
+		return nil
+	case orderitem.FieldPaidUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPaidUnits(v)
+		return nil
+	case orderitem.FieldRefundedUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefundedUnits(v)
+		return nil
 	case orderitem.FieldUnitPrice:
 		v, ok := value.(int64)
 		if !ok {
@@ -46376,6 +46925,18 @@ func (m *OrderItemMutation) AddedFields() []string {
 	if m.addassigned_admin_id != nil {
 		fields = append(fields, orderitem.FieldAssignedAdminID)
 	}
+	if m.addamount_units != nil {
+		fields = append(fields, orderitem.FieldAmountUnits)
+	}
+	if m.addcost_units != nil {
+		fields = append(fields, orderitem.FieldCostUnits)
+	}
+	if m.addpaid_units != nil {
+		fields = append(fields, orderitem.FieldPaidUnits)
+	}
+	if m.addrefunded_units != nil {
+		fields = append(fields, orderitem.FieldRefundedUnits)
+	}
 	if m.addunit_price != nil {
 		fields = append(fields, orderitem.FieldUnitPrice)
 	}
@@ -46431,6 +46992,14 @@ func (m *OrderItemMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedSkuID()
 	case orderitem.FieldAssignedAdminID:
 		return m.AddedAssignedAdminID()
+	case orderitem.FieldAmountUnits:
+		return m.AddedAmountUnits()
+	case orderitem.FieldCostUnits:
+		return m.AddedCostUnits()
+	case orderitem.FieldPaidUnits:
+		return m.AddedPaidUnits()
+	case orderitem.FieldRefundedUnits:
+		return m.AddedRefundedUnits()
 	case orderitem.FieldUnitPrice:
 		return m.AddedUnitPrice()
 	case orderitem.FieldQuantity:
@@ -46493,6 +47062,34 @@ func (m *OrderItemMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddAssignedAdminID(v)
+		return nil
+	case orderitem.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountUnits(v)
+		return nil
+	case orderitem.FieldCostUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCostUnits(v)
+		return nil
+	case orderitem.FieldPaidUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPaidUnits(v)
+		return nil
+	case orderitem.FieldRefundedUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRefundedUnits(v)
 		return nil
 	case orderitem.FieldUnitPrice:
 		v, ok := value.(int64)
@@ -46731,6 +47328,18 @@ func (m *OrderItemMutation) ResetField(name string) error {
 		return nil
 	case orderitem.FieldSkuName:
 		m.ResetSkuName()
+		return nil
+	case orderitem.FieldAmountUnits:
+		m.ResetAmountUnits()
+		return nil
+	case orderitem.FieldCostUnits:
+		m.ResetCostUnits()
+		return nil
+	case orderitem.FieldPaidUnits:
+		m.ResetPaidUnits()
+		return nil
+	case orderitem.FieldRefundedUnits:
+		m.ResetRefundedUnits()
 		return nil
 	case orderitem.FieldUnitPrice:
 		m.ResetUnitPrice()
@@ -47791,8 +48400,8 @@ type OutboxEventMutation struct {
 	module        *string
 	_type         *string
 	aggregate_id  *string
-	payload       *json.RawMessage
-	appendpayload json.RawMessage
+	payload       *jsontext.Value
+	appendpayload jsontext.Value
 	dedupe_key    *string
 	status        *outboxevent.Status
 	published_at  *time.Time
@@ -48016,13 +48625,13 @@ func (m *OutboxEventMutation) ResetAggregateID() {
 }
 
 // SetPayload sets the "payload" field.
-func (m *OutboxEventMutation) SetPayload(jm json.RawMessage) {
-	m.payload = &jm
+func (m *OutboxEventMutation) SetPayload(j jsontext.Value) {
+	m.payload = &j
 	m.appendpayload = nil
 }
 
 // Payload returns the value of the "payload" field in the mutation.
-func (m *OutboxEventMutation) Payload() (r json.RawMessage, exists bool) {
+func (m *OutboxEventMutation) Payload() (r jsontext.Value, exists bool) {
 	v := m.payload
 	if v == nil {
 		return
@@ -48033,7 +48642,7 @@ func (m *OutboxEventMutation) Payload() (r json.RawMessage, exists bool) {
 // OldPayload returns the old "payload" field's value of the OutboxEvent entity.
 // If the OutboxEvent object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OutboxEventMutation) OldPayload(ctx context.Context) (v json.RawMessage, err error) {
+func (m *OutboxEventMutation) OldPayload(ctx context.Context) (v jsontext.Value, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
 	}
@@ -48047,13 +48656,13 @@ func (m *OutboxEventMutation) OldPayload(ctx context.Context) (v json.RawMessage
 	return oldValue.Payload, nil
 }
 
-// AppendPayload adds jm to the "payload" field.
-func (m *OutboxEventMutation) AppendPayload(jm json.RawMessage) {
-	m.appendpayload = append(m.appendpayload, jm...)
+// AppendPayload adds j to the "payload" field.
+func (m *OutboxEventMutation) AppendPayload(j jsontext.Value) {
+	m.appendpayload = append(m.appendpayload, j...)
 }
 
 // AppendedPayload returns the list of values that were appended to the "payload" field in this mutation.
-func (m *OutboxEventMutation) AppendedPayload() (json.RawMessage, bool) {
+func (m *OutboxEventMutation) AppendedPayload() (jsontext.Value, bool) {
 	if len(m.appendpayload) == 0 {
 		return nil, false
 	}
@@ -48376,7 +48985,7 @@ func (m *OutboxEventMutation) SetField(name string, value ent.Value) error {
 		m.SetAggregateID(v)
 		return nil
 	case outboxevent.FieldPayload:
-		v, ok := value.(json.RawMessage)
+		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -49317,11 +49926,13 @@ type PaymentMutation struct {
 	expires_at             *time.Time
 	review_reason          *string
 	gateway_order_ref      *string
-	gateway_context        *json.RawMessage
-	appendgateway_context  json.RawMessage
+	gateway_context        *jsontext.Value
+	appendgateway_context  jsontext.Value
 	channel_order_no       *string
 	amount                 *int64
 	addamount              *int64
+	amount_units           *int64
+	addamount_units        *int64
 	charged_amount         *int64
 	addcharged_amount      *int64
 	charged_currency       *string
@@ -49333,12 +49944,12 @@ type PaymentMutation struct {
 	addcharged_units       *int64
 	fee                    *int64
 	addfee                 *int64
-	pricing_snapshot       *json.RawMessage
-	appendpricing_snapshot json.RawMessage
+	pricing_snapshot       *jsontext.Value
+	appendpricing_snapshot jsontext.Value
 	status                 *payment.Status
 	paid_at                *time.Time
-	raw                    *json.RawMessage
-	appendraw              json.RawMessage
+	raw                    *jsontext.Value
+	appendraw              jsontext.Value
 	idempotency_key        *string
 	clearedFields          map[string]struct{}
 	_order                 *uint64
@@ -49962,13 +50573,13 @@ func (m *PaymentMutation) ResetGatewayOrderRef() {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (m *PaymentMutation) SetGatewayContext(jm json.RawMessage) {
-	m.gateway_context = &jm
+func (m *PaymentMutation) SetGatewayContext(j jsontext.Value) {
+	m.gateway_context = &j
 	m.appendgateway_context = nil
 }
 
 // GatewayContext returns the value of the "gateway_context" field in the mutation.
-func (m *PaymentMutation) GatewayContext() (r json.RawMessage, exists bool) {
+func (m *PaymentMutation) GatewayContext() (r jsontext.Value, exists bool) {
 	v := m.gateway_context
 	if v == nil {
 		return
@@ -49979,7 +50590,7 @@ func (m *PaymentMutation) GatewayContext() (r json.RawMessage, exists bool) {
 // OldGatewayContext returns the old "gateway_context" field's value of the Payment entity.
 // If the Payment object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PaymentMutation) OldGatewayContext(ctx context.Context) (v json.RawMessage, err error) {
+func (m *PaymentMutation) OldGatewayContext(ctx context.Context) (v jsontext.Value, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldGatewayContext is only allowed on UpdateOne operations")
 	}
@@ -49993,13 +50604,13 @@ func (m *PaymentMutation) OldGatewayContext(ctx context.Context) (v json.RawMess
 	return oldValue.GatewayContext, nil
 }
 
-// AppendGatewayContext adds jm to the "gateway_context" field.
-func (m *PaymentMutation) AppendGatewayContext(jm json.RawMessage) {
-	m.appendgateway_context = append(m.appendgateway_context, jm...)
+// AppendGatewayContext adds j to the "gateway_context" field.
+func (m *PaymentMutation) AppendGatewayContext(j jsontext.Value) {
+	m.appendgateway_context = append(m.appendgateway_context, j...)
 }
 
 // AppendedGatewayContext returns the list of values that were appended to the "gateway_context" field in this mutation.
-func (m *PaymentMutation) AppendedGatewayContext() (json.RawMessage, bool) {
+func (m *PaymentMutation) AppendedGatewayContext() (jsontext.Value, bool) {
 	if len(m.appendgateway_context) == 0 {
 		return nil, false
 	}
@@ -50129,6 +50740,62 @@ func (m *PaymentMutation) AddedAmount() (r int64, exists bool) {
 func (m *PaymentMutation) ResetAmount() {
 	m.amount = nil
 	m.addamount = nil
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (m *PaymentMutation) SetAmountUnits(i int64) {
+	m.amount_units = &i
+	m.addamount_units = nil
+}
+
+// AmountUnits returns the value of the "amount_units" field in the mutation.
+func (m *PaymentMutation) AmountUnits() (r int64, exists bool) {
+	v := m.amount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountUnits returns the old "amount_units" field's value of the Payment entity.
+// If the Payment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PaymentMutation) OldAmountUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountUnits: %w", err)
+	}
+	return oldValue.AmountUnits, nil
+}
+
+// AddAmountUnits adds i to the "amount_units" field.
+func (m *PaymentMutation) AddAmountUnits(i int64) {
+	if m.addamount_units != nil {
+		*m.addamount_units += i
+	} else {
+		m.addamount_units = &i
+	}
+}
+
+// AddedAmountUnits returns the value that was added to the "amount_units" field in this mutation.
+func (m *PaymentMutation) AddedAmountUnits() (r int64, exists bool) {
+	v := m.addamount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountUnits resets all changes to the "amount_units" field.
+func (m *PaymentMutation) ResetAmountUnits() {
+	m.amount_units = nil
+	m.addamount_units = nil
 }
 
 // SetChargedAmount sets the "charged_amount" field.
@@ -50461,13 +51128,13 @@ func (m *PaymentMutation) ResetFee() {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (m *PaymentMutation) SetPricingSnapshot(jm json.RawMessage) {
-	m.pricing_snapshot = &jm
+func (m *PaymentMutation) SetPricingSnapshot(j jsontext.Value) {
+	m.pricing_snapshot = &j
 	m.appendpricing_snapshot = nil
 }
 
 // PricingSnapshot returns the value of the "pricing_snapshot" field in the mutation.
-func (m *PaymentMutation) PricingSnapshot() (r json.RawMessage, exists bool) {
+func (m *PaymentMutation) PricingSnapshot() (r jsontext.Value, exists bool) {
 	v := m.pricing_snapshot
 	if v == nil {
 		return
@@ -50478,7 +51145,7 @@ func (m *PaymentMutation) PricingSnapshot() (r json.RawMessage, exists bool) {
 // OldPricingSnapshot returns the old "pricing_snapshot" field's value of the Payment entity.
 // If the Payment object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PaymentMutation) OldPricingSnapshot(ctx context.Context) (v json.RawMessage, err error) {
+func (m *PaymentMutation) OldPricingSnapshot(ctx context.Context) (v jsontext.Value, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldPricingSnapshot is only allowed on UpdateOne operations")
 	}
@@ -50492,13 +51159,13 @@ func (m *PaymentMutation) OldPricingSnapshot(ctx context.Context) (v json.RawMes
 	return oldValue.PricingSnapshot, nil
 }
 
-// AppendPricingSnapshot adds jm to the "pricing_snapshot" field.
-func (m *PaymentMutation) AppendPricingSnapshot(jm json.RawMessage) {
-	m.appendpricing_snapshot = append(m.appendpricing_snapshot, jm...)
+// AppendPricingSnapshot adds j to the "pricing_snapshot" field.
+func (m *PaymentMutation) AppendPricingSnapshot(j jsontext.Value) {
+	m.appendpricing_snapshot = append(m.appendpricing_snapshot, j...)
 }
 
 // AppendedPricingSnapshot returns the list of values that were appended to the "pricing_snapshot" field in this mutation.
-func (m *PaymentMutation) AppendedPricingSnapshot() (json.RawMessage, bool) {
+func (m *PaymentMutation) AppendedPricingSnapshot() (jsontext.Value, bool) {
 	if len(m.appendpricing_snapshot) == 0 {
 		return nil, false
 	}
@@ -50611,13 +51278,13 @@ func (m *PaymentMutation) ResetPaidAt() {
 }
 
 // SetRaw sets the "raw" field.
-func (m *PaymentMutation) SetRaw(jm json.RawMessage) {
-	m.raw = &jm
+func (m *PaymentMutation) SetRaw(j jsontext.Value) {
+	m.raw = &j
 	m.appendraw = nil
 }
 
 // Raw returns the value of the "raw" field in the mutation.
-func (m *PaymentMutation) Raw() (r json.RawMessage, exists bool) {
+func (m *PaymentMutation) Raw() (r jsontext.Value, exists bool) {
 	v := m.raw
 	if v == nil {
 		return
@@ -50628,7 +51295,7 @@ func (m *PaymentMutation) Raw() (r json.RawMessage, exists bool) {
 // OldRaw returns the old "raw" field's value of the Payment entity.
 // If the Payment object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PaymentMutation) OldRaw(ctx context.Context) (v json.RawMessage, err error) {
+func (m *PaymentMutation) OldRaw(ctx context.Context) (v jsontext.Value, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRaw is only allowed on UpdateOne operations")
 	}
@@ -50642,13 +51309,13 @@ func (m *PaymentMutation) OldRaw(ctx context.Context) (v json.RawMessage, err er
 	return oldValue.Raw, nil
 }
 
-// AppendRaw adds jm to the "raw" field.
-func (m *PaymentMutation) AppendRaw(jm json.RawMessage) {
-	m.appendraw = append(m.appendraw, jm...)
+// AppendRaw adds j to the "raw" field.
+func (m *PaymentMutation) AppendRaw(j jsontext.Value) {
+	m.appendraw = append(m.appendraw, j...)
 }
 
 // AppendedRaw returns the list of values that were appended to the "raw" field in this mutation.
-func (m *PaymentMutation) AppendedRaw() (json.RawMessage, bool) {
+func (m *PaymentMutation) AppendedRaw() (jsontext.Value, bool) {
 	if len(m.appendraw) == 0 {
 		return nil, false
 	}
@@ -50785,7 +51452,7 @@ func (m *PaymentMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PaymentMutation) Fields() []string {
-	fields := make([]string, 0, 25)
+	fields := make([]string, 0, 26)
 	if m.created_at != nil {
 		fields = append(fields, payment.FieldCreatedAt)
 	}
@@ -50827,6 +51494,9 @@ func (m *PaymentMutation) Fields() []string {
 	}
 	if m.amount != nil {
 		fields = append(fields, payment.FieldAmount)
+	}
+	if m.amount_units != nil {
+		fields = append(fields, payment.FieldAmountUnits)
 	}
 	if m.charged_amount != nil {
 		fields = append(fields, payment.FieldChargedAmount)
@@ -50897,6 +51567,8 @@ func (m *PaymentMutation) Field(name string) (ent.Value, bool) {
 		return m.ChannelOrderNo()
 	case payment.FieldAmount:
 		return m.Amount()
+	case payment.FieldAmountUnits:
+		return m.AmountUnits()
 	case payment.FieldChargedAmount:
 		return m.ChargedAmount()
 	case payment.FieldChargedCurrency:
@@ -50956,6 +51628,8 @@ func (m *PaymentMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldChannelOrderNo(ctx)
 	case payment.FieldAmount:
 		return m.OldAmount(ctx)
+	case payment.FieldAmountUnits:
+		return m.OldAmountUnits(ctx)
 	case payment.FieldChargedAmount:
 		return m.OldChargedAmount(ctx)
 	case payment.FieldChargedCurrency:
@@ -51065,7 +51739,7 @@ func (m *PaymentMutation) SetField(name string, value ent.Value) error {
 		m.SetGatewayOrderRef(v)
 		return nil
 	case payment.FieldGatewayContext:
-		v, ok := value.(json.RawMessage)
+		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -51084,6 +51758,13 @@ func (m *PaymentMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAmount(v)
+		return nil
+	case payment.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountUnits(v)
 		return nil
 	case payment.FieldChargedAmount:
 		v, ok := value.(int64)
@@ -51128,7 +51809,7 @@ func (m *PaymentMutation) SetField(name string, value ent.Value) error {
 		m.SetFee(v)
 		return nil
 	case payment.FieldPricingSnapshot:
-		v, ok := value.(json.RawMessage)
+		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -51149,7 +51830,7 @@ func (m *PaymentMutation) SetField(name string, value ent.Value) error {
 		m.SetPaidAt(v)
 		return nil
 	case payment.FieldRaw:
-		v, ok := value.(json.RawMessage)
+		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -51182,6 +51863,9 @@ func (m *PaymentMutation) AddedFields() []string {
 	if m.addamount != nil {
 		fields = append(fields, payment.FieldAmount)
 	}
+	if m.addamount_units != nil {
+		fields = append(fields, payment.FieldAmountUnits)
+	}
 	if m.addcharged_amount != nil {
 		fields = append(fields, payment.FieldChargedAmount)
 	}
@@ -51213,6 +51897,8 @@ func (m *PaymentMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedChannelID()
 	case payment.FieldAmount:
 		return m.AddedAmount()
+	case payment.FieldAmountUnits:
+		return m.AddedAmountUnits()
 	case payment.FieldChargedAmount:
 		return m.AddedChargedAmount()
 	case payment.FieldExchangeRate:
@@ -51259,6 +51945,13 @@ func (m *PaymentMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddAmount(v)
+		return nil
+	case payment.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountUnits(v)
 		return nil
 	case payment.FieldChargedAmount:
 		v, ok := value.(int64)
@@ -51432,6 +52125,9 @@ func (m *PaymentMutation) ResetField(name string) error {
 		return nil
 	case payment.FieldAmount:
 		m.ResetAmount()
+		return nil
+	case payment.FieldAmountUnits:
+		m.ResetAmountUnits()
 		return nil
 	case payment.FieldChargedAmount:
 		m.ResetChargedAmount()
@@ -65469,8 +66165,8 @@ type ProductContentBatchMutation struct {
 	token             *string
 	actor_id          *uint64
 	addactor_id       *int64
-	payload           *json.RawMessage
-	appendpayload     json.RawMessage
+	payload           *jsontext.Value
+	appendpayload     jsontext.Value
 	expires_at        *time.Time
 	completed         *bool
 	matched           *int32
@@ -65810,13 +66506,13 @@ func (m *ProductContentBatchMutation) ResetActorID() {
 }
 
 // SetPayload sets the "payload" field.
-func (m *ProductContentBatchMutation) SetPayload(jm json.RawMessage) {
-	m.payload = &jm
+func (m *ProductContentBatchMutation) SetPayload(j jsontext.Value) {
+	m.payload = &j
 	m.appendpayload = nil
 }
 
 // Payload returns the value of the "payload" field in the mutation.
-func (m *ProductContentBatchMutation) Payload() (r json.RawMessage, exists bool) {
+func (m *ProductContentBatchMutation) Payload() (r jsontext.Value, exists bool) {
 	v := m.payload
 	if v == nil {
 		return
@@ -65827,7 +66523,7 @@ func (m *ProductContentBatchMutation) Payload() (r json.RawMessage, exists bool)
 // OldPayload returns the old "payload" field's value of the ProductContentBatch entity.
 // If the ProductContentBatch object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProductContentBatchMutation) OldPayload(ctx context.Context) (v json.RawMessage, err error) {
+func (m *ProductContentBatchMutation) OldPayload(ctx context.Context) (v jsontext.Value, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
 	}
@@ -65841,13 +66537,13 @@ func (m *ProductContentBatchMutation) OldPayload(ctx context.Context) (v json.Ra
 	return oldValue.Payload, nil
 }
 
-// AppendPayload adds jm to the "payload" field.
-func (m *ProductContentBatchMutation) AppendPayload(jm json.RawMessage) {
-	m.appendpayload = append(m.appendpayload, jm...)
+// AppendPayload adds j to the "payload" field.
+func (m *ProductContentBatchMutation) AppendPayload(j jsontext.Value) {
+	m.appendpayload = append(m.appendpayload, j...)
 }
 
 // AppendedPayload returns the list of values that were appended to the "payload" field in this mutation.
-func (m *ProductContentBatchMutation) AppendedPayload() (json.RawMessage, bool) {
+func (m *ProductContentBatchMutation) AppendedPayload() (jsontext.Value, bool) {
 	if len(m.appendpayload) == 0 {
 		return nil, false
 	}
@@ -66274,7 +66970,7 @@ func (m *ProductContentBatchMutation) SetField(name string, value ent.Value) err
 		m.SetActorID(v)
 		return nil
 	case productcontentbatch.FieldPayload:
-		v, ok := value.(json.RawMessage)
+		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -74912,6 +75608,8 @@ type RefundOrderMutation struct {
 	id                     *uint64
 	created_at             *time.Time
 	updated_at             *time.Time
+	amount_units           *int64
+	addamount_units        *int64
 	amount                 *int64
 	addamount              *int64
 	item_allocations       *[]map[string]int64
@@ -75146,6 +75844,62 @@ func (m *RefundOrderMutation) OldOrderID(ctx context.Context) (v uint64, err err
 // ResetOrderID resets all changes to the "order_id" field.
 func (m *RefundOrderMutation) ResetOrderID() {
 	m._order = nil
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (m *RefundOrderMutation) SetAmountUnits(i int64) {
+	m.amount_units = &i
+	m.addamount_units = nil
+}
+
+// AmountUnits returns the value of the "amount_units" field in the mutation.
+func (m *RefundOrderMutation) AmountUnits() (r int64, exists bool) {
+	v := m.amount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountUnits returns the old "amount_units" field's value of the RefundOrder entity.
+// If the RefundOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RefundOrderMutation) OldAmountUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountUnits: %w", err)
+	}
+	return oldValue.AmountUnits, nil
+}
+
+// AddAmountUnits adds i to the "amount_units" field.
+func (m *RefundOrderMutation) AddAmountUnits(i int64) {
+	if m.addamount_units != nil {
+		*m.addamount_units += i
+	} else {
+		m.addamount_units = &i
+	}
+}
+
+// AddedAmountUnits returns the value that was added to the "amount_units" field in this mutation.
+func (m *RefundOrderMutation) AddedAmountUnits() (r int64, exists bool) {
+	v := m.addamount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountUnits resets all changes to the "amount_units" field.
+func (m *RefundOrderMutation) ResetAmountUnits() {
+	m.amount_units = nil
+	m.addamount_units = nil
 }
 
 // SetAmount sets the "amount" field.
@@ -75780,7 +76534,7 @@ func (m *RefundOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RefundOrderMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 15)
 	if m.created_at != nil {
 		fields = append(fields, refundorder.FieldCreatedAt)
 	}
@@ -75789,6 +76543,9 @@ func (m *RefundOrderMutation) Fields() []string {
 	}
 	if m._order != nil {
 		fields = append(fields, refundorder.FieldOrderID)
+	}
+	if m.amount_units != nil {
+		fields = append(fields, refundorder.FieldAmountUnits)
 	}
 	if m.amount != nil {
 		fields = append(fields, refundorder.FieldAmount)
@@ -75837,6 +76594,8 @@ func (m *RefundOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.UpdatedAt()
 	case refundorder.FieldOrderID:
 		return m.OrderID()
+	case refundorder.FieldAmountUnits:
+		return m.AmountUnits()
 	case refundorder.FieldAmount:
 		return m.Amount()
 	case refundorder.FieldItemAllocations:
@@ -75874,6 +76633,8 @@ func (m *RefundOrderMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldUpdatedAt(ctx)
 	case refundorder.FieldOrderID:
 		return m.OldOrderID(ctx)
+	case refundorder.FieldAmountUnits:
+		return m.OldAmountUnits(ctx)
 	case refundorder.FieldAmount:
 		return m.OldAmount(ctx)
 	case refundorder.FieldItemAllocations:
@@ -75925,6 +76686,13 @@ func (m *RefundOrderMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOrderID(v)
+		return nil
+	case refundorder.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountUnits(v)
 		return nil
 	case refundorder.FieldAmount:
 		v, ok := value.(int64)
@@ -76011,6 +76779,9 @@ func (m *RefundOrderMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *RefundOrderMutation) AddedFields() []string {
 	var fields []string
+	if m.addamount_units != nil {
+		fields = append(fields, refundorder.FieldAmountUnits)
+	}
 	if m.addamount != nil {
 		fields = append(fields, refundorder.FieldAmount)
 	}
@@ -76031,6 +76802,8 @@ func (m *RefundOrderMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *RefundOrderMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case refundorder.FieldAmountUnits:
+		return m.AddedAmountUnits()
 	case refundorder.FieldAmount:
 		return m.AddedAmount()
 	case refundorder.FieldShippingAmount:
@@ -76048,6 +76821,13 @@ func (m *RefundOrderMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *RefundOrderMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case refundorder.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountUnits(v)
+		return nil
 	case refundorder.FieldAmount:
 		v, ok := value.(int64)
 		if !ok {
@@ -76150,6 +76930,9 @@ func (m *RefundOrderMutation) ResetField(name string) error {
 		return nil
 	case refundorder.FieldOrderID:
 		m.ResetOrderID()
+		return nil
+	case refundorder.FieldAmountUnits:
+		m.ResetAmountUnits()
 		return nil
 	case refundorder.FieldAmount:
 		m.ResetAmount()
@@ -90658,8 +91441,8 @@ type SettingMutation struct {
 	updated_at    *time.Time
 	group         *string
 	key           *string
-	value         *json.RawMessage
-	appendvalue   json.RawMessage
+	value         *jsontext.Value
+	appendvalue   jsontext.Value
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*Setting, error)
@@ -90915,13 +91698,13 @@ func (m *SettingMutation) ResetKey() {
 }
 
 // SetValue sets the "value" field.
-func (m *SettingMutation) SetValue(jm json.RawMessage) {
-	m.value = &jm
+func (m *SettingMutation) SetValue(j jsontext.Value) {
+	m.value = &j
 	m.appendvalue = nil
 }
 
 // Value returns the value of the "value" field in the mutation.
-func (m *SettingMutation) Value() (r json.RawMessage, exists bool) {
+func (m *SettingMutation) Value() (r jsontext.Value, exists bool) {
 	v := m.value
 	if v == nil {
 		return
@@ -90932,7 +91715,7 @@ func (m *SettingMutation) Value() (r json.RawMessage, exists bool) {
 // OldValue returns the old "value" field's value of the Setting entity.
 // If the Setting object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SettingMutation) OldValue(ctx context.Context) (v json.RawMessage, err error) {
+func (m *SettingMutation) OldValue(ctx context.Context) (v jsontext.Value, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldValue is only allowed on UpdateOne operations")
 	}
@@ -90946,13 +91729,13 @@ func (m *SettingMutation) OldValue(ctx context.Context) (v json.RawMessage, err 
 	return oldValue.Value, nil
 }
 
-// AppendValue adds jm to the "value" field.
-func (m *SettingMutation) AppendValue(jm json.RawMessage) {
-	m.appendvalue = append(m.appendvalue, jm...)
+// AppendValue adds j to the "value" field.
+func (m *SettingMutation) AppendValue(j jsontext.Value) {
+	m.appendvalue = append(m.appendvalue, j...)
 }
 
 // AppendedValue returns the list of values that were appended to the "value" field in this mutation.
-func (m *SettingMutation) AppendedValue() (json.RawMessage, bool) {
+func (m *SettingMutation) AppendedValue() (jsontext.Value, bool) {
 	if len(m.appendvalue) == 0 {
 		return nil, false
 	}
@@ -91090,7 +91873,7 @@ func (m *SettingMutation) SetField(name string, value ent.Value) error {
 		m.SetKey(v)
 		return nil
 	case setting.FieldValue:
-		v, ok := value.(json.RawMessage)
+		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -92288,6 +93071,8 @@ type SocialOperationMutation struct {
 	action                *string
 	status                *string
 	upstream_operation_id *string
+	amount_units          *int64
+	addamount_units       *int64
 	submit_started        *bool
 	amount_cents          *int64
 	addamount_cents       *int64
@@ -92716,6 +93501,62 @@ func (m *SocialOperationMutation) ResetUpstreamOperationID() {
 	m.upstream_operation_id = nil
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (m *SocialOperationMutation) SetAmountUnits(i int64) {
+	m.amount_units = &i
+	m.addamount_units = nil
+}
+
+// AmountUnits returns the value of the "amount_units" field in the mutation.
+func (m *SocialOperationMutation) AmountUnits() (r int64, exists bool) {
+	v := m.amount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountUnits returns the old "amount_units" field's value of the SocialOperation entity.
+// If the SocialOperation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SocialOperationMutation) OldAmountUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountUnits: %w", err)
+	}
+	return oldValue.AmountUnits, nil
+}
+
+// AddAmountUnits adds i to the "amount_units" field.
+func (m *SocialOperationMutation) AddAmountUnits(i int64) {
+	if m.addamount_units != nil {
+		*m.addamount_units += i
+	} else {
+		m.addamount_units = &i
+	}
+}
+
+// AddedAmountUnits returns the value that was added to the "amount_units" field in this mutation.
+func (m *SocialOperationMutation) AddedAmountUnits() (r int64, exists bool) {
+	v := m.addamount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountUnits resets all changes to the "amount_units" field.
+func (m *SocialOperationMutation) ResetAmountUnits() {
+	m.amount_units = nil
+	m.addamount_units = nil
+}
+
 // SetSubmitStarted sets the "submit_started" field.
 func (m *SocialOperationMutation) SetSubmitStarted(b bool) {
 	m.submit_started = &b
@@ -93062,7 +93903,7 @@ func (m *SocialOperationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SocialOperationMutation) Fields() []string {
-	fields := make([]string, 0, 15)
+	fields := make([]string, 0, 16)
 	if m.created_at != nil {
 		fields = append(fields, socialoperation.FieldCreatedAt)
 	}
@@ -93086,6 +93927,9 @@ func (m *SocialOperationMutation) Fields() []string {
 	}
 	if m.upstream_operation_id != nil {
 		fields = append(fields, socialoperation.FieldUpstreamOperationID)
+	}
+	if m.amount_units != nil {
+		fields = append(fields, socialoperation.FieldAmountUnits)
 	}
 	if m.submit_started != nil {
 		fields = append(fields, socialoperation.FieldSubmitStarted)
@@ -93132,6 +93976,8 @@ func (m *SocialOperationMutation) Field(name string) (ent.Value, bool) {
 		return m.Status()
 	case socialoperation.FieldUpstreamOperationID:
 		return m.UpstreamOperationID()
+	case socialoperation.FieldAmountUnits:
+		return m.AmountUnits()
 	case socialoperation.FieldSubmitStarted:
 		return m.SubmitStarted()
 	case socialoperation.FieldAmountCents:
@@ -93171,6 +94017,8 @@ func (m *SocialOperationMutation) OldField(ctx context.Context, name string) (en
 		return m.OldStatus(ctx)
 	case socialoperation.FieldUpstreamOperationID:
 		return m.OldUpstreamOperationID(ctx)
+	case socialoperation.FieldAmountUnits:
+		return m.OldAmountUnits(ctx)
 	case socialoperation.FieldSubmitStarted:
 		return m.OldSubmitStarted(ctx)
 	case socialoperation.FieldAmountCents:
@@ -93250,6 +94098,13 @@ func (m *SocialOperationMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetUpstreamOperationID(v)
 		return nil
+	case socialoperation.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountUnits(v)
+		return nil
 	case socialoperation.FieldSubmitStarted:
 		v, ok := value.(bool)
 		if !ok {
@@ -93310,6 +94165,9 @@ func (m *SocialOperationMutation) AddedFields() []string {
 	if m.addsubsite_id != nil {
 		fields = append(fields, socialoperation.FieldSubsiteID)
 	}
+	if m.addamount_units != nil {
+		fields = append(fields, socialoperation.FieldAmountUnits)
+	}
 	if m.addamount_cents != nil {
 		fields = append(fields, socialoperation.FieldAmountCents)
 	}
@@ -93329,6 +94187,8 @@ func (m *SocialOperationMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case socialoperation.FieldSubsiteID:
 		return m.AddedSubsiteID()
+	case socialoperation.FieldAmountUnits:
+		return m.AddedAmountUnits()
 	case socialoperation.FieldAmountCents:
 		return m.AddedAmountCents()
 	case socialoperation.FieldOperatorID:
@@ -93350,6 +94210,13 @@ func (m *SocialOperationMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddSubsiteID(v)
+		return nil
+	case socialoperation.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountUnits(v)
 		return nil
 	case socialoperation.FieldAmountCents:
 		v, ok := value.(int64)
@@ -93422,6 +94289,9 @@ func (m *SocialOperationMutation) ResetField(name string) error {
 		return nil
 	case socialoperation.FieldUpstreamOperationID:
 		m.ResetUpstreamOperationID()
+		return nil
+	case socialoperation.FieldAmountUnits:
+		m.ResetAmountUnits()
 		return nil
 	case socialoperation.FieldSubmitStarted:
 		m.ResetSubmitStarted()
@@ -93531,6 +94401,10 @@ type SocialQuoteMutation struct {
 	addamount_cents     *int64
 	cost_cents          *int64
 	addcost_cents       *int64
+	amount_units        *int64
+	addamount_units     *int64
+	cost_units          *int64
+	addcost_units       *int64
 	expires_at          *int64
 	addexpires_at       *int64
 	consumed_by         *string
@@ -94573,6 +95447,118 @@ func (m *SocialQuoteMutation) ResetCostCents() {
 	m.addcost_cents = nil
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (m *SocialQuoteMutation) SetAmountUnits(i int64) {
+	m.amount_units = &i
+	m.addamount_units = nil
+}
+
+// AmountUnits returns the value of the "amount_units" field in the mutation.
+func (m *SocialQuoteMutation) AmountUnits() (r int64, exists bool) {
+	v := m.amount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountUnits returns the old "amount_units" field's value of the SocialQuote entity.
+// If the SocialQuote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SocialQuoteMutation) OldAmountUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountUnits: %w", err)
+	}
+	return oldValue.AmountUnits, nil
+}
+
+// AddAmountUnits adds i to the "amount_units" field.
+func (m *SocialQuoteMutation) AddAmountUnits(i int64) {
+	if m.addamount_units != nil {
+		*m.addamount_units += i
+	} else {
+		m.addamount_units = &i
+	}
+}
+
+// AddedAmountUnits returns the value that was added to the "amount_units" field in this mutation.
+func (m *SocialQuoteMutation) AddedAmountUnits() (r int64, exists bool) {
+	v := m.addamount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountUnits resets all changes to the "amount_units" field.
+func (m *SocialQuoteMutation) ResetAmountUnits() {
+	m.amount_units = nil
+	m.addamount_units = nil
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (m *SocialQuoteMutation) SetCostUnits(i int64) {
+	m.cost_units = &i
+	m.addcost_units = nil
+}
+
+// CostUnits returns the value of the "cost_units" field in the mutation.
+func (m *SocialQuoteMutation) CostUnits() (r int64, exists bool) {
+	v := m.cost_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCostUnits returns the old "cost_units" field's value of the SocialQuote entity.
+// If the SocialQuote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SocialQuoteMutation) OldCostUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCostUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCostUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCostUnits: %w", err)
+	}
+	return oldValue.CostUnits, nil
+}
+
+// AddCostUnits adds i to the "cost_units" field.
+func (m *SocialQuoteMutation) AddCostUnits(i int64) {
+	if m.addcost_units != nil {
+		*m.addcost_units += i
+	} else {
+		m.addcost_units = &i
+	}
+}
+
+// AddedCostUnits returns the value that was added to the "cost_units" field in this mutation.
+func (m *SocialQuoteMutation) AddedCostUnits() (r int64, exists bool) {
+	v := m.addcost_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCostUnits resets all changes to the "cost_units" field.
+func (m *SocialQuoteMutation) ResetCostUnits() {
+	m.cost_units = nil
+	m.addcost_units = nil
+}
+
 // SetExpiresAt sets the "expires_at" field.
 func (m *SocialQuoteMutation) SetExpiresAt(i int64) {
 	m.expires_at = &i
@@ -94699,7 +95685,7 @@ func (m *SocialQuoteMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SocialQuoteMutation) Fields() []string {
-	fields := make([]string, 0, 23)
+	fields := make([]string, 0, 25)
 	if m.created_at != nil {
 		fields = append(fields, socialquote.FieldCreatedAt)
 	}
@@ -94763,6 +95749,12 @@ func (m *SocialQuoteMutation) Fields() []string {
 	if m.cost_cents != nil {
 		fields = append(fields, socialquote.FieldCostCents)
 	}
+	if m.amount_units != nil {
+		fields = append(fields, socialquote.FieldAmountUnits)
+	}
+	if m.cost_units != nil {
+		fields = append(fields, socialquote.FieldCostUnits)
+	}
 	if m.expires_at != nil {
 		fields = append(fields, socialquote.FieldExpiresAt)
 	}
@@ -94819,6 +95811,10 @@ func (m *SocialQuoteMutation) Field(name string) (ent.Value, bool) {
 		return m.AmountCents()
 	case socialquote.FieldCostCents:
 		return m.CostCents()
+	case socialquote.FieldAmountUnits:
+		return m.AmountUnits()
+	case socialquote.FieldCostUnits:
+		return m.CostUnits()
 	case socialquote.FieldExpiresAt:
 		return m.ExpiresAt()
 	case socialquote.FieldConsumedBy:
@@ -94874,6 +95870,10 @@ func (m *SocialQuoteMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldAmountCents(ctx)
 	case socialquote.FieldCostCents:
 		return m.OldCostCents(ctx)
+	case socialquote.FieldAmountUnits:
+		return m.OldAmountUnits(ctx)
+	case socialquote.FieldCostUnits:
+		return m.OldCostUnits(ctx)
 	case socialquote.FieldExpiresAt:
 		return m.OldExpiresAt(ctx)
 	case socialquote.FieldConsumedBy:
@@ -95034,6 +96034,20 @@ func (m *SocialQuoteMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCostCents(v)
 		return nil
+	case socialquote.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountUnits(v)
+		return nil
+	case socialquote.FieldCostUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCostUnits(v)
+		return nil
 	case socialquote.FieldExpiresAt:
 		v, ok := value.(int64)
 		if !ok {
@@ -95080,6 +96094,12 @@ func (m *SocialQuoteMutation) AddedFields() []string {
 	if m.addcost_cents != nil {
 		fields = append(fields, socialquote.FieldCostCents)
 	}
+	if m.addamount_units != nil {
+		fields = append(fields, socialquote.FieldAmountUnits)
+	}
+	if m.addcost_units != nil {
+		fields = append(fields, socialquote.FieldCostUnits)
+	}
 	if m.addexpires_at != nil {
 		fields = append(fields, socialquote.FieldExpiresAt)
 	}
@@ -95107,6 +96127,10 @@ func (m *SocialQuoteMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedAmountCents()
 	case socialquote.FieldCostCents:
 		return m.AddedCostCents()
+	case socialquote.FieldAmountUnits:
+		return m.AddedAmountUnits()
+	case socialquote.FieldCostUnits:
+		return m.AddedCostUnits()
 	case socialquote.FieldExpiresAt:
 		return m.AddedExpiresAt()
 	}
@@ -95173,6 +96197,20 @@ func (m *SocialQuoteMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCostCents(v)
+		return nil
+	case socialquote.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountUnits(v)
+		return nil
+	case socialquote.FieldCostUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCostUnits(v)
 		return nil
 	case socialquote.FieldExpiresAt:
 		v, ok := value.(int64)
@@ -95279,6 +96317,12 @@ func (m *SocialQuoteMutation) ResetField(name string) error {
 		return nil
 	case socialquote.FieldCostCents:
 		m.ResetCostCents()
+		return nil
+	case socialquote.FieldAmountUnits:
+		m.ResetAmountUnits()
+		return nil
+	case socialquote.FieldCostUnits:
+		m.ResetCostUnits()
 		return nil
 	case socialquote.FieldExpiresAt:
 		m.ResetExpiresAt()
@@ -95389,6 +96433,16 @@ type SocialTaskMutation struct {
 	addcharged_amount         *int64
 	cost_cents                *int64
 	addcost_cents             *int64
+	charged_units             *int64
+	addcharged_units          *int64
+	cost_units                *int64
+	addcost_units             *int64
+	refunded_units            *int64
+	addrefunded_units         *int64
+	retail_paid_units         *int64
+	addretail_paid_units      *int64
+	retail_refunded_units     *int64
+	addretail_refunded_units  *int64
 	settlement_state          *string
 	refunded_amount           *int64
 	addrefunded_amount        *int64
@@ -96958,6 +98012,286 @@ func (m *SocialTaskMutation) ResetCostCents() {
 	m.addcost_cents = nil
 }
 
+// SetChargedUnits sets the "charged_units" field.
+func (m *SocialTaskMutation) SetChargedUnits(i int64) {
+	m.charged_units = &i
+	m.addcharged_units = nil
+}
+
+// ChargedUnits returns the value of the "charged_units" field in the mutation.
+func (m *SocialTaskMutation) ChargedUnits() (r int64, exists bool) {
+	v := m.charged_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChargedUnits returns the old "charged_units" field's value of the SocialTask entity.
+// If the SocialTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SocialTaskMutation) OldChargedUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChargedUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChargedUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChargedUnits: %w", err)
+	}
+	return oldValue.ChargedUnits, nil
+}
+
+// AddChargedUnits adds i to the "charged_units" field.
+func (m *SocialTaskMutation) AddChargedUnits(i int64) {
+	if m.addcharged_units != nil {
+		*m.addcharged_units += i
+	} else {
+		m.addcharged_units = &i
+	}
+}
+
+// AddedChargedUnits returns the value that was added to the "charged_units" field in this mutation.
+func (m *SocialTaskMutation) AddedChargedUnits() (r int64, exists bool) {
+	v := m.addcharged_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetChargedUnits resets all changes to the "charged_units" field.
+func (m *SocialTaskMutation) ResetChargedUnits() {
+	m.charged_units = nil
+	m.addcharged_units = nil
+}
+
+// SetCostUnits sets the "cost_units" field.
+func (m *SocialTaskMutation) SetCostUnits(i int64) {
+	m.cost_units = &i
+	m.addcost_units = nil
+}
+
+// CostUnits returns the value of the "cost_units" field in the mutation.
+func (m *SocialTaskMutation) CostUnits() (r int64, exists bool) {
+	v := m.cost_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCostUnits returns the old "cost_units" field's value of the SocialTask entity.
+// If the SocialTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SocialTaskMutation) OldCostUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCostUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCostUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCostUnits: %w", err)
+	}
+	return oldValue.CostUnits, nil
+}
+
+// AddCostUnits adds i to the "cost_units" field.
+func (m *SocialTaskMutation) AddCostUnits(i int64) {
+	if m.addcost_units != nil {
+		*m.addcost_units += i
+	} else {
+		m.addcost_units = &i
+	}
+}
+
+// AddedCostUnits returns the value that was added to the "cost_units" field in this mutation.
+func (m *SocialTaskMutation) AddedCostUnits() (r int64, exists bool) {
+	v := m.addcost_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCostUnits resets all changes to the "cost_units" field.
+func (m *SocialTaskMutation) ResetCostUnits() {
+	m.cost_units = nil
+	m.addcost_units = nil
+}
+
+// SetRefundedUnits sets the "refunded_units" field.
+func (m *SocialTaskMutation) SetRefundedUnits(i int64) {
+	m.refunded_units = &i
+	m.addrefunded_units = nil
+}
+
+// RefundedUnits returns the value of the "refunded_units" field in the mutation.
+func (m *SocialTaskMutation) RefundedUnits() (r int64, exists bool) {
+	v := m.refunded_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRefundedUnits returns the old "refunded_units" field's value of the SocialTask entity.
+// If the SocialTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SocialTaskMutation) OldRefundedUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRefundedUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRefundedUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRefundedUnits: %w", err)
+	}
+	return oldValue.RefundedUnits, nil
+}
+
+// AddRefundedUnits adds i to the "refunded_units" field.
+func (m *SocialTaskMutation) AddRefundedUnits(i int64) {
+	if m.addrefunded_units != nil {
+		*m.addrefunded_units += i
+	} else {
+		m.addrefunded_units = &i
+	}
+}
+
+// AddedRefundedUnits returns the value that was added to the "refunded_units" field in this mutation.
+func (m *SocialTaskMutation) AddedRefundedUnits() (r int64, exists bool) {
+	v := m.addrefunded_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRefundedUnits resets all changes to the "refunded_units" field.
+func (m *SocialTaskMutation) ResetRefundedUnits() {
+	m.refunded_units = nil
+	m.addrefunded_units = nil
+}
+
+// SetRetailPaidUnits sets the "retail_paid_units" field.
+func (m *SocialTaskMutation) SetRetailPaidUnits(i int64) {
+	m.retail_paid_units = &i
+	m.addretail_paid_units = nil
+}
+
+// RetailPaidUnits returns the value of the "retail_paid_units" field in the mutation.
+func (m *SocialTaskMutation) RetailPaidUnits() (r int64, exists bool) {
+	v := m.retail_paid_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetailPaidUnits returns the old "retail_paid_units" field's value of the SocialTask entity.
+// If the SocialTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SocialTaskMutation) OldRetailPaidUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetailPaidUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetailPaidUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetailPaidUnits: %w", err)
+	}
+	return oldValue.RetailPaidUnits, nil
+}
+
+// AddRetailPaidUnits adds i to the "retail_paid_units" field.
+func (m *SocialTaskMutation) AddRetailPaidUnits(i int64) {
+	if m.addretail_paid_units != nil {
+		*m.addretail_paid_units += i
+	} else {
+		m.addretail_paid_units = &i
+	}
+}
+
+// AddedRetailPaidUnits returns the value that was added to the "retail_paid_units" field in this mutation.
+func (m *SocialTaskMutation) AddedRetailPaidUnits() (r int64, exists bool) {
+	v := m.addretail_paid_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRetailPaidUnits resets all changes to the "retail_paid_units" field.
+func (m *SocialTaskMutation) ResetRetailPaidUnits() {
+	m.retail_paid_units = nil
+	m.addretail_paid_units = nil
+}
+
+// SetRetailRefundedUnits sets the "retail_refunded_units" field.
+func (m *SocialTaskMutation) SetRetailRefundedUnits(i int64) {
+	m.retail_refunded_units = &i
+	m.addretail_refunded_units = nil
+}
+
+// RetailRefundedUnits returns the value of the "retail_refunded_units" field in the mutation.
+func (m *SocialTaskMutation) RetailRefundedUnits() (r int64, exists bool) {
+	v := m.retail_refunded_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetailRefundedUnits returns the old "retail_refunded_units" field's value of the SocialTask entity.
+// If the SocialTask object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SocialTaskMutation) OldRetailRefundedUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetailRefundedUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetailRefundedUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetailRefundedUnits: %w", err)
+	}
+	return oldValue.RetailRefundedUnits, nil
+}
+
+// AddRetailRefundedUnits adds i to the "retail_refunded_units" field.
+func (m *SocialTaskMutation) AddRetailRefundedUnits(i int64) {
+	if m.addretail_refunded_units != nil {
+		*m.addretail_refunded_units += i
+	} else {
+		m.addretail_refunded_units = &i
+	}
+}
+
+// AddedRetailRefundedUnits returns the value that was added to the "retail_refunded_units" field in this mutation.
+func (m *SocialTaskMutation) AddedRetailRefundedUnits() (r int64, exists bool) {
+	v := m.addretail_refunded_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRetailRefundedUnits resets all changes to the "retail_refunded_units" field.
+func (m *SocialTaskMutation) ResetRetailRefundedUnits() {
+	m.retail_refunded_units = nil
+	m.addretail_refunded_units = nil
+}
+
 // SetSettlementState sets the "settlement_state" field.
 func (m *SocialTaskMutation) SetSettlementState(s string) {
 	m.settlement_state = &s
@@ -97636,7 +98970,7 @@ func (m *SocialTaskMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SocialTaskMutation) Fields() []string {
-	fields := make([]string, 0, 46)
+	fields := make([]string, 0, 51)
 	if m.created_at != nil {
 		fields = append(fields, socialtask.FieldCreatedAt)
 	}
@@ -97732,6 +99066,21 @@ func (m *SocialTaskMutation) Fields() []string {
 	}
 	if m.cost_cents != nil {
 		fields = append(fields, socialtask.FieldCostCents)
+	}
+	if m.charged_units != nil {
+		fields = append(fields, socialtask.FieldChargedUnits)
+	}
+	if m.cost_units != nil {
+		fields = append(fields, socialtask.FieldCostUnits)
+	}
+	if m.refunded_units != nil {
+		fields = append(fields, socialtask.FieldRefundedUnits)
+	}
+	if m.retail_paid_units != nil {
+		fields = append(fields, socialtask.FieldRetailPaidUnits)
+	}
+	if m.retail_refunded_units != nil {
+		fields = append(fields, socialtask.FieldRetailRefundedUnits)
 	}
 	if m.settlement_state != nil {
 		fields = append(fields, socialtask.FieldSettlementState)
@@ -97847,6 +99196,16 @@ func (m *SocialTaskMutation) Field(name string) (ent.Value, bool) {
 		return m.ChargedAmount()
 	case socialtask.FieldCostCents:
 		return m.CostCents()
+	case socialtask.FieldChargedUnits:
+		return m.ChargedUnits()
+	case socialtask.FieldCostUnits:
+		return m.CostUnits()
+	case socialtask.FieldRefundedUnits:
+		return m.RefundedUnits()
+	case socialtask.FieldRetailPaidUnits:
+		return m.RetailPaidUnits()
+	case socialtask.FieldRetailRefundedUnits:
+		return m.RetailRefundedUnits()
 	case socialtask.FieldSettlementState:
 		return m.SettlementState()
 	case socialtask.FieldRefundedAmount:
@@ -97948,6 +99307,16 @@ func (m *SocialTaskMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldChargedAmount(ctx)
 	case socialtask.FieldCostCents:
 		return m.OldCostCents(ctx)
+	case socialtask.FieldChargedUnits:
+		return m.OldChargedUnits(ctx)
+	case socialtask.FieldCostUnits:
+		return m.OldCostUnits(ctx)
+	case socialtask.FieldRefundedUnits:
+		return m.OldRefundedUnits(ctx)
+	case socialtask.FieldRetailPaidUnits:
+		return m.OldRetailPaidUnits(ctx)
+	case socialtask.FieldRetailRefundedUnits:
+		return m.OldRetailRefundedUnits(ctx)
 	case socialtask.FieldSettlementState:
 		return m.OldSettlementState(ctx)
 	case socialtask.FieldRefundedAmount:
@@ -98209,6 +99578,41 @@ func (m *SocialTaskMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCostCents(v)
 		return nil
+	case socialtask.FieldChargedUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChargedUnits(v)
+		return nil
+	case socialtask.FieldCostUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCostUnits(v)
+		return nil
+	case socialtask.FieldRefundedUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRefundedUnits(v)
+		return nil
+	case socialtask.FieldRetailPaidUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetailPaidUnits(v)
+		return nil
+	case socialtask.FieldRetailRefundedUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetailRefundedUnits(v)
+		return nil
 	case socialtask.FieldSettlementState:
 		v, ok := value.(string)
 		if !ok {
@@ -98354,6 +99758,21 @@ func (m *SocialTaskMutation) AddedFields() []string {
 	if m.addcost_cents != nil {
 		fields = append(fields, socialtask.FieldCostCents)
 	}
+	if m.addcharged_units != nil {
+		fields = append(fields, socialtask.FieldChargedUnits)
+	}
+	if m.addcost_units != nil {
+		fields = append(fields, socialtask.FieldCostUnits)
+	}
+	if m.addrefunded_units != nil {
+		fields = append(fields, socialtask.FieldRefundedUnits)
+	}
+	if m.addretail_paid_units != nil {
+		fields = append(fields, socialtask.FieldRetailPaidUnits)
+	}
+	if m.addretail_refunded_units != nil {
+		fields = append(fields, socialtask.FieldRetailRefundedUnits)
+	}
 	if m.addrefunded_amount != nil {
 		fields = append(fields, socialtask.FieldRefundedAmount)
 	}
@@ -98409,6 +99828,16 @@ func (m *SocialTaskMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedChargedAmount()
 	case socialtask.FieldCostCents:
 		return m.AddedCostCents()
+	case socialtask.FieldChargedUnits:
+		return m.AddedChargedUnits()
+	case socialtask.FieldCostUnits:
+		return m.AddedCostUnits()
+	case socialtask.FieldRefundedUnits:
+		return m.AddedRefundedUnits()
+	case socialtask.FieldRetailPaidUnits:
+		return m.AddedRetailPaidUnits()
+	case socialtask.FieldRetailRefundedUnits:
+		return m.AddedRetailRefundedUnits()
 	case socialtask.FieldRefundedAmount:
 		return m.AddedRefundedAmount()
 	case socialtask.FieldRetailPaidAmount:
@@ -98522,6 +99951,41 @@ func (m *SocialTaskMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddCostCents(v)
+		return nil
+	case socialtask.FieldChargedUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddChargedUnits(v)
+		return nil
+	case socialtask.FieldCostUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCostUnits(v)
+		return nil
+	case socialtask.FieldRefundedUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRefundedUnits(v)
+		return nil
+	case socialtask.FieldRetailPaidUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRetailPaidUnits(v)
+		return nil
+	case socialtask.FieldRetailRefundedUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRetailRefundedUnits(v)
 		return nil
 	case socialtask.FieldRefundedAmount:
 		v, ok := value.(int64)
@@ -98709,6 +100173,21 @@ func (m *SocialTaskMutation) ResetField(name string) error {
 		return nil
 	case socialtask.FieldCostCents:
 		m.ResetCostCents()
+		return nil
+	case socialtask.FieldChargedUnits:
+		m.ResetChargedUnits()
+		return nil
+	case socialtask.FieldCostUnits:
+		m.ResetCostUnits()
+		return nil
+	case socialtask.FieldRefundedUnits:
+		m.ResetRefundedUnits()
+		return nil
+	case socialtask.FieldRetailPaidUnits:
+		m.ResetRetailPaidUnits()
+		return nil
+	case socialtask.FieldRetailRefundedUnits:
+		m.ResetRetailRefundedUnits()
 		return nil
 	case socialtask.FieldSettlementState:
 		m.ResetSettlementState()
@@ -99772,32 +101251,34 @@ func (m *StockAlertMutation) ResetEdge(name string) error {
 // SupplierAccountMutation represents an operation that mutates the SupplierAccount nodes in the graph.
 type SupplierAccountMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *uint64
-	created_at         *time.Time
-	updated_at         *time.Time
-	name               *string
-	api_key            *string
-	api_secret         *[]byte
-	contact            *string
-	status             *supplieraccount.Status
-	balance_cache      *int64
-	addbalance_cache   *int64
-	notify_url         *string
-	reviewed_at        *time.Time
-	protocol           *supplieraccount.Protocol
-	display_name       *string
-	owner_user_id      *uint64
-	addowner_user_id   *int64
-	apply_reason       *string
-	review_note        *string
-	ip_whitelist       *[]string
-	appendip_whitelist []string
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*SupplierAccount, error)
-	predicates         []predicate.SupplierAccount
+	op                   Op
+	typ                  string
+	id                   *uint64
+	created_at           *time.Time
+	updated_at           *time.Time
+	name                 *string
+	api_key              *string
+	api_secret           *[]byte
+	contact              *string
+	status               *supplieraccount.Status
+	balance_remainder    *int64
+	addbalance_remainder *int64
+	balance_cache        *int64
+	addbalance_cache     *int64
+	notify_url           *string
+	reviewed_at          *time.Time
+	protocol             *supplieraccount.Protocol
+	display_name         *string
+	owner_user_id        *uint64
+	addowner_user_id     *int64
+	apply_reason         *string
+	review_note          *string
+	ip_whitelist         *[]string
+	appendip_whitelist   []string
+	clearedFields        map[string]struct{}
+	done                 bool
+	oldValue             func(context.Context) (*SupplierAccount, error)
+	predicates           []predicate.SupplierAccount
 }
 
 var _ ent.Mutation = (*SupplierAccountMutation)(nil)
@@ -100167,6 +101648,62 @@ func (m *SupplierAccountMutation) OldStatus(ctx context.Context) (v supplieracco
 // ResetStatus resets all changes to the "status" field.
 func (m *SupplierAccountMutation) ResetStatus() {
 	m.status = nil
+}
+
+// SetBalanceRemainder sets the "balance_remainder" field.
+func (m *SupplierAccountMutation) SetBalanceRemainder(i int64) {
+	m.balance_remainder = &i
+	m.addbalance_remainder = nil
+}
+
+// BalanceRemainder returns the value of the "balance_remainder" field in the mutation.
+func (m *SupplierAccountMutation) BalanceRemainder() (r int64, exists bool) {
+	v := m.balance_remainder
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalanceRemainder returns the old "balance_remainder" field's value of the SupplierAccount entity.
+// If the SupplierAccount object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SupplierAccountMutation) OldBalanceRemainder(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalanceRemainder is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalanceRemainder requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalanceRemainder: %w", err)
+	}
+	return oldValue.BalanceRemainder, nil
+}
+
+// AddBalanceRemainder adds i to the "balance_remainder" field.
+func (m *SupplierAccountMutation) AddBalanceRemainder(i int64) {
+	if m.addbalance_remainder != nil {
+		*m.addbalance_remainder += i
+	} else {
+		m.addbalance_remainder = &i
+	}
+}
+
+// AddedBalanceRemainder returns the value that was added to the "balance_remainder" field in this mutation.
+func (m *SupplierAccountMutation) AddedBalanceRemainder() (r int64, exists bool) {
+	v := m.addbalance_remainder
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBalanceRemainder resets all changes to the "balance_remainder" field.
+func (m *SupplierAccountMutation) ResetBalanceRemainder() {
+	m.balance_remainder = nil
+	m.addbalance_remainder = nil
 }
 
 // SetBalanceCache sets the "balance_cache" field.
@@ -100675,7 +102212,7 @@ func (m *SupplierAccountMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SupplierAccountMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 17)
 	if m.created_at != nil {
 		fields = append(fields, supplieraccount.FieldCreatedAt)
 	}
@@ -100696,6 +102233,9 @@ func (m *SupplierAccountMutation) Fields() []string {
 	}
 	if m.status != nil {
 		fields = append(fields, supplieraccount.FieldStatus)
+	}
+	if m.balance_remainder != nil {
+		fields = append(fields, supplieraccount.FieldBalanceRemainder)
 	}
 	if m.balance_cache != nil {
 		fields = append(fields, supplieraccount.FieldBalanceCache)
@@ -100746,6 +102286,8 @@ func (m *SupplierAccountMutation) Field(name string) (ent.Value, bool) {
 		return m.Contact()
 	case supplieraccount.FieldStatus:
 		return m.Status()
+	case supplieraccount.FieldBalanceRemainder:
+		return m.BalanceRemainder()
 	case supplieraccount.FieldBalanceCache:
 		return m.BalanceCache()
 	case supplieraccount.FieldNotifyURL:
@@ -100787,6 +102329,8 @@ func (m *SupplierAccountMutation) OldField(ctx context.Context, name string) (en
 		return m.OldContact(ctx)
 	case supplieraccount.FieldStatus:
 		return m.OldStatus(ctx)
+	case supplieraccount.FieldBalanceRemainder:
+		return m.OldBalanceRemainder(ctx)
 	case supplieraccount.FieldBalanceCache:
 		return m.OldBalanceCache(ctx)
 	case supplieraccount.FieldNotifyURL:
@@ -100863,6 +102407,13 @@ func (m *SupplierAccountMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetStatus(v)
 		return nil
+	case supplieraccount.FieldBalanceRemainder:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalanceRemainder(v)
+		return nil
 	case supplieraccount.FieldBalanceCache:
 		v, ok := value.(int64)
 		if !ok {
@@ -100934,6 +102485,9 @@ func (m *SupplierAccountMutation) SetField(name string, value ent.Value) error {
 // this mutation.
 func (m *SupplierAccountMutation) AddedFields() []string {
 	var fields []string
+	if m.addbalance_remainder != nil {
+		fields = append(fields, supplieraccount.FieldBalanceRemainder)
+	}
 	if m.addbalance_cache != nil {
 		fields = append(fields, supplieraccount.FieldBalanceCache)
 	}
@@ -100948,6 +102502,8 @@ func (m *SupplierAccountMutation) AddedFields() []string {
 // was not set, or was not defined in the schema.
 func (m *SupplierAccountMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
+	case supplieraccount.FieldBalanceRemainder:
+		return m.AddedBalanceRemainder()
 	case supplieraccount.FieldBalanceCache:
 		return m.AddedBalanceCache()
 	case supplieraccount.FieldOwnerUserID:
@@ -100961,6 +102517,13 @@ func (m *SupplierAccountMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *SupplierAccountMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case supplieraccount.FieldBalanceRemainder:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBalanceRemainder(v)
+		return nil
 	case supplieraccount.FieldBalanceCache:
 		v, ok := value.(int64)
 		if !ok {
@@ -101074,6 +102637,9 @@ func (m *SupplierAccountMutation) ResetField(name string) error {
 	case supplieraccount.FieldStatus:
 		m.ResetStatus()
 		return nil
+	case supplieraccount.FieldBalanceRemainder:
+		m.ResetBalanceRemainder()
+		return nil
 	case supplieraccount.FieldBalanceCache:
 		m.ResetBalanceCache()
 		return nil
@@ -101164,6 +102730,8 @@ type SupplierLedgerEntryMutation struct {
 	supply_order_id    *uint64
 	addsupply_order_id *int64
 	_type              *string
+	amount_units       *int64
+	addamount_units    *int64
 	amount             *int64
 	addamount          *int64
 	currency           *string
@@ -101442,6 +103010,62 @@ func (m *SupplierLedgerEntryMutation) ResetType() {
 	m._type = nil
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (m *SupplierLedgerEntryMutation) SetAmountUnits(i int64) {
+	m.amount_units = &i
+	m.addamount_units = nil
+}
+
+// AmountUnits returns the value of the "amount_units" field in the mutation.
+func (m *SupplierLedgerEntryMutation) AmountUnits() (r int64, exists bool) {
+	v := m.amount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountUnits returns the old "amount_units" field's value of the SupplierLedgerEntry entity.
+// If the SupplierLedgerEntry object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SupplierLedgerEntryMutation) OldAmountUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountUnits: %w", err)
+	}
+	return oldValue.AmountUnits, nil
+}
+
+// AddAmountUnits adds i to the "amount_units" field.
+func (m *SupplierLedgerEntryMutation) AddAmountUnits(i int64) {
+	if m.addamount_units != nil {
+		*m.addamount_units += i
+	} else {
+		m.addamount_units = &i
+	}
+}
+
+// AddedAmountUnits returns the value that was added to the "amount_units" field in this mutation.
+func (m *SupplierLedgerEntryMutation) AddedAmountUnits() (r int64, exists bool) {
+	v := m.addamount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountUnits resets all changes to the "amount_units" field.
+func (m *SupplierLedgerEntryMutation) ResetAmountUnits() {
+	m.amount_units = nil
+	m.addamount_units = nil
+}
+
 // SetAmount sets the "amount" field.
 func (m *SupplierLedgerEntryMutation) SetAmount(i int64) {
 	m.amount = &i
@@ -101689,7 +103313,7 @@ func (m *SupplierLedgerEntryMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SupplierLedgerEntryMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.account_id != nil {
 		fields = append(fields, supplierledgerentry.FieldAccountID)
 	}
@@ -101698,6 +103322,9 @@ func (m *SupplierLedgerEntryMutation) Fields() []string {
 	}
 	if m._type != nil {
 		fields = append(fields, supplierledgerentry.FieldType)
+	}
+	if m.amount_units != nil {
+		fields = append(fields, supplierledgerentry.FieldAmountUnits)
 	}
 	if m.amount != nil {
 		fields = append(fields, supplierledgerentry.FieldAmount)
@@ -101728,6 +103355,8 @@ func (m *SupplierLedgerEntryMutation) Field(name string) (ent.Value, bool) {
 		return m.SupplyOrderID()
 	case supplierledgerentry.FieldType:
 		return m.GetType()
+	case supplierledgerentry.FieldAmountUnits:
+		return m.AmountUnits()
 	case supplierledgerentry.FieldAmount:
 		return m.Amount()
 	case supplierledgerentry.FieldCurrency:
@@ -101753,6 +103382,8 @@ func (m *SupplierLedgerEntryMutation) OldField(ctx context.Context, name string)
 		return m.OldSupplyOrderID(ctx)
 	case supplierledgerentry.FieldType:
 		return m.OldType(ctx)
+	case supplierledgerentry.FieldAmountUnits:
+		return m.OldAmountUnits(ctx)
 	case supplierledgerentry.FieldAmount:
 		return m.OldAmount(ctx)
 	case supplierledgerentry.FieldCurrency:
@@ -101792,6 +103423,13 @@ func (m *SupplierLedgerEntryMutation) SetField(name string, value ent.Value) err
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetType(v)
+		return nil
+	case supplierledgerentry.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountUnits(v)
 		return nil
 	case supplierledgerentry.FieldAmount:
 		v, ok := value.(int64)
@@ -101842,6 +103480,9 @@ func (m *SupplierLedgerEntryMutation) AddedFields() []string {
 	if m.addsupply_order_id != nil {
 		fields = append(fields, supplierledgerentry.FieldSupplyOrderID)
 	}
+	if m.addamount_units != nil {
+		fields = append(fields, supplierledgerentry.FieldAmountUnits)
+	}
 	if m.addamount != nil {
 		fields = append(fields, supplierledgerentry.FieldAmount)
 	}
@@ -101857,6 +103498,8 @@ func (m *SupplierLedgerEntryMutation) AddedField(name string) (ent.Value, bool) 
 		return m.AddedAccountID()
 	case supplierledgerentry.FieldSupplyOrderID:
 		return m.AddedSupplyOrderID()
+	case supplierledgerentry.FieldAmountUnits:
+		return m.AddedAmountUnits()
 	case supplierledgerentry.FieldAmount:
 		return m.AddedAmount()
 	}
@@ -101881,6 +103524,13 @@ func (m *SupplierLedgerEntryMutation) AddField(name string, value ent.Value) err
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddSupplyOrderID(v)
+		return nil
+	case supplierledgerentry.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountUnits(v)
 		return nil
 	case supplierledgerentry.FieldAmount:
 		v, ok := value.(int64)
@@ -101939,6 +103589,9 @@ func (m *SupplierLedgerEntryMutation) ResetField(name string) error {
 		return nil
 	case supplierledgerentry.FieldType:
 		m.ResetType()
+		return nil
+	case supplierledgerentry.FieldAmountUnits:
+		m.ResetAmountUnits()
 		return nil
 	case supplierledgerentry.FieldAmount:
 		m.ResetAmount()
@@ -102997,8 +104650,8 @@ type SupplyCatalogSnapshotMutation struct {
 	loaded_count     *int
 	addloaded_count  *int
 	message          *string
-	payload          *json.RawMessage
-	appendpayload    json.RawMessage
+	payload          *jsontext.Value
+	appendpayload    jsontext.Value
 	clearedFields    map[string]struct{}
 	done             bool
 	oldValue         func(context.Context) (*SupplyCatalogSnapshot, error)
@@ -103698,13 +105351,13 @@ func (m *SupplyCatalogSnapshotMutation) ResetMessage() {
 }
 
 // SetPayload sets the "payload" field.
-func (m *SupplyCatalogSnapshotMutation) SetPayload(jm json.RawMessage) {
-	m.payload = &jm
+func (m *SupplyCatalogSnapshotMutation) SetPayload(j jsontext.Value) {
+	m.payload = &j
 	m.appendpayload = nil
 }
 
 // Payload returns the value of the "payload" field in the mutation.
-func (m *SupplyCatalogSnapshotMutation) Payload() (r json.RawMessage, exists bool) {
+func (m *SupplyCatalogSnapshotMutation) Payload() (r jsontext.Value, exists bool) {
 	v := m.payload
 	if v == nil {
 		return
@@ -103715,7 +105368,7 @@ func (m *SupplyCatalogSnapshotMutation) Payload() (r json.RawMessage, exists boo
 // OldPayload returns the old "payload" field's value of the SupplyCatalogSnapshot entity.
 // If the SupplyCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SupplyCatalogSnapshotMutation) OldPayload(ctx context.Context) (v json.RawMessage, err error) {
+func (m *SupplyCatalogSnapshotMutation) OldPayload(ctx context.Context) (v jsontext.Value, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
 	}
@@ -103729,13 +105382,13 @@ func (m *SupplyCatalogSnapshotMutation) OldPayload(ctx context.Context) (v json.
 	return oldValue.Payload, nil
 }
 
-// AppendPayload adds jm to the "payload" field.
-func (m *SupplyCatalogSnapshotMutation) AppendPayload(jm json.RawMessage) {
-	m.appendpayload = append(m.appendpayload, jm...)
+// AppendPayload adds j to the "payload" field.
+func (m *SupplyCatalogSnapshotMutation) AppendPayload(j jsontext.Value) {
+	m.appendpayload = append(m.appendpayload, j...)
 }
 
 // AppendedPayload returns the list of values that were appended to the "payload" field in this mutation.
-func (m *SupplyCatalogSnapshotMutation) AppendedPayload() (json.RawMessage, bool) {
+func (m *SupplyCatalogSnapshotMutation) AppendedPayload() (jsontext.Value, bool) {
 	if len(m.appendpayload) == 0 {
 		return nil, false
 	}
@@ -104013,7 +105666,7 @@ func (m *SupplyCatalogSnapshotMutation) SetField(name string, value ent.Value) e
 		m.SetMessage(v)
 		return nil
 	case supplycatalogsnapshot.FieldPayload:
-		v, ok := value.(json.RawMessage)
+		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -106865,8 +108518,8 @@ type SupplyImportItemMutation struct {
 	addtask_id           *int64
 	code                 *string
 	name                 *string
-	snapshot             *json.RawMessage
-	appendsnapshot       json.RawMessage
+	snapshot             *jsontext.Value
+	appendsnapshot       jsontext.Value
 	state                *string
 	stage                *string
 	attempts             *int
@@ -107192,13 +108845,13 @@ func (m *SupplyImportItemMutation) ResetName() {
 }
 
 // SetSnapshot sets the "snapshot" field.
-func (m *SupplyImportItemMutation) SetSnapshot(jm json.RawMessage) {
-	m.snapshot = &jm
+func (m *SupplyImportItemMutation) SetSnapshot(j jsontext.Value) {
+	m.snapshot = &j
 	m.appendsnapshot = nil
 }
 
 // Snapshot returns the value of the "snapshot" field in the mutation.
-func (m *SupplyImportItemMutation) Snapshot() (r json.RawMessage, exists bool) {
+func (m *SupplyImportItemMutation) Snapshot() (r jsontext.Value, exists bool) {
 	v := m.snapshot
 	if v == nil {
 		return
@@ -107209,7 +108862,7 @@ func (m *SupplyImportItemMutation) Snapshot() (r json.RawMessage, exists bool) {
 // OldSnapshot returns the old "snapshot" field's value of the SupplyImportItem entity.
 // If the SupplyImportItem object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SupplyImportItemMutation) OldSnapshot(ctx context.Context) (v json.RawMessage, err error) {
+func (m *SupplyImportItemMutation) OldSnapshot(ctx context.Context) (v jsontext.Value, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldSnapshot is only allowed on UpdateOne operations")
 	}
@@ -107223,13 +108876,13 @@ func (m *SupplyImportItemMutation) OldSnapshot(ctx context.Context) (v json.RawM
 	return oldValue.Snapshot, nil
 }
 
-// AppendSnapshot adds jm to the "snapshot" field.
-func (m *SupplyImportItemMutation) AppendSnapshot(jm json.RawMessage) {
-	m.appendsnapshot = append(m.appendsnapshot, jm...)
+// AppendSnapshot adds j to the "snapshot" field.
+func (m *SupplyImportItemMutation) AppendSnapshot(j jsontext.Value) {
+	m.appendsnapshot = append(m.appendsnapshot, j...)
 }
 
 // AppendedSnapshot returns the list of values that were appended to the "snapshot" field in this mutation.
-func (m *SupplyImportItemMutation) AppendedSnapshot() (json.RawMessage, bool) {
+func (m *SupplyImportItemMutation) AppendedSnapshot() (jsontext.Value, bool) {
 	if len(m.appendsnapshot) == 0 {
 		return nil, false
 	}
@@ -107914,7 +109567,7 @@ func (m *SupplyImportItemMutation) SetField(name string, value ent.Value) error 
 		m.SetName(v)
 		return nil
 	case supplyimportitem.FieldSnapshot:
-		v, ok := value.(json.RawMessage)
+		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -110342,6 +111995,8 @@ type SupplyOrderMutation struct {
 	downstream_order_no *string
 	items               *[]map[string]interface{}
 	appenditems         []map[string]interface{}
+	amount_units        *int64
+	addamount_units     *int64
 	amount              *int64
 	addamount           *int64
 	status              *supplyorder.Status
@@ -110674,6 +112329,62 @@ func (m *SupplyOrderMutation) ResetItems() {
 	m.appenditems = nil
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (m *SupplyOrderMutation) SetAmountUnits(i int64) {
+	m.amount_units = &i
+	m.addamount_units = nil
+}
+
+// AmountUnits returns the value of the "amount_units" field in the mutation.
+func (m *SupplyOrderMutation) AmountUnits() (r int64, exists bool) {
+	v := m.amount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountUnits returns the old "amount_units" field's value of the SupplyOrder entity.
+// If the SupplyOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SupplyOrderMutation) OldAmountUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountUnits: %w", err)
+	}
+	return oldValue.AmountUnits, nil
+}
+
+// AddAmountUnits adds i to the "amount_units" field.
+func (m *SupplyOrderMutation) AddAmountUnits(i int64) {
+	if m.addamount_units != nil {
+		*m.addamount_units += i
+	} else {
+		m.addamount_units = &i
+	}
+}
+
+// AddedAmountUnits returns the value that was added to the "amount_units" field in this mutation.
+func (m *SupplyOrderMutation) AddedAmountUnits() (r int64, exists bool) {
+	v := m.addamount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountUnits resets all changes to the "amount_units" field.
+func (m *SupplyOrderMutation) ResetAmountUnits() {
+	m.amount_units = nil
+	m.addamount_units = nil
+}
+
 // SetAmount sets the "amount" field.
 func (m *SupplyOrderMutation) SetAmount(i int64) {
 	m.amount = &i
@@ -110968,7 +112679,7 @@ func (m *SupplyOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SupplyOrderMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.created_at != nil {
 		fields = append(fields, supplyorder.FieldCreatedAt)
 	}
@@ -110983,6 +112694,9 @@ func (m *SupplyOrderMutation) Fields() []string {
 	}
 	if m.items != nil {
 		fields = append(fields, supplyorder.FieldItems)
+	}
+	if m.amount_units != nil {
+		fields = append(fields, supplyorder.FieldAmountUnits)
 	}
 	if m.amount != nil {
 		fields = append(fields, supplyorder.FieldAmount)
@@ -111017,6 +112731,8 @@ func (m *SupplyOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.DownstreamOrderNo()
 	case supplyorder.FieldItems:
 		return m.Items()
+	case supplyorder.FieldAmountUnits:
+		return m.AmountUnits()
 	case supplyorder.FieldAmount:
 		return m.Amount()
 	case supplyorder.FieldStatus:
@@ -111046,6 +112762,8 @@ func (m *SupplyOrderMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldDownstreamOrderNo(ctx)
 	case supplyorder.FieldItems:
 		return m.OldItems(ctx)
+	case supplyorder.FieldAmountUnits:
+		return m.OldAmountUnits(ctx)
 	case supplyorder.FieldAmount:
 		return m.OldAmount(ctx)
 	case supplyorder.FieldStatus:
@@ -111100,6 +112818,13 @@ func (m *SupplyOrderMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetItems(v)
 		return nil
+	case supplyorder.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountUnits(v)
+		return nil
 	case supplyorder.FieldAmount:
 		v, ok := value.(int64)
 		if !ok {
@@ -111146,6 +112871,9 @@ func (m *SupplyOrderMutation) AddedFields() []string {
 	if m.addaccount_id != nil {
 		fields = append(fields, supplyorder.FieldAccountID)
 	}
+	if m.addamount_units != nil {
+		fields = append(fields, supplyorder.FieldAmountUnits)
+	}
 	if m.addamount != nil {
 		fields = append(fields, supplyorder.FieldAmount)
 	}
@@ -111162,6 +112890,8 @@ func (m *SupplyOrderMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case supplyorder.FieldAccountID:
 		return m.AddedAccountID()
+	case supplyorder.FieldAmountUnits:
+		return m.AddedAmountUnits()
 	case supplyorder.FieldAmount:
 		return m.AddedAmount()
 	case supplyorder.FieldLocalOrderID:
@@ -111181,6 +112911,13 @@ func (m *SupplyOrderMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddAccountID(v)
+		return nil
+	case supplyorder.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountUnits(v)
 		return nil
 	case supplyorder.FieldAmount:
 		v, ok := value.(int64)
@@ -111258,6 +112995,9 @@ func (m *SupplyOrderMutation) ResetField(name string) error {
 		return nil
 	case supplyorder.FieldItems:
 		m.ResetItems()
+		return nil
+	case supplyorder.FieldAmountUnits:
+		m.ResetAmountUnits()
 		return nil
 	case supplyorder.FieldAmount:
 		m.ResetAmount()
@@ -111341,8 +113081,8 @@ type SupplySyncTaskMutation struct {
 	force_reprice           *bool
 	request_key             *string
 	request_hash            *string
-	import_payload          *json.RawMessage
-	appendimport_payload    json.RawMessage
+	import_payload          *jsontext.Value
+	appendimport_payload    jsontext.Value
 	status                  *supplysynctask.Status
 	total_count             *int32
 	addtotal_count          *int32
@@ -111828,13 +113568,13 @@ func (m *SupplySyncTaskMutation) ResetRequestHash() {
 }
 
 // SetImportPayload sets the "import_payload" field.
-func (m *SupplySyncTaskMutation) SetImportPayload(jm json.RawMessage) {
-	m.import_payload = &jm
+func (m *SupplySyncTaskMutation) SetImportPayload(j jsontext.Value) {
+	m.import_payload = &j
 	m.appendimport_payload = nil
 }
 
 // ImportPayload returns the value of the "import_payload" field in the mutation.
-func (m *SupplySyncTaskMutation) ImportPayload() (r json.RawMessage, exists bool) {
+func (m *SupplySyncTaskMutation) ImportPayload() (r jsontext.Value, exists bool) {
 	v := m.import_payload
 	if v == nil {
 		return
@@ -111845,7 +113585,7 @@ func (m *SupplySyncTaskMutation) ImportPayload() (r json.RawMessage, exists bool
 // OldImportPayload returns the old "import_payload" field's value of the SupplySyncTask entity.
 // If the SupplySyncTask object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SupplySyncTaskMutation) OldImportPayload(ctx context.Context) (v json.RawMessage, err error) {
+func (m *SupplySyncTaskMutation) OldImportPayload(ctx context.Context) (v jsontext.Value, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldImportPayload is only allowed on UpdateOne operations")
 	}
@@ -111859,13 +113599,13 @@ func (m *SupplySyncTaskMutation) OldImportPayload(ctx context.Context) (v json.R
 	return oldValue.ImportPayload, nil
 }
 
-// AppendImportPayload adds jm to the "import_payload" field.
-func (m *SupplySyncTaskMutation) AppendImportPayload(jm json.RawMessage) {
-	m.appendimport_payload = append(m.appendimport_payload, jm...)
+// AppendImportPayload adds j to the "import_payload" field.
+func (m *SupplySyncTaskMutation) AppendImportPayload(j jsontext.Value) {
+	m.appendimport_payload = append(m.appendimport_payload, j...)
 }
 
 // AppendedImportPayload returns the list of values that were appended to the "import_payload" field in this mutation.
-func (m *SupplySyncTaskMutation) AppendedImportPayload() (json.RawMessage, bool) {
+func (m *SupplySyncTaskMutation) AppendedImportPayload() (jsontext.Value, bool) {
 	if len(m.appendimport_payload) == 0 {
 		return nil, false
 	}
@@ -113131,7 +114871,7 @@ func (m *SupplySyncTaskMutation) SetField(name string, value ent.Value) error {
 		m.SetRequestHash(v)
 		return nil
 	case supplysynctask.FieldImportPayload:
-		v, ok := value.(json.RawMessage)
+		v, ok := value.(jsontext.Value)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -121273,23 +123013,25 @@ func (m *VisitLogMutation) ResetEdge(name string) error {
 // WalletAccountMutation represents an operation that mutates the WalletAccount nodes in the graph.
 type WalletAccountMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *uint64
-	user_id       *uint64
-	adduser_id    *int64
-	currency      *string
-	available     *int64
-	addavailable  *int64
-	locked        *int64
-	addlocked     *int64
-	version       *int32
-	addversion    *int32
-	updated_at    *time.Time
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*WalletAccount, error)
-	predicates    []predicate.WalletAccount
+	op                     Op
+	typ                    string
+	id                     *uint64
+	user_id                *uint64
+	adduser_id             *int64
+	currency               *string
+	available_remainder    *int64
+	addavailable_remainder *int64
+	available              *int64
+	addavailable           *int64
+	locked                 *int64
+	addlocked              *int64
+	version                *int32
+	addversion             *int32
+	updated_at             *time.Time
+	clearedFields          map[string]struct{}
+	done                   bool
+	oldValue               func(context.Context) (*WalletAccount, error)
+	predicates             []predicate.WalletAccount
 }
 
 var _ ent.Mutation = (*WalletAccountMutation)(nil)
@@ -121486,6 +123228,62 @@ func (m *WalletAccountMutation) OldCurrency(ctx context.Context) (v string, err 
 // ResetCurrency resets all changes to the "currency" field.
 func (m *WalletAccountMutation) ResetCurrency() {
 	m.currency = nil
+}
+
+// SetAvailableRemainder sets the "available_remainder" field.
+func (m *WalletAccountMutation) SetAvailableRemainder(i int64) {
+	m.available_remainder = &i
+	m.addavailable_remainder = nil
+}
+
+// AvailableRemainder returns the value of the "available_remainder" field in the mutation.
+func (m *WalletAccountMutation) AvailableRemainder() (r int64, exists bool) {
+	v := m.available_remainder
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAvailableRemainder returns the old "available_remainder" field's value of the WalletAccount entity.
+// If the WalletAccount object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WalletAccountMutation) OldAvailableRemainder(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAvailableRemainder is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAvailableRemainder requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAvailableRemainder: %w", err)
+	}
+	return oldValue.AvailableRemainder, nil
+}
+
+// AddAvailableRemainder adds i to the "available_remainder" field.
+func (m *WalletAccountMutation) AddAvailableRemainder(i int64) {
+	if m.addavailable_remainder != nil {
+		*m.addavailable_remainder += i
+	} else {
+		m.addavailable_remainder = &i
+	}
+}
+
+// AddedAvailableRemainder returns the value that was added to the "available_remainder" field in this mutation.
+func (m *WalletAccountMutation) AddedAvailableRemainder() (r int64, exists bool) {
+	v := m.addavailable_remainder
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAvailableRemainder resets all changes to the "available_remainder" field.
+func (m *WalletAccountMutation) ResetAvailableRemainder() {
+	m.available_remainder = nil
+	m.addavailable_remainder = nil
 }
 
 // SetAvailable sets the "available" field.
@@ -121726,12 +123524,15 @@ func (m *WalletAccountMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *WalletAccountMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
 	if m.user_id != nil {
 		fields = append(fields, walletaccount.FieldUserID)
 	}
 	if m.currency != nil {
 		fields = append(fields, walletaccount.FieldCurrency)
+	}
+	if m.available_remainder != nil {
+		fields = append(fields, walletaccount.FieldAvailableRemainder)
 	}
 	if m.available != nil {
 		fields = append(fields, walletaccount.FieldAvailable)
@@ -121757,6 +123558,8 @@ func (m *WalletAccountMutation) Field(name string) (ent.Value, bool) {
 		return m.UserID()
 	case walletaccount.FieldCurrency:
 		return m.Currency()
+	case walletaccount.FieldAvailableRemainder:
+		return m.AvailableRemainder()
 	case walletaccount.FieldAvailable:
 		return m.Available()
 	case walletaccount.FieldLocked:
@@ -121778,6 +123581,8 @@ func (m *WalletAccountMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldUserID(ctx)
 	case walletaccount.FieldCurrency:
 		return m.OldCurrency(ctx)
+	case walletaccount.FieldAvailableRemainder:
+		return m.OldAvailableRemainder(ctx)
 	case walletaccount.FieldAvailable:
 		return m.OldAvailable(ctx)
 	case walletaccount.FieldLocked:
@@ -121808,6 +123613,13 @@ func (m *WalletAccountMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCurrency(v)
+		return nil
+	case walletaccount.FieldAvailableRemainder:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAvailableRemainder(v)
 		return nil
 	case walletaccount.FieldAvailable:
 		v, ok := value.(int64)
@@ -121848,6 +123660,9 @@ func (m *WalletAccountMutation) AddedFields() []string {
 	if m.adduser_id != nil {
 		fields = append(fields, walletaccount.FieldUserID)
 	}
+	if m.addavailable_remainder != nil {
+		fields = append(fields, walletaccount.FieldAvailableRemainder)
+	}
 	if m.addavailable != nil {
 		fields = append(fields, walletaccount.FieldAvailable)
 	}
@@ -121867,6 +123682,8 @@ func (m *WalletAccountMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case walletaccount.FieldUserID:
 		return m.AddedUserID()
+	case walletaccount.FieldAvailableRemainder:
+		return m.AddedAvailableRemainder()
 	case walletaccount.FieldAvailable:
 		return m.AddedAvailable()
 	case walletaccount.FieldLocked:
@@ -121888,6 +123705,13 @@ func (m *WalletAccountMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddUserID(v)
+		return nil
+	case walletaccount.FieldAvailableRemainder:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAvailableRemainder(v)
 		return nil
 	case walletaccount.FieldAvailable:
 		v, ok := value.(int64)
@@ -121942,6 +123766,9 @@ func (m *WalletAccountMutation) ResetField(name string) error {
 		return nil
 	case walletaccount.FieldCurrency:
 		m.ResetCurrency()
+		return nil
+	case walletaccount.FieldAvailableRemainder:
+		m.ResetAvailableRemainder()
 		return nil
 	case walletaccount.FieldAvailable:
 		m.ResetAvailable()
@@ -122010,31 +123837,37 @@ func (m *WalletAccountMutation) ResetEdge(name string) error {
 // WalletTransactionMutation represents an operation that mutates the WalletTransaction nodes in the graph.
 type WalletTransactionMutation struct {
 	config
-	op                Op
-	typ               string
-	id                *uint64
-	user_id           *uint64
-	adduser_id        *int64
-	direction         *string
-	_type             *string
-	amount            *int64
-	addamount         *int64
-	balance_before    *int64
-	addbalance_before *int64
-	balance_after     *int64
-	addbalance_after  *int64
-	currency          *string
-	reference         *string
-	order_id          *uint64
-	addorder_id       *int64
-	operator_id       *uint64
-	addoperator_id    *int64
-	remark            *string
-	created_at        *time.Time
-	clearedFields     map[string]struct{}
-	done              bool
-	oldValue          func(context.Context) (*WalletTransaction, error)
-	predicates        []predicate.WalletTransaction
+	op                      Op
+	typ                     string
+	id                      *uint64
+	user_id                 *uint64
+	adduser_id              *int64
+	direction               *string
+	_type                   *string
+	amount_units            *int64
+	addamount_units         *int64
+	balance_before_units    *int64
+	addbalance_before_units *int64
+	balance_after_units     *int64
+	addbalance_after_units  *int64
+	amount                  *int64
+	addamount               *int64
+	balance_before          *int64
+	addbalance_before       *int64
+	balance_after           *int64
+	addbalance_after        *int64
+	currency                *string
+	reference               *string
+	order_id                *uint64
+	addorder_id             *int64
+	operator_id             *uint64
+	addoperator_id          *int64
+	remark                  *string
+	created_at              *time.Time
+	clearedFields           map[string]struct{}
+	done                    bool
+	oldValue                func(context.Context) (*WalletTransaction, error)
+	predicates              []predicate.WalletTransaction
 }
 
 var _ ent.Mutation = (*WalletTransactionMutation)(nil)
@@ -122267,6 +124100,174 @@ func (m *WalletTransactionMutation) OldType(ctx context.Context) (v string, err 
 // ResetType resets all changes to the "type" field.
 func (m *WalletTransactionMutation) ResetType() {
 	m._type = nil
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (m *WalletTransactionMutation) SetAmountUnits(i int64) {
+	m.amount_units = &i
+	m.addamount_units = nil
+}
+
+// AmountUnits returns the value of the "amount_units" field in the mutation.
+func (m *WalletTransactionMutation) AmountUnits() (r int64, exists bool) {
+	v := m.amount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountUnits returns the old "amount_units" field's value of the WalletTransaction entity.
+// If the WalletTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WalletTransactionMutation) OldAmountUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountUnits: %w", err)
+	}
+	return oldValue.AmountUnits, nil
+}
+
+// AddAmountUnits adds i to the "amount_units" field.
+func (m *WalletTransactionMutation) AddAmountUnits(i int64) {
+	if m.addamount_units != nil {
+		*m.addamount_units += i
+	} else {
+		m.addamount_units = &i
+	}
+}
+
+// AddedAmountUnits returns the value that was added to the "amount_units" field in this mutation.
+func (m *WalletTransactionMutation) AddedAmountUnits() (r int64, exists bool) {
+	v := m.addamount_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountUnits resets all changes to the "amount_units" field.
+func (m *WalletTransactionMutation) ResetAmountUnits() {
+	m.amount_units = nil
+	m.addamount_units = nil
+}
+
+// SetBalanceBeforeUnits sets the "balance_before_units" field.
+func (m *WalletTransactionMutation) SetBalanceBeforeUnits(i int64) {
+	m.balance_before_units = &i
+	m.addbalance_before_units = nil
+}
+
+// BalanceBeforeUnits returns the value of the "balance_before_units" field in the mutation.
+func (m *WalletTransactionMutation) BalanceBeforeUnits() (r int64, exists bool) {
+	v := m.balance_before_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalanceBeforeUnits returns the old "balance_before_units" field's value of the WalletTransaction entity.
+// If the WalletTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WalletTransactionMutation) OldBalanceBeforeUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalanceBeforeUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalanceBeforeUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalanceBeforeUnits: %w", err)
+	}
+	return oldValue.BalanceBeforeUnits, nil
+}
+
+// AddBalanceBeforeUnits adds i to the "balance_before_units" field.
+func (m *WalletTransactionMutation) AddBalanceBeforeUnits(i int64) {
+	if m.addbalance_before_units != nil {
+		*m.addbalance_before_units += i
+	} else {
+		m.addbalance_before_units = &i
+	}
+}
+
+// AddedBalanceBeforeUnits returns the value that was added to the "balance_before_units" field in this mutation.
+func (m *WalletTransactionMutation) AddedBalanceBeforeUnits() (r int64, exists bool) {
+	v := m.addbalance_before_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBalanceBeforeUnits resets all changes to the "balance_before_units" field.
+func (m *WalletTransactionMutation) ResetBalanceBeforeUnits() {
+	m.balance_before_units = nil
+	m.addbalance_before_units = nil
+}
+
+// SetBalanceAfterUnits sets the "balance_after_units" field.
+func (m *WalletTransactionMutation) SetBalanceAfterUnits(i int64) {
+	m.balance_after_units = &i
+	m.addbalance_after_units = nil
+}
+
+// BalanceAfterUnits returns the value of the "balance_after_units" field in the mutation.
+func (m *WalletTransactionMutation) BalanceAfterUnits() (r int64, exists bool) {
+	v := m.balance_after_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBalanceAfterUnits returns the old "balance_after_units" field's value of the WalletTransaction entity.
+// If the WalletTransaction object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WalletTransactionMutation) OldBalanceAfterUnits(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBalanceAfterUnits is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBalanceAfterUnits requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBalanceAfterUnits: %w", err)
+	}
+	return oldValue.BalanceAfterUnits, nil
+}
+
+// AddBalanceAfterUnits adds i to the "balance_after_units" field.
+func (m *WalletTransactionMutation) AddBalanceAfterUnits(i int64) {
+	if m.addbalance_after_units != nil {
+		*m.addbalance_after_units += i
+	} else {
+		m.addbalance_after_units = &i
+	}
+}
+
+// AddedBalanceAfterUnits returns the value that was added to the "balance_after_units" field in this mutation.
+func (m *WalletTransactionMutation) AddedBalanceAfterUnits() (r int64, exists bool) {
+	v := m.addbalance_after_units
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetBalanceAfterUnits resets all changes to the "balance_after_units" field.
+func (m *WalletTransactionMutation) ResetBalanceAfterUnits() {
+	m.balance_after_units = nil
+	m.addbalance_after_units = nil
 }
 
 // SetAmount sets the "amount" field.
@@ -122768,7 +124769,7 @@ func (m *WalletTransactionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *WalletTransactionMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 15)
 	if m.user_id != nil {
 		fields = append(fields, wallettransaction.FieldUserID)
 	}
@@ -122777,6 +124778,15 @@ func (m *WalletTransactionMutation) Fields() []string {
 	}
 	if m._type != nil {
 		fields = append(fields, wallettransaction.FieldType)
+	}
+	if m.amount_units != nil {
+		fields = append(fields, wallettransaction.FieldAmountUnits)
+	}
+	if m.balance_before_units != nil {
+		fields = append(fields, wallettransaction.FieldBalanceBeforeUnits)
+	}
+	if m.balance_after_units != nil {
+		fields = append(fields, wallettransaction.FieldBalanceAfterUnits)
 	}
 	if m.amount != nil {
 		fields = append(fields, wallettransaction.FieldAmount)
@@ -122819,6 +124829,12 @@ func (m *WalletTransactionMutation) Field(name string) (ent.Value, bool) {
 		return m.Direction()
 	case wallettransaction.FieldType:
 		return m.GetType()
+	case wallettransaction.FieldAmountUnits:
+		return m.AmountUnits()
+	case wallettransaction.FieldBalanceBeforeUnits:
+		return m.BalanceBeforeUnits()
+	case wallettransaction.FieldBalanceAfterUnits:
+		return m.BalanceAfterUnits()
 	case wallettransaction.FieldAmount:
 		return m.Amount()
 	case wallettransaction.FieldBalanceBefore:
@@ -122852,6 +124868,12 @@ func (m *WalletTransactionMutation) OldField(ctx context.Context, name string) (
 		return m.OldDirection(ctx)
 	case wallettransaction.FieldType:
 		return m.OldType(ctx)
+	case wallettransaction.FieldAmountUnits:
+		return m.OldAmountUnits(ctx)
+	case wallettransaction.FieldBalanceBeforeUnits:
+		return m.OldBalanceBeforeUnits(ctx)
+	case wallettransaction.FieldBalanceAfterUnits:
+		return m.OldBalanceAfterUnits(ctx)
 	case wallettransaction.FieldAmount:
 		return m.OldAmount(ctx)
 	case wallettransaction.FieldBalanceBefore:
@@ -122899,6 +124921,27 @@ func (m *WalletTransactionMutation) SetField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetType(v)
+		return nil
+	case wallettransaction.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountUnits(v)
+		return nil
+	case wallettransaction.FieldBalanceBeforeUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalanceBeforeUnits(v)
+		return nil
+	case wallettransaction.FieldBalanceAfterUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBalanceAfterUnits(v)
 		return nil
 	case wallettransaction.FieldAmount:
 		v, ok := value.(int64)
@@ -122974,6 +125017,15 @@ func (m *WalletTransactionMutation) AddedFields() []string {
 	if m.adduser_id != nil {
 		fields = append(fields, wallettransaction.FieldUserID)
 	}
+	if m.addamount_units != nil {
+		fields = append(fields, wallettransaction.FieldAmountUnits)
+	}
+	if m.addbalance_before_units != nil {
+		fields = append(fields, wallettransaction.FieldBalanceBeforeUnits)
+	}
+	if m.addbalance_after_units != nil {
+		fields = append(fields, wallettransaction.FieldBalanceAfterUnits)
+	}
 	if m.addamount != nil {
 		fields = append(fields, wallettransaction.FieldAmount)
 	}
@@ -122999,6 +125051,12 @@ func (m *WalletTransactionMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case wallettransaction.FieldUserID:
 		return m.AddedUserID()
+	case wallettransaction.FieldAmountUnits:
+		return m.AddedAmountUnits()
+	case wallettransaction.FieldBalanceBeforeUnits:
+		return m.AddedBalanceBeforeUnits()
+	case wallettransaction.FieldBalanceAfterUnits:
+		return m.AddedBalanceAfterUnits()
 	case wallettransaction.FieldAmount:
 		return m.AddedAmount()
 	case wallettransaction.FieldBalanceBefore:
@@ -123024,6 +125082,27 @@ func (m *WalletTransactionMutation) AddField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddUserID(v)
+		return nil
+	case wallettransaction.FieldAmountUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountUnits(v)
+		return nil
+	case wallettransaction.FieldBalanceBeforeUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBalanceBeforeUnits(v)
+		return nil
+	case wallettransaction.FieldBalanceAfterUnits:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddBalanceAfterUnits(v)
 		return nil
 	case wallettransaction.FieldAmount:
 		v, ok := value.(int64)
@@ -123116,6 +125195,15 @@ func (m *WalletTransactionMutation) ResetField(name string) error {
 		return nil
 	case wallettransaction.FieldType:
 		m.ResetType()
+		return nil
+	case wallettransaction.FieldAmountUnits:
+		m.ResetAmountUnits()
+		return nil
+	case wallettransaction.FieldBalanceBeforeUnits:
+		m.ResetBalanceBeforeUnits()
+		return nil
+	case wallettransaction.FieldBalanceAfterUnits:
+		m.ResetBalanceAfterUnits()
 		return nil
 	case wallettransaction.FieldAmount:
 		m.ResetAmount()

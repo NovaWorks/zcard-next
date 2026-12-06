@@ -4,6 +4,7 @@ package ent
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -29,7 +30,7 @@ type ProductContentBatch struct {
 	// ActorID holds the value of the "actor_id" field.
 	ActorID uint64 `json:"actor_id,omitempty"`
 	// Payload holds the value of the "payload" field.
-	Payload json.RawMessage `json:"payload,omitempty"`
+	Payload jsontext.Value `json:"payload,omitempty"`
 	// ExpiresAt holds the value of the "expires_at" field.
 	ExpiresAt time.Time `json:"expires_at,omitempty"`
 	// Completed holds the value of the "completed" field.

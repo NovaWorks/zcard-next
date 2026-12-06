@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"time"
@@ -65,13 +65,13 @@ func (_u *SettingUpdate) SetNillableKey(v *string) *SettingUpdate {
 }
 
 // SetValue sets the "value" field.
-func (_u *SettingUpdate) SetValue(v json.RawMessage) *SettingUpdate {
+func (_u *SettingUpdate) SetValue(v jsontext.Value) *SettingUpdate {
 	_u.mutation.SetValue(v)
 	return _u
 }
 
 // AppendValue appends value to the "value" field.
-func (_u *SettingUpdate) AppendValue(v json.RawMessage) *SettingUpdate {
+func (_u *SettingUpdate) AppendValue(v jsontext.Value) *SettingUpdate {
 	_u.mutation.AppendValue(v)
 	return _u
 }
@@ -216,13 +216,13 @@ func (_u *SettingUpdateOne) SetNillableKey(v *string) *SettingUpdateOne {
 }
 
 // SetValue sets the "value" field.
-func (_u *SettingUpdateOne) SetValue(v json.RawMessage) *SettingUpdateOne {
+func (_u *SettingUpdateOne) SetValue(v jsontext.Value) *SettingUpdateOne {
 	_u.mutation.SetValue(v)
 	return _u
 }
 
 // AppendValue appends value to the "value" field.
-func (_u *SettingUpdateOne) AppendValue(v json.RawMessage) *SettingUpdateOne {
+func (_u *SettingUpdateOne) AppendValue(v jsontext.Value) *SettingUpdateOne {
 	_u.mutation.AppendValue(v)
 	return _u
 }

@@ -78,6 +78,7 @@ type SocialSchema struct {
 }
 
 type SocialQuote struct {
+	AmountUnits      Integer          `json:"amount_units,omitempty"`
 	QuoteID          string           `json:"quote_id"`
 	ProductID        string           `json:"product_id"`
 	SchemaRevision   string           `json:"schema_revision"`
@@ -90,6 +91,7 @@ type SocialQuote struct {
 }
 
 type SocialPurchase struct {
+	MaxSupplyAmountUnits Integer          `json:"max_supply_amount_units,omitempty"`
 	QuoteID              string           `json:"quote_id"`
 	ProductID            string           `json:"product_id"`
 	SchemaRevision       string           `json:"schema_revision"`
@@ -101,6 +103,8 @@ type SocialPurchase struct {
 }
 
 type SocialSnapshot struct {
+	PaidAmountUnits     Integer `json:"paid_amount_units,omitempty"`
+	RefundedAmountUnits Integer `json:"refunded_amount_units,omitempty"`
 	State               string  `json:"state"`
 	Version             Integer `json:"version"`
 	Quantity            *int64  `json:"quantity,omitempty"`
@@ -118,6 +122,7 @@ type SocialSnapshot struct {
 }
 
 type SocialOrder struct {
+	AmountUnits       Integer         `json:"amount_units,omitempty"`
 	SupplyOrderID     string          `json:"supply_order_id"`
 	DownstreamOrderNo string          `json:"downstream_order_no"`
 	Status            string          `json:"status"`
@@ -424,4 +429,15 @@ func socialLineCount(s string) int64 {
 		}
 	}
 	return n
+}
+
+// Explicit negotiation keeps legacy whole-cent callers and their frozen quotes unchanged.
+type settlementPrecisionKey struct{}
+
+func WithSettlementPrecision(ctx context.Context, precision int) context.Context {
+	return context.WithValue(ctx, settlementPrecisionKey{}, precision)
+}
+func SettlementPrecision(ctx context.Context) int {
+	value, _ := ctx.Value(settlementPrecisionKey{}).(int)
+	return value
 }

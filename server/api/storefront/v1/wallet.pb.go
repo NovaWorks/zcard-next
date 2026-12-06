@@ -29,8 +29,12 @@ type BalanceReply struct {
 	LockedCents    int64                  `protobuf:"varint,2,opt,name=locked_cents,json=lockedCents,proto3" json:"locked_cents,omitempty"`
 	TotalCents     int64                  `protobuf:"varint,3,opt,name=total_cents,json=totalCents,proto3" json:"total_cents,omitempty"`
 	Points         int64                  `protobuf:"varint,4,opt,name=points,proto3" json:"points,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Authoritative decimal major units; legacy *_cents remain cent projections.
+	AvailableAmount string `protobuf:"bytes,5,opt,name=available_amount,json=availableAmount,proto3" json:"available_amount,omitempty"`
+	LockedAmount    string `protobuf:"bytes,6,opt,name=locked_amount,json=lockedAmount,proto3" json:"locked_amount,omitempty"`
+	TotalAmount     string `protobuf:"bytes,7,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *BalanceReply) Reset() {
@@ -89,6 +93,27 @@ func (x *BalanceReply) GetPoints() int64 {
 		return x.Points
 	}
 	return 0
+}
+
+func (x *BalanceReply) GetAvailableAmount() string {
+	if x != nil {
+		return x.AvailableAmount
+	}
+	return ""
+}
+
+func (x *BalanceReply) GetLockedAmount() string {
+	if x != nil {
+		return x.LockedAmount
+	}
+	return ""
+}
+
+func (x *BalanceReply) GetTotalAmount() string {
+	if x != nil {
+		return x.TotalAmount
+	}
+	return ""
 }
 
 type ListTxRequest struct {
@@ -206,8 +231,11 @@ type Tx struct {
 	Remark            string                 `protobuf:"bytes,7,opt,name=remark,proto3" json:"remark,omitempty"`
 	CreatedAt         int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	DisplayReference  string                 `protobuf:"bytes,9,opt,name=display_reference,json=displayReference,proto3" json:"display_reference,omitempty"` // 展示用业务单号，reference 保留原始幂等键
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Authoritative decimal major units; legacy *_cents remain cent projections.
+	Amount        string `protobuf:"bytes,10,opt,name=amount,proto3" json:"amount,omitempty"`
+	BalanceAfter  string `protobuf:"bytes,11,opt,name=balance_after,json=balanceAfter,proto3" json:"balance_after,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Tx) Reset() {
@@ -299,6 +327,20 @@ func (x *Tx) GetCreatedAt() int64 {
 func (x *Tx) GetDisplayReference() string {
 	if x != nil {
 		return x.DisplayReference
+	}
+	return ""
+}
+
+func (x *Tx) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
+}
+
+func (x *Tx) GetBalanceAfter() string {
+	if x != nil {
+		return x.BalanceAfter
 	}
 	return ""
 }
@@ -922,19 +964,22 @@ var File_storefront_v1_wallet_proto protoreflect.FileDescriptor
 
 const file_storefront_v1_wallet_proto_rawDesc = "" +
 	"\n" +
-	"\x1astorefront/v1/wallet.proto\x12\x17zcard.api.storefront.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1bstorefront/v1/payment.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/protobuf/empty.proto\"\x93\x01\n" +
+	"\x1astorefront/v1/wallet.proto\x12\x17zcard.api.storefront.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1bstorefront/v1/payment.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1bgoogle/protobuf/empty.proto\"\x86\x02\n" +
 	"\fBalanceReply\x12'\n" +
 	"\x0favailable_cents\x18\x01 \x01(\x03R\x0eavailableCents\x12!\n" +
 	"\flocked_cents\x18\x02 \x01(\x03R\vlockedCents\x12\x1f\n" +
 	"\vtotal_cents\x18\x03 \x01(\x03R\n" +
 	"totalCents\x12\x16\n" +
-	"\x06points\x18\x04 \x01(\x03R\x06points\"@\n" +
+	"\x06points\x18\x04 \x01(\x03R\x06points\x12)\n" +
+	"\x10available_amount\x18\x05 \x01(\tR\x0favailableAmount\x12#\n" +
+	"\rlocked_amount\x18\x06 \x01(\tR\flockedAmount\x12!\n" +
+	"\ftotal_amount\x18\a \x01(\tR\vtotalAmount\"@\n" +
 	"\rListTxRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"d\n" +
 	"\vListTxReply\x12?\n" +
 	"\ftransactions\x18\x01 \x03(\v2\x1b.zcard.api.storefront.v1.TxR\ftransactions\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\"\x9b\x02\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\xd8\x02\n" +
 	"\x02Tx\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1c\n" +
 	"\tdirection\x18\x02 \x01(\tR\tdirection\x12\x12\n" +
@@ -945,7 +990,10 @@ const file_storefront_v1_wallet_proto_rawDesc = "" +
 	"\x06remark\x18\a \x01(\tR\x06remark\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\b \x01(\x03R\tcreatedAt\x12+\n" +
-	"\x11display_reference\x18\t \x01(\tR\x10displayReference\"\xa3\x01\n" +
+	"\x11display_reference\x18\t \x01(\tR\x10displayReference\x12\x16\n" +
+	"\x06amount\x18\n" +
+	" \x01(\tR\x06amount\x12#\n" +
+	"\rbalance_after\x18\v \x01(\tR\fbalanceAfter\"\xa3\x01\n" +
 	"\x15CreateRechargeRequest\x12&\n" +
 	"\famount_cents\x18\x01 \x01(\x03B\x03\xe0A\x02R\vamountCents\x12\x1d\n" +
 	"\achannel\x18\x02 \x01(\tB\x03\xe0A\x02R\achannel\x12\x1b\n" +

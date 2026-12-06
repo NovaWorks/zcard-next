@@ -98,4 +98,9 @@ message PaymentQuote {
   string charged_currency = 11;
   int64 charged_units = 12;
   int32 charged_precision = 13;
+
+  // Authoritative decimal major units; legacy *_cents remain cent projections.
+  string base_amount = 14;
+  string fee_amount = 15;
+  string total_amount = 16;
 }

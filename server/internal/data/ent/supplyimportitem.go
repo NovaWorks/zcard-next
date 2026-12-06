@@ -4,6 +4,7 @@ package ent
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -29,7 +30,7 @@ type SupplyImportItem struct {
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Snapshot holds the value of the "snapshot" field.
-	Snapshot json.RawMessage `json:"snapshot,omitempty"`
+	Snapshot jsontext.Value `json:"snapshot,omitempty"`
 	// State holds the value of the "state" field.
 	State string `json:"state,omitempty"`
 	// Stage holds the value of the "stage" field.

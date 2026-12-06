@@ -113,6 +113,7 @@ message SupplierAccountReply {
   string apply_reason = 14; // 申请理由（前台申请时填）
   string review_note = 15; // 审核意见/驳回理由
   repeated string ip_whitelist = 16; // IP 白名单（空=所有 IP 放行；精确 IP 或 CIDR）
+  string balance_amount = 17;
 }
 
 message CreateSupplierAccountRequest {
@@ -184,6 +185,7 @@ message SupplierLedgerEntry {
   string reference = 6;
   string remark = 7;
   int64 created_at = 8;
+  string exact_amount = 9;
 }
 
 message ListSupplierLedgerReply {

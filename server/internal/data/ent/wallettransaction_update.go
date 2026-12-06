@@ -76,6 +76,69 @@ func (_u *WalletTransactionUpdate) SetNillableType(v *string) *WalletTransaction
 	return _u
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_u *WalletTransactionUpdate) SetAmountUnits(v int64) *WalletTransactionUpdate {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *WalletTransactionUpdate) SetNillableAmountUnits(v *int64) *WalletTransactionUpdate {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *WalletTransactionUpdate) AddAmountUnits(v int64) *WalletTransactionUpdate {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
+// SetBalanceBeforeUnits sets the "balance_before_units" field.
+func (_u *WalletTransactionUpdate) SetBalanceBeforeUnits(v int64) *WalletTransactionUpdate {
+	_u.mutation.ResetBalanceBeforeUnits()
+	_u.mutation.SetBalanceBeforeUnits(v)
+	return _u
+}
+
+// SetNillableBalanceBeforeUnits sets the "balance_before_units" field if the given value is not nil.
+func (_u *WalletTransactionUpdate) SetNillableBalanceBeforeUnits(v *int64) *WalletTransactionUpdate {
+	if v != nil {
+		_u.SetBalanceBeforeUnits(*v)
+	}
+	return _u
+}
+
+// AddBalanceBeforeUnits adds value to the "balance_before_units" field.
+func (_u *WalletTransactionUpdate) AddBalanceBeforeUnits(v int64) *WalletTransactionUpdate {
+	_u.mutation.AddBalanceBeforeUnits(v)
+	return _u
+}
+
+// SetBalanceAfterUnits sets the "balance_after_units" field.
+func (_u *WalletTransactionUpdate) SetBalanceAfterUnits(v int64) *WalletTransactionUpdate {
+	_u.mutation.ResetBalanceAfterUnits()
+	_u.mutation.SetBalanceAfterUnits(v)
+	return _u
+}
+
+// SetNillableBalanceAfterUnits sets the "balance_after_units" field if the given value is not nil.
+func (_u *WalletTransactionUpdate) SetNillableBalanceAfterUnits(v *int64) *WalletTransactionUpdate {
+	if v != nil {
+		_u.SetBalanceAfterUnits(*v)
+	}
+	return _u
+}
+
+// AddBalanceAfterUnits adds value to the "balance_after_units" field.
+func (_u *WalletTransactionUpdate) AddBalanceAfterUnits(v int64) *WalletTransactionUpdate {
+	_u.mutation.AddBalanceAfterUnits(v)
+	return _u
+}
+
 // SetAmount sets the "amount" field.
 func (_u *WalletTransactionUpdate) SetAmount(v int64) *WalletTransactionUpdate {
 	_u.mutation.ResetAmount()
@@ -327,6 +390,24 @@ func (_u *WalletTransactionUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.GetType(); ok {
 		_spec.SetField(wallettransaction.FieldType, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(wallettransaction.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(wallettransaction.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.BalanceBeforeUnits(); ok {
+		_spec.SetField(wallettransaction.FieldBalanceBeforeUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBalanceBeforeUnits(); ok {
+		_spec.AddField(wallettransaction.FieldBalanceBeforeUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.BalanceAfterUnits(); ok {
+		_spec.SetField(wallettransaction.FieldBalanceAfterUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBalanceAfterUnits(); ok {
+		_spec.AddField(wallettransaction.FieldBalanceAfterUnits, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(wallettransaction.FieldAmount, field.TypeInt64, value)
 	}
@@ -441,6 +522,69 @@ func (_u *WalletTransactionUpdateOne) SetNillableType(v *string) *WalletTransact
 	if v != nil {
 		_u.SetType(*v)
 	}
+	return _u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (_u *WalletTransactionUpdateOne) SetAmountUnits(v int64) *WalletTransactionUpdateOne {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *WalletTransactionUpdateOne) SetNillableAmountUnits(v *int64) *WalletTransactionUpdateOne {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *WalletTransactionUpdateOne) AddAmountUnits(v int64) *WalletTransactionUpdateOne {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
+// SetBalanceBeforeUnits sets the "balance_before_units" field.
+func (_u *WalletTransactionUpdateOne) SetBalanceBeforeUnits(v int64) *WalletTransactionUpdateOne {
+	_u.mutation.ResetBalanceBeforeUnits()
+	_u.mutation.SetBalanceBeforeUnits(v)
+	return _u
+}
+
+// SetNillableBalanceBeforeUnits sets the "balance_before_units" field if the given value is not nil.
+func (_u *WalletTransactionUpdateOne) SetNillableBalanceBeforeUnits(v *int64) *WalletTransactionUpdateOne {
+	if v != nil {
+		_u.SetBalanceBeforeUnits(*v)
+	}
+	return _u
+}
+
+// AddBalanceBeforeUnits adds value to the "balance_before_units" field.
+func (_u *WalletTransactionUpdateOne) AddBalanceBeforeUnits(v int64) *WalletTransactionUpdateOne {
+	_u.mutation.AddBalanceBeforeUnits(v)
+	return _u
+}
+
+// SetBalanceAfterUnits sets the "balance_after_units" field.
+func (_u *WalletTransactionUpdateOne) SetBalanceAfterUnits(v int64) *WalletTransactionUpdateOne {
+	_u.mutation.ResetBalanceAfterUnits()
+	_u.mutation.SetBalanceAfterUnits(v)
+	return _u
+}
+
+// SetNillableBalanceAfterUnits sets the "balance_after_units" field if the given value is not nil.
+func (_u *WalletTransactionUpdateOne) SetNillableBalanceAfterUnits(v *int64) *WalletTransactionUpdateOne {
+	if v != nil {
+		_u.SetBalanceAfterUnits(*v)
+	}
+	return _u
+}
+
+// AddBalanceAfterUnits adds value to the "balance_after_units" field.
+func (_u *WalletTransactionUpdateOne) AddBalanceAfterUnits(v int64) *WalletTransactionUpdateOne {
+	_u.mutation.AddBalanceAfterUnits(v)
 	return _u
 }
 
@@ -724,6 +868,24 @@ func (_u *WalletTransactionUpdateOne) sqlSave(ctx context.Context) (_node *Walle
 	}
 	if value, ok := _u.mutation.GetType(); ok {
 		_spec.SetField(wallettransaction.FieldType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(wallettransaction.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(wallettransaction.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.BalanceBeforeUnits(); ok {
+		_spec.SetField(wallettransaction.FieldBalanceBeforeUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBalanceBeforeUnits(); ok {
+		_spec.AddField(wallettransaction.FieldBalanceBeforeUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.BalanceAfterUnits(); ok {
+		_spec.SetField(wallettransaction.FieldBalanceAfterUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedBalanceAfterUnits(); ok {
+		_spec.AddField(wallettransaction.FieldBalanceAfterUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(wallettransaction.FieldAmount, field.TypeInt64, value)

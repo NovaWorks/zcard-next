@@ -12,6 +12,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/orderaccess"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	"github.com/go-kratos/kratos/v3/errors"
@@ -66,7 +67,7 @@ func (s *StoreSocialOrderService) Get(ctx context.Context, req *storefrontv1.Soc
 	return s.reply(ctx, row)
 }
 func (s *StoreSocialOrderService) reply(ctx context.Context, row *ent.SocialTask) (*storefrontv1.SocialRetailOrderReply, error) {
-	out := &storefrontv1.SocialRetailOrderReply{State: row.State, Phase: row.Phase, PaidAmountCents: row.RetailPaidAmount, RefundedAmountCents: row.RetailRefundedAmount, RefundStatus: row.RetailRefundState, CanCancel: row.CanCancel, CanRefill: row.CanRefill, Active: !socialTerminal(row.State) && row.Phase != "done" && row.Phase != "review"}
+	out := &storefrontv1.SocialRetailOrderReply{State: row.State, Phase: row.Phase, PaidAmountCents: row.RetailPaidAmount, RefundedAmountCents: row.RetailRefundedAmount, PaidAmount: money.FormatUnits(money.ResolveUnits(row.RetailPaidUnits, row.RetailPaidAmount)), RefundedAmount: money.FormatUnits(money.ResolveUnits(row.RetailRefundedUnits, row.RetailRefundedAmount)), RefundStatus: row.RetailRefundState, CanCancel: row.CanCancel, CanRefill: row.CanRefill, Active: !socialTerminal(row.State) && row.Phase != "done" && row.Phase != "review"}
 	if len(row.SnapshotCipher) > 0 {
 		raw, e := s.svc.cipher.Open(row.SnapshotCipher, row.OrderItemID, row.SubsiteID)
 		if e != nil {
@@ -77,6 +78,8 @@ func (s *StoreSocialOrderService) reply(ctx context.Context, row *ent.SocialTask
 			return nil, errors.InternalServer("social.READ_FAILED", "服务进度暂时无法读取")
 		}
 		// Wholesale cost and account ledger references are private to B.
+		snapshot.PaidAmountUnits = supplyport.Integer(row.RetailPaidUnits)
+		snapshot.RefundedAmountUnits = supplyport.Integer(row.RetailRefundedUnits)
 		snapshot.PaidAmountCents = supplyport.Integer(row.RetailPaidAmount)
 		snapshot.RefundedAmountCents = supplyport.Integer(row.RetailRefundedAmount)
 		snapshot.RefundReference = ""

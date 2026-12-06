@@ -77,7 +77,7 @@
             <span class="pay-mono">{{ o.order_no }}</span>
             <span :class="statusBadge(o.status)">{{ statusText(o.status) }}</span>
           </div>
-          <span class="guest-order-amount">{{ formatMoney(o.total_cents) }}</span>
+          <span class="guest-order-amount">{{ formatBaseExact(o.total_amount,o.total_cents) }}</span>
           <span class="muted guest-order-time">{{ fmtTime(o.created_at) }}</span>
           <button class="btn btn-primary guest-order-btn" :disabled="loading" @click="pickOrder(o.order_no)">
             {{ loading ? "…" : $t('查看订单') }}
@@ -124,6 +124,7 @@
 </template>
 
 <script setup lang="ts">
+import {formatBaseExact} from "@/api/client";
 import OrderAccessRecovery from '@/components/OrderAccessRecovery.vue';
 import { uiText, t as $t, localeTag } from '@/i18n';
 

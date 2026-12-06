@@ -6,6 +6,7 @@ import (
 	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplymapping"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/captcha"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
@@ -156,6 +157,10 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 	if e != nil {
 		return nil, errors.BadRequest("social.INVALID_PARAMETERS", e.Error())
 	}
+	if req.SettlementPrecision != 0 && req.SettlementPrecision != 5 {
+		return nil, errors.BadRequest("social.INVALID_PRECISION", "结算精度不支持")
+	}
+	ctx = supplyport.WithSettlementPrecision(ctx, int(req.SettlementPrecision))
 	quote, e := client.QuoteSocial(ctx, p.UpstreamProductCode, params, schema.Revision)
 	if e != nil {
 		return nil, e
@@ -169,12 +174,22 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 	if !ok {
 		return nil, errors.ServiceUnavailable("social.PRICING_UNAVAILABLE", "服务定价尚未配置")
 	}
+	if req.SettlementPrecision == 5 && quote.AmountUnits <= 0 {
+		return nil, errors.BadRequest("social.PRECISION_UNSUPPORTED", "供货端尚未支持五位精度实际结算，请先升级供货端")
+	}
 	amount, calculatedAmount, pricingRevision, e := pricer.PriceSocialRetail(ctx, p.UpstreamSourceID, p.ID, quote)
 	if e != nil {
 		return nil, e
 	}
 	if amount < int64(quote.AmountCents) || !money.ValidCents(amount) {
 		return nil, errors.BadRequest("social.INVALID_PRICE", "服务总价无效")
+	}
+	amountUnits := int64(0)
+	if quote.AmountUnits > 0 {
+		amountUnits, e = money.DecimalUnits(calculatedAmount)
+		if e != nil || amountUnits <= 0 {
+			return nil, errors.BadRequest("social.INVALID_PRICE", "精确报价无效")
+		}
 	}
 	raw, _ := json.Marshal(params)
 	sealed, e := s.uc.AccessCipher.Seal(string(raw), p.ID, p.SubsiteID)
@@ -207,12 +222,12 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 		if current.LockVersion != p.LockVersion || current.Status != 1 || current.UpstreamSourceID != conn.ID || current.UpstreamProductCode != p.UpstreamProductCode || identity != data.SocialConnectionIdentity(currentConn) || pricingRevision != data.SocialRetailPricingRevision(currentConn, m) {
 			return errors.Conflict("social.QUOTE_CHANGED", "服务或定价已变化，请重新报价")
 		}
-		return c.SocialQuote.Create().SetID(id).SetRole("retail").SetUserID(uid).SetSubsiteID(0).SetProductID(p.ID).SetConnectionID(conn.ID).SetConnectionIdentity(identity).SetProductRevision(p.LockVersion).SetSchemaRevision(schema.Revision).SetPricingRevision(pricingRevision).SetUpstreamProductID(p.UpstreamProductCode).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetSupplyQuoteID(quote.QuoteID).SetCurrency("CNY").SetAmountCents(amount).SetCostCents(int64(quote.AmountCents)).SetExpiresAt(expires).Exec(ctx)
+		return c.SocialQuote.Create().SetID(id).SetRole("retail").SetUserID(uid).SetSubsiteID(0).SetProductID(p.ID).SetConnectionID(conn.ID).SetConnectionIdentity(identity).SetProductRevision(p.LockVersion).SetSchemaRevision(schema.Revision).SetPricingRevision(pricingRevision).SetUpstreamProductID(p.UpstreamProductCode).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetSupplyQuoteID(quote.QuoteID).SetCurrency("CNY").SetAmountCents(amount).SetCostCents(int64(quote.AmountCents)).SetAmountUnits(amountUnits).SetCostUnits(int64(quote.AmountUnits)).SetExpiresAt(expires).Exec(ctx)
 	})
 	if e != nil {
 		return nil, e
 	}
-	return &storefrontv1.SocialRetailQuoteReply{QuoteId: id, AmountCents: amount, CalculatedAmount: calculatedAmount, Currency: "CNY", ExpiresAt: expires, Quantity: quantity}, nil
+	return &storefrontv1.SocialRetailQuoteReply{QuoteId: id, AmountCents: amount, CalculatedAmount: calculatedAmount, PayableAmount: money.FormatUnits(money.ResolveUnits(amountUnits, amount)), Currency: "CNY", ExpiresAt: expires, Quantity: quantity}, nil
 }
 func (s *StoreSocialProductService) Buy(ctx context.Context, req *storefrontv1.SocialRetailBuyRequest) (*storefrontv1.CreateOrderReply, error) {
 	uid, e := socialBuyer(ctx)
@@ -251,7 +266,11 @@ func (s *StoreSocialProductService) Buy(ctx context.Context, req *storefrontv1.S
 		return nil, mapOrderErr(err)
 	}
 	if previous != nil {
-		return &storefrontv1.CreateOrderReply{OrderNo: previous.OrderNo, TotalCents: previous.TotalCents, ExpiresAt: previous.ExpiresAt.Unix(), OrderAccessToken: previous.OrderAccessToken}, nil
+		o, err := data.Client(ctx, s.uc.Data).Order.Query().Where(order.OrderNo(previous.OrderNo)).Only(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &storefrontv1.CreateOrderReply{OrderNo: previous.OrderNo, TotalCents: previous.TotalCents, TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)), ExpiresAt: previous.ExpiresAt.Unix(), OrderAccessToken: previous.OrderAccessToken}, nil
 	}
 	if uid == 0 && s.captcha != nil {
 		if err := s.captcha.VerifyScene(ctx, captcha.SceneOrder, req.CaptchaId, req.CaptchaCode); err != nil {
@@ -267,5 +286,9 @@ func (s *StoreSocialProductService) Buy(ctx context.Context, req *storefrontv1.S
 	if e != nil {
 		return nil, mapOrderErr(e)
 	}
-	return &storefrontv1.CreateOrderReply{OrderNo: result.OrderNo, TotalCents: result.TotalCents, ExpiresAt: result.ExpiresAt.Unix(), OrderAccessToken: result.OrderAccessToken}, nil
+	o, err := data.Client(ctx, s.uc.Data).Order.Query().Where(order.OrderNo(result.OrderNo)).Only(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &storefrontv1.CreateOrderReply{OrderNo: result.OrderNo, TotalCents: result.TotalCents, TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)), ExpiresAt: result.ExpiresAt.Unix(), OrderAccessToken: result.OrderAccessToken}, nil
 }

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -25,7 +26,7 @@ type OutboxEvent struct {
 	// 聚合根 ID（订单号/支付单号）
 	AggregateID string `json:"aggregate_id,omitempty"`
 	// 事件载荷（proto schema，只加字段不改语义）
-	Payload json.RawMessage `json:"payload,omitempty"`
+	Payload jsontext.Value `json:"payload,omitempty"`
 	// 防重复发布幂等键（order:123:paid）
 	DedupeKey string `json:"dedupe_key,omitempty"`
 	// Status holds the value of the "status" field.

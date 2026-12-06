@@ -1447,68 +1447,80 @@ func init() {
 	orderDescRequestHash := orderFields[15].Descriptor()
 	// order.DefaultRequestHash holds the default value on creation for the request_hash field.
 	order.DefaultRequestHash = orderDescRequestHash.Default.(string)
+	// orderDescTotalUnits is the schema descriptor for total_units field.
+	orderDescTotalUnits := orderFields[16].Descriptor()
+	// order.DefaultTotalUnits holds the default value on creation for the total_units field.
+	order.DefaultTotalUnits = orderDescTotalUnits.Default.(int64)
+	// orderDescCostUnits is the schema descriptor for cost_units field.
+	orderDescCostUnits := orderFields[17].Descriptor()
+	// order.DefaultCostUnits holds the default value on creation for the cost_units field.
+	order.DefaultCostUnits = orderDescCostUnits.Default.(int64)
 	// orderDescTotalAmount is the schema descriptor for total_amount field.
-	orderDescTotalAmount := orderFields[16].Descriptor()
+	orderDescTotalAmount := orderFields[18].Descriptor()
 	// order.DefaultTotalAmount holds the default value on creation for the total_amount field.
 	order.DefaultTotalAmount = orderDescTotalAmount.Default.(int64)
 	// orderDescCost is the schema descriptor for cost field.
-	orderDescCost := orderFields[17].Descriptor()
+	orderDescCost := orderFields[19].Descriptor()
 	// order.DefaultCost holds the default value on creation for the cost field.
 	order.DefaultCost = orderDescCost.Default.(int64)
 	// orderDescBaseCurrency is the schema descriptor for base_currency field.
-	orderDescBaseCurrency := orderFields[18].Descriptor()
+	orderDescBaseCurrency := orderFields[20].Descriptor()
 	// order.BaseCurrencyValidator is a validator for the "base_currency" field. It is called by the builders before save.
 	order.BaseCurrencyValidator = orderDescBaseCurrency.Validators[0].(func(string) error)
 	// orderDescDisplayCurrency is the schema descriptor for display_currency field.
-	orderDescDisplayCurrency := orderFields[19].Descriptor()
+	orderDescDisplayCurrency := orderFields[21].Descriptor()
 	// order.DisplayCurrencyValidator is a validator for the "display_currency" field. It is called by the builders before save.
 	order.DisplayCurrencyValidator = orderDescDisplayCurrency.Validators[0].(func(string) error)
 	// orderDescPaymentChannel is the schema descriptor for payment_channel field.
-	orderDescPaymentChannel := orderFields[22].Descriptor()
+	orderDescPaymentChannel := orderFields[24].Descriptor()
 	// order.PaymentChannelValidator is a validator for the "payment_channel" field. It is called by the builders before save.
 	order.PaymentChannelValidator = orderDescPaymentChannel.Validators[0].(func(string) error)
 	// orderDescContact is the schema descriptor for contact field.
-	orderDescContact := orderFields[23].Descriptor()
+	orderDescContact := orderFields[25].Descriptor()
 	// order.ContactValidator is a validator for the "contact" field. It is called by the builders before save.
 	order.ContactValidator = orderDescContact.Validators[0].(func(string) error)
 	// orderDescClientIP is the schema descriptor for client_ip field.
-	orderDescClientIP := orderFields[24].Descriptor()
+	orderDescClientIP := orderFields[26].Descriptor()
 	// order.ClientIPValidator is a validator for the "client_ip" field. It is called by the builders before save.
 	order.ClientIPValidator = orderDescClientIP.Validators[0].(func(string) error)
 	// orderDescRiskIP is the schema descriptor for risk_ip field.
-	orderDescRiskIP := orderFields[25].Descriptor()
+	orderDescRiskIP := orderFields[27].Descriptor()
 	// order.RiskIPValidator is a validator for the "risk_ip" field. It is called by the builders before save.
 	order.RiskIPValidator = orderDescRiskIP.Validators[0].(func(string) error)
 	// orderDescIdempotencyKey is the schema descriptor for idempotency_key field.
-	orderDescIdempotencyKey := orderFields[33].Descriptor()
+	orderDescIdempotencyKey := orderFields[35].Descriptor()
 	// order.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
 	order.IdempotencyKeyValidator = orderDescIdempotencyKey.Validators[0].(func(string) error)
 	// orderDescExpiryAttempts is the schema descriptor for expiry_attempts field.
-	orderDescExpiryAttempts := orderFields[39].Descriptor()
+	orderDescExpiryAttempts := orderFields[41].Descriptor()
 	// order.DefaultExpiryAttempts holds the default value on creation for the expiry_attempts field.
 	order.DefaultExpiryAttempts = orderDescExpiryAttempts.Default.(int32)
 	// orderDescExpiryReview is the schema descriptor for expiry_review field.
-	orderDescExpiryReview := orderFields[40].Descriptor()
+	orderDescExpiryReview := orderFields[42].Descriptor()
 	// order.DefaultExpiryReview holds the default value on creation for the expiry_review field.
 	order.DefaultExpiryReview = orderDescExpiryReview.Default.(bool)
 	// orderDescExpiryReason is the schema descriptor for expiry_reason field.
-	orderDescExpiryReason := orderFields[41].Descriptor()
+	orderDescExpiryReason := orderFields[43].Descriptor()
 	// order.DefaultExpiryReason holds the default value on creation for the expiry_reason field.
 	order.DefaultExpiryReason = orderDescExpiryReason.Default.(string)
 	// order.ExpiryReasonValidator is a validator for the "expiry_reason" field. It is called by the builders before save.
 	order.ExpiryReasonValidator = orderDescExpiryReason.Validators[0].(func(string) error)
 	orderamountlineFields := schema.OrderAmountLine{}.Fields()
 	_ = orderamountlineFields
+	// orderamountlineDescAmountUnits is the schema descriptor for amount_units field.
+	orderamountlineDescAmountUnits := orderamountlineFields[4].Descriptor()
+	// orderamountline.DefaultAmountUnits holds the default value on creation for the amount_units field.
+	orderamountline.DefaultAmountUnits = orderamountlineDescAmountUnits.Default.(int64)
 	// orderamountlineDescSourceType is the schema descriptor for source_type field.
-	orderamountlineDescSourceType := orderamountlineFields[5].Descriptor()
+	orderamountlineDescSourceType := orderamountlineFields[6].Descriptor()
 	// orderamountline.SourceTypeValidator is a validator for the "source_type" field. It is called by the builders before save.
 	orderamountline.SourceTypeValidator = orderamountlineDescSourceType.Validators[0].(func(string) error)
 	// orderamountlineDescSeq is the schema descriptor for seq field.
-	orderamountlineDescSeq := orderamountlineFields[7].Descriptor()
+	orderamountlineDescSeq := orderamountlineFields[8].Descriptor()
 	// orderamountline.DefaultSeq holds the default value on creation for the seq field.
 	orderamountline.DefaultSeq = orderamountlineDescSeq.Default.(int32)
 	// orderamountlineDescCreatedAt is the schema descriptor for created_at field.
-	orderamountlineDescCreatedAt := orderamountlineFields[9].Descriptor()
+	orderamountlineDescCreatedAt := orderamountlineFields[10].Descriptor()
 	// orderamountline.DefaultCreatedAt holds the default value on creation for the created_at field.
 	orderamountline.DefaultCreatedAt = orderamountlineDescCreatedAt.Default.(func() time.Time)
 	orderdeliveryMixin := schema.OrderDelivery{}.Mixin()
@@ -1587,52 +1599,68 @@ func init() {
 	orderitemDescSkuName := orderitemFields[14].Descriptor()
 	// orderitem.SkuNameValidator is a validator for the "sku_name" field. It is called by the builders before save.
 	orderitem.SkuNameValidator = orderitemDescSkuName.Validators[0].(func(string) error)
+	// orderitemDescAmountUnits is the schema descriptor for amount_units field.
+	orderitemDescAmountUnits := orderitemFields[15].Descriptor()
+	// orderitem.DefaultAmountUnits holds the default value on creation for the amount_units field.
+	orderitem.DefaultAmountUnits = orderitemDescAmountUnits.Default.(int64)
+	// orderitemDescCostUnits is the schema descriptor for cost_units field.
+	orderitemDescCostUnits := orderitemFields[16].Descriptor()
+	// orderitem.DefaultCostUnits holds the default value on creation for the cost_units field.
+	orderitem.DefaultCostUnits = orderitemDescCostUnits.Default.(int64)
+	// orderitemDescPaidUnits is the schema descriptor for paid_units field.
+	orderitemDescPaidUnits := orderitemFields[17].Descriptor()
+	// orderitem.DefaultPaidUnits holds the default value on creation for the paid_units field.
+	orderitem.DefaultPaidUnits = orderitemDescPaidUnits.Default.(int64)
+	// orderitemDescRefundedUnits is the schema descriptor for refunded_units field.
+	orderitemDescRefundedUnits := orderitemFields[18].Descriptor()
+	// orderitem.DefaultRefundedUnits holds the default value on creation for the refunded_units field.
+	orderitem.DefaultRefundedUnits = orderitemDescRefundedUnits.Default.(int64)
 	// orderitemDescCost is the schema descriptor for cost field.
-	orderitemDescCost := orderitemFields[18].Descriptor()
+	orderitemDescCost := orderitemFields[22].Descriptor()
 	// orderitem.DefaultCost holds the default value on creation for the cost field.
 	orderitem.DefaultCost = orderitemDescCost.Default.(int64)
 	// orderitemDescGoodsType is the schema descriptor for goods_type field.
-	orderitemDescGoodsType := orderitemFields[19].Descriptor()
+	orderitemDescGoodsType := orderitemFields[23].Descriptor()
 	// orderitem.DefaultGoodsType holds the default value on creation for the goods_type field.
 	orderitem.DefaultGoodsType = orderitemDescGoodsType.Default.(string)
 	// orderitemDescInventoryTracked is the schema descriptor for inventory_tracked field.
-	orderitemDescInventoryTracked := orderitemFields[20].Descriptor()
+	orderitemDescInventoryTracked := orderitemFields[24].Descriptor()
 	// orderitem.DefaultInventoryTracked holds the default value on creation for the inventory_tracked field.
 	orderitem.DefaultInventoryTracked = orderitemDescInventoryTracked.Default.(bool)
 	// orderitemDescPaidAmount is the schema descriptor for paid_amount field.
-	orderitemDescPaidAmount := orderitemFields[21].Descriptor()
+	orderitemDescPaidAmount := orderitemFields[25].Descriptor()
 	// orderitem.DefaultPaidAmount holds the default value on creation for the paid_amount field.
 	orderitem.DefaultPaidAmount = orderitemDescPaidAmount.Default.(int64)
 	// orderitemDescShippingAmount is the schema descriptor for shipping_amount field.
-	orderitemDescShippingAmount := orderitemFields[22].Descriptor()
+	orderitemDescShippingAmount := orderitemFields[26].Descriptor()
 	// orderitem.DefaultShippingAmount holds the default value on creation for the shipping_amount field.
 	orderitem.DefaultShippingAmount = orderitemDescShippingAmount.Default.(int64)
 	// orderitemDescRefundedAmount is the schema descriptor for refunded_amount field.
-	orderitemDescRefundedAmount := orderitemFields[23].Descriptor()
+	orderitemDescRefundedAmount := orderitemFields[27].Descriptor()
 	// orderitem.DefaultRefundedAmount holds the default value on creation for the refunded_amount field.
 	orderitem.DefaultRefundedAmount = orderitemDescRefundedAmount.Default.(int64)
 	// orderitemDescRefundedShipping is the schema descriptor for refunded_shipping field.
-	orderitemDescRefundedShipping := orderitemFields[24].Descriptor()
+	orderitemDescRefundedShipping := orderitemFields[28].Descriptor()
 	// orderitem.DefaultRefundedShipping holds the default value on creation for the refunded_shipping field.
 	orderitem.DefaultRefundedShipping = orderitemDescRefundedShipping.Default.(int64)
 	// orderitemDescCanceledQuantity is the schema descriptor for canceled_quantity field.
-	orderitemDescCanceledQuantity := orderitemFields[25].Descriptor()
+	orderitemDescCanceledQuantity := orderitemFields[29].Descriptor()
 	// orderitem.DefaultCanceledQuantity holds the default value on creation for the canceled_quantity field.
 	orderitem.DefaultCanceledQuantity = orderitemDescCanceledQuantity.Default.(int32)
 	// orderitemDescShippedQuantity is the schema descriptor for shipped_quantity field.
-	orderitemDescShippedQuantity := orderitemFields[26].Descriptor()
+	orderitemDescShippedQuantity := orderitemFields[30].Descriptor()
 	// orderitem.DefaultShippedQuantity holds the default value on creation for the shipped_quantity field.
 	orderitem.DefaultShippedQuantity = orderitemDescShippedQuantity.Default.(int32)
 	// orderitemDescReceivedQuantity is the schema descriptor for received_quantity field.
-	orderitemDescReceivedQuantity := orderitemFields[27].Descriptor()
+	orderitemDescReceivedQuantity := orderitemFields[31].Descriptor()
 	// orderitem.DefaultReceivedQuantity holds the default value on creation for the received_quantity field.
 	orderitem.DefaultReceivedQuantity = orderitemDescReceivedQuantity.Default.(int32)
 	// orderitemDescReturnedQuantity is the schema descriptor for returned_quantity field.
-	orderitemDescReturnedQuantity := orderitemFields[28].Descriptor()
+	orderitemDescReturnedQuantity := orderitemFields[32].Descriptor()
 	// orderitem.DefaultReturnedQuantity holds the default value on creation for the returned_quantity field.
 	orderitem.DefaultReturnedQuantity = orderitemDescReturnedQuantity.Default.(int32)
 	// orderitemDescFulfillmentStatus is the schema descriptor for fulfillment_status field.
-	orderitemDescFulfillmentStatus := orderitemFields[31].Descriptor()
+	orderitemDescFulfillmentStatus := orderitemFields[35].Descriptor()
 	// orderitem.DefaultFulfillmentStatus holds the default value on creation for the fulfillment_status field.
 	orderitem.DefaultFulfillmentStatus = orderitemDescFulfillmentStatus.Default.(string)
 	// orderitem.FulfillmentStatusValidator is a validator for the "fulfillment_status" field. It is called by the builders before save.
@@ -1767,32 +1795,36 @@ func init() {
 	paymentDescChannelOrderNo := paymentFields[10].Descriptor()
 	// payment.ChannelOrderNoValidator is a validator for the "channel_order_no" field. It is called by the builders before save.
 	payment.ChannelOrderNoValidator = paymentDescChannelOrderNo.Validators[0].(func(string) error)
+	// paymentDescAmountUnits is the schema descriptor for amount_units field.
+	paymentDescAmountUnits := paymentFields[12].Descriptor()
+	// payment.DefaultAmountUnits holds the default value on creation for the amount_units field.
+	payment.DefaultAmountUnits = paymentDescAmountUnits.Default.(int64)
 	// paymentDescChargedAmount is the schema descriptor for charged_amount field.
-	paymentDescChargedAmount := paymentFields[12].Descriptor()
+	paymentDescChargedAmount := paymentFields[13].Descriptor()
 	// payment.DefaultChargedAmount holds the default value on creation for the charged_amount field.
 	payment.DefaultChargedAmount = paymentDescChargedAmount.Default.(int64)
 	// paymentDescChargedCurrency is the schema descriptor for charged_currency field.
-	paymentDescChargedCurrency := paymentFields[13].Descriptor()
+	paymentDescChargedCurrency := paymentFields[14].Descriptor()
 	// payment.ChargedCurrencyValidator is a validator for the "charged_currency" field. It is called by the builders before save.
 	payment.ChargedCurrencyValidator = paymentDescChargedCurrency.Validators[0].(func(string) error)
 	// paymentDescExchangeRate is the schema descriptor for exchange_rate field.
-	paymentDescExchangeRate := paymentFields[14].Descriptor()
+	paymentDescExchangeRate := paymentFields[15].Descriptor()
 	// payment.DefaultExchangeRate holds the default value on creation for the exchange_rate field.
 	payment.DefaultExchangeRate = paymentDescExchangeRate.Default.(float64)
 	// paymentDescChargedPrecision is the schema descriptor for charged_precision field.
-	paymentDescChargedPrecision := paymentFields[15].Descriptor()
+	paymentDescChargedPrecision := paymentFields[16].Descriptor()
 	// payment.DefaultChargedPrecision holds the default value on creation for the charged_precision field.
 	payment.DefaultChargedPrecision = paymentDescChargedPrecision.Default.(int32)
 	// paymentDescChargedUnits is the schema descriptor for charged_units field.
-	paymentDescChargedUnits := paymentFields[16].Descriptor()
+	paymentDescChargedUnits := paymentFields[17].Descriptor()
 	// payment.DefaultChargedUnits holds the default value on creation for the charged_units field.
 	payment.DefaultChargedUnits = paymentDescChargedUnits.Default.(int64)
 	// paymentDescFee is the schema descriptor for fee field.
-	paymentDescFee := paymentFields[17].Descriptor()
+	paymentDescFee := paymentFields[18].Descriptor()
 	// payment.DefaultFee holds the default value on creation for the fee field.
 	payment.DefaultFee = paymentDescFee.Default.(int64)
 	// paymentDescIdempotencyKey is the schema descriptor for idempotency_key field.
-	paymentDescIdempotencyKey := paymentFields[22].Descriptor()
+	paymentDescIdempotencyKey := paymentFields[23].Descriptor()
 	// payment.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
 	payment.IdempotencyKeyValidator = paymentDescIdempotencyKey.Validators[0].(func(string) error)
 	paymentchannelMixin := schema.PaymentChannel{}.Mixin()
@@ -2675,24 +2707,28 @@ func init() {
 	refundorder.DefaultUpdatedAt = refundorderDescUpdatedAt.Default.(func() time.Time)
 	// refundorder.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	refundorder.UpdateDefaultUpdatedAt = refundorderDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// refundorderDescAmountUnits is the schema descriptor for amount_units field.
+	refundorderDescAmountUnits := refundorderFields[2].Descriptor()
+	// refundorder.DefaultAmountUnits holds the default value on creation for the amount_units field.
+	refundorder.DefaultAmountUnits = refundorderDescAmountUnits.Default.(int64)
 	// refundorderDescRequestKey is the schema descriptor for request_key field.
-	refundorderDescRequestKey := refundorderFields[4].Descriptor()
+	refundorderDescRequestKey := refundorderFields[5].Descriptor()
 	// refundorder.RequestKeyValidator is a validator for the "request_key" field. It is called by the builders before save.
 	refundorder.RequestKeyValidator = refundorderDescRequestKey.Validators[0].(func(string) error)
 	// refundorderDescRequestHash is the schema descriptor for request_hash field.
-	refundorderDescRequestHash := refundorderFields[5].Descriptor()
+	refundorderDescRequestHash := refundorderFields[6].Descriptor()
 	// refundorder.RequestHashValidator is a validator for the "request_hash" field. It is called by the builders before save.
 	refundorder.RequestHashValidator = refundorderDescRequestHash.Validators[0].(func(string) error)
 	// refundorderDescShippingAmount is the schema descriptor for shipping_amount field.
-	refundorderDescShippingAmount := refundorderFields[6].Descriptor()
+	refundorderDescShippingAmount := refundorderFields[7].Descriptor()
 	// refundorder.DefaultShippingAmount holds the default value on creation for the shipping_amount field.
 	refundorder.DefaultShippingAmount = refundorderDescShippingAmount.Default.(int64)
 	// refundorderDescFeeAmount is the schema descriptor for fee_amount field.
-	refundorderDescFeeAmount := refundorderFields[7].Descriptor()
+	refundorderDescFeeAmount := refundorderFields[8].Descriptor()
 	// refundorder.DefaultFeeAmount holds the default value on creation for the fee_amount field.
 	refundorder.DefaultFeeAmount = refundorderDescFeeAmount.Default.(int64)
 	// refundorderDescUpstreamRefundID is the schema descriptor for upstream_refund_id field.
-	refundorderDescUpstreamRefundID := refundorderFields[12].Descriptor()
+	refundorderDescUpstreamRefundID := refundorderFields[13].Descriptor()
 	// refundorder.UpstreamRefundIDValidator is a validator for the "upstream_refund_id" field. It is called by the builders before save.
 	refundorder.UpstreamRefundIDValidator = refundorderDescUpstreamRefundID.Validators[0].(func(string) error)
 	resellerbalanceaccountFields := schema.ResellerBalanceAccount{}.Fields()
@@ -3245,32 +3281,36 @@ func init() {
 	socialoperationDescUpstreamOperationID := socialoperationFields[5].Descriptor()
 	// socialoperation.DefaultUpstreamOperationID holds the default value on creation for the upstream_operation_id field.
 	socialoperation.DefaultUpstreamOperationID = socialoperationDescUpstreamOperationID.Default.(string)
+	// socialoperationDescAmountUnits is the schema descriptor for amount_units field.
+	socialoperationDescAmountUnits := socialoperationFields[6].Descriptor()
+	// socialoperation.DefaultAmountUnits holds the default value on creation for the amount_units field.
+	socialoperation.DefaultAmountUnits = socialoperationDescAmountUnits.Default.(int64)
 	// socialoperationDescSubmitStarted is the schema descriptor for submit_started field.
-	socialoperationDescSubmitStarted := socialoperationFields[6].Descriptor()
+	socialoperationDescSubmitStarted := socialoperationFields[7].Descriptor()
 	// socialoperation.DefaultSubmitStarted holds the default value on creation for the submit_started field.
 	socialoperation.DefaultSubmitStarted = socialoperationDescSubmitStarted.Default.(bool)
 	// socialoperationDescAmountCents is the schema descriptor for amount_cents field.
-	socialoperationDescAmountCents := socialoperationFields[7].Descriptor()
+	socialoperationDescAmountCents := socialoperationFields[8].Descriptor()
 	// socialoperation.DefaultAmountCents holds the default value on creation for the amount_cents field.
 	socialoperation.DefaultAmountCents = socialoperationDescAmountCents.Default.(int64)
 	// socialoperationDescReference is the schema descriptor for reference field.
-	socialoperationDescReference := socialoperationFields[8].Descriptor()
+	socialoperationDescReference := socialoperationFields[9].Descriptor()
 	// socialoperation.DefaultReference holds the default value on creation for the reference field.
 	socialoperation.DefaultReference = socialoperationDescReference.Default.(string)
 	// socialoperationDescOperatorID is the schema descriptor for operator_id field.
-	socialoperationDescOperatorID := socialoperationFields[9].Descriptor()
+	socialoperationDescOperatorID := socialoperationFields[10].Descriptor()
 	// socialoperation.DefaultOperatorID holds the default value on creation for the operator_id field.
 	socialoperation.DefaultOperatorID = socialoperationDescOperatorID.Default.(uint64)
 	// socialoperationDescReason is the schema descriptor for reason field.
-	socialoperationDescReason := socialoperationFields[10].Descriptor()
+	socialoperationDescReason := socialoperationFields[11].Descriptor()
 	// socialoperation.DefaultReason holds the default value on creation for the reason field.
 	socialoperation.DefaultReason = socialoperationDescReason.Default.(string)
 	// socialoperationDescAttempts is the schema descriptor for attempts field.
-	socialoperationDescAttempts := socialoperationFields[11].Descriptor()
+	socialoperationDescAttempts := socialoperationFields[12].Descriptor()
 	// socialoperation.DefaultAttempts holds the default value on creation for the attempts field.
 	socialoperation.DefaultAttempts = socialoperationDescAttempts.Default.(int)
 	// socialoperationDescErrorCode is the schema descriptor for error_code field.
-	socialoperationDescErrorCode := socialoperationFields[12].Descriptor()
+	socialoperationDescErrorCode := socialoperationFields[13].Descriptor()
 	// socialoperation.DefaultErrorCode holds the default value on creation for the error_code field.
 	socialoperation.DefaultErrorCode = socialoperationDescErrorCode.Default.(string)
 	// socialoperationDescID is the schema descriptor for id field.
@@ -3346,8 +3386,16 @@ func init() {
 	socialquoteDescCostCents := socialquoteFields[18].Descriptor()
 	// socialquote.DefaultCostCents holds the default value on creation for the cost_cents field.
 	socialquote.DefaultCostCents = socialquoteDescCostCents.Default.(int64)
+	// socialquoteDescAmountUnits is the schema descriptor for amount_units field.
+	socialquoteDescAmountUnits := socialquoteFields[19].Descriptor()
+	// socialquote.DefaultAmountUnits holds the default value on creation for the amount_units field.
+	socialquote.DefaultAmountUnits = socialquoteDescAmountUnits.Default.(int64)
+	// socialquoteDescCostUnits is the schema descriptor for cost_units field.
+	socialquoteDescCostUnits := socialquoteFields[20].Descriptor()
+	// socialquote.DefaultCostUnits holds the default value on creation for the cost_units field.
+	socialquote.DefaultCostUnits = socialquoteDescCostUnits.Default.(int64)
 	// socialquoteDescConsumedBy is the schema descriptor for consumed_by field.
-	socialquoteDescConsumedBy := socialquoteFields[20].Descriptor()
+	socialquoteDescConsumedBy := socialquoteFields[22].Descriptor()
 	// socialquote.DefaultConsumedBy holds the default value on creation for the consumed_by field.
 	socialquote.DefaultConsumedBy = socialquoteDescConsumedBy.Default.(string)
 	// socialquoteDescID is the schema descriptor for id field.
@@ -3467,60 +3515,80 @@ func init() {
 	socialtaskDescCostCents := socialtaskFields[29].Descriptor()
 	// socialtask.DefaultCostCents holds the default value on creation for the cost_cents field.
 	socialtask.DefaultCostCents = socialtaskDescCostCents.Default.(int64)
+	// socialtaskDescChargedUnits is the schema descriptor for charged_units field.
+	socialtaskDescChargedUnits := socialtaskFields[30].Descriptor()
+	// socialtask.DefaultChargedUnits holds the default value on creation for the charged_units field.
+	socialtask.DefaultChargedUnits = socialtaskDescChargedUnits.Default.(int64)
+	// socialtaskDescCostUnits is the schema descriptor for cost_units field.
+	socialtaskDescCostUnits := socialtaskFields[31].Descriptor()
+	// socialtask.DefaultCostUnits holds the default value on creation for the cost_units field.
+	socialtask.DefaultCostUnits = socialtaskDescCostUnits.Default.(int64)
+	// socialtaskDescRefundedUnits is the schema descriptor for refunded_units field.
+	socialtaskDescRefundedUnits := socialtaskFields[32].Descriptor()
+	// socialtask.DefaultRefundedUnits holds the default value on creation for the refunded_units field.
+	socialtask.DefaultRefundedUnits = socialtaskDescRefundedUnits.Default.(int64)
+	// socialtaskDescRetailPaidUnits is the schema descriptor for retail_paid_units field.
+	socialtaskDescRetailPaidUnits := socialtaskFields[33].Descriptor()
+	// socialtask.DefaultRetailPaidUnits holds the default value on creation for the retail_paid_units field.
+	socialtask.DefaultRetailPaidUnits = socialtaskDescRetailPaidUnits.Default.(int64)
+	// socialtaskDescRetailRefundedUnits is the schema descriptor for retail_refunded_units field.
+	socialtaskDescRetailRefundedUnits := socialtaskFields[34].Descriptor()
+	// socialtask.DefaultRetailRefundedUnits holds the default value on creation for the retail_refunded_units field.
+	socialtask.DefaultRetailRefundedUnits = socialtaskDescRetailRefundedUnits.Default.(int64)
 	// socialtaskDescSettlementState is the schema descriptor for settlement_state field.
-	socialtaskDescSettlementState := socialtaskFields[30].Descriptor()
+	socialtaskDescSettlementState := socialtaskFields[35].Descriptor()
 	// socialtask.DefaultSettlementState holds the default value on creation for the settlement_state field.
 	socialtask.DefaultSettlementState = socialtaskDescSettlementState.Default.(string)
 	// socialtaskDescRefundedAmount is the schema descriptor for refunded_amount field.
-	socialtaskDescRefundedAmount := socialtaskFields[31].Descriptor()
+	socialtaskDescRefundedAmount := socialtaskFields[36].Descriptor()
 	// socialtask.DefaultRefundedAmount holds the default value on creation for the refunded_amount field.
 	socialtask.DefaultRefundedAmount = socialtaskDescRefundedAmount.Default.(int64)
 	// socialtaskDescRefundReference is the schema descriptor for refund_reference field.
-	socialtaskDescRefundReference := socialtaskFields[32].Descriptor()
+	socialtaskDescRefundReference := socialtaskFields[37].Descriptor()
 	// socialtask.DefaultRefundReference holds the default value on creation for the refund_reference field.
 	socialtask.DefaultRefundReference = socialtaskDescRefundReference.Default.(string)
 	// socialtaskDescRetailPaidAmount is the schema descriptor for retail_paid_amount field.
-	socialtaskDescRetailPaidAmount := socialtaskFields[33].Descriptor()
+	socialtaskDescRetailPaidAmount := socialtaskFields[38].Descriptor()
 	// socialtask.DefaultRetailPaidAmount holds the default value on creation for the retail_paid_amount field.
 	socialtask.DefaultRetailPaidAmount = socialtaskDescRetailPaidAmount.Default.(int64)
 	// socialtaskDescRetailRefundedAmount is the schema descriptor for retail_refunded_amount field.
-	socialtaskDescRetailRefundedAmount := socialtaskFields[34].Descriptor()
+	socialtaskDescRetailRefundedAmount := socialtaskFields[39].Descriptor()
 	// socialtask.DefaultRetailRefundedAmount holds the default value on creation for the retail_refunded_amount field.
 	socialtask.DefaultRetailRefundedAmount = socialtaskDescRetailRefundedAmount.Default.(int64)
 	// socialtaskDescRetailRefundState is the schema descriptor for retail_refund_state field.
-	socialtaskDescRetailRefundState := socialtaskFields[35].Descriptor()
+	socialtaskDescRetailRefundState := socialtaskFields[40].Descriptor()
 	// socialtask.DefaultRetailRefundState holds the default value on creation for the retail_refund_state field.
 	socialtask.DefaultRetailRefundState = socialtaskDescRetailRefundState.Default.(string)
 	// socialtaskDescRefundID is the schema descriptor for refund_id field.
-	socialtaskDescRefundID := socialtaskFields[36].Descriptor()
+	socialtaskDescRefundID := socialtaskFields[41].Descriptor()
 	// socialtask.DefaultRefundID holds the default value on creation for the refund_id field.
 	socialtask.DefaultRefundID = socialtaskDescRefundID.Default.(uint64)
 	// socialtaskDescCanCancel is the schema descriptor for can_cancel field.
-	socialtaskDescCanCancel := socialtaskFields[37].Descriptor()
+	socialtaskDescCanCancel := socialtaskFields[42].Descriptor()
 	// socialtask.DefaultCanCancel holds the default value on creation for the can_cancel field.
 	socialtask.DefaultCanCancel = socialtaskDescCanCancel.Default.(bool)
 	// socialtaskDescCanRefill is the schema descriptor for can_refill field.
-	socialtaskDescCanRefill := socialtaskFields[38].Descriptor()
+	socialtaskDescCanRefill := socialtaskFields[43].Descriptor()
 	// socialtask.DefaultCanRefill holds the default value on creation for the can_refill field.
 	socialtask.DefaultCanRefill = socialtaskDescCanRefill.Default.(bool)
 	// socialtaskDescNextRunAt is the schema descriptor for next_run_at field.
-	socialtaskDescNextRunAt := socialtaskFields[39].Descriptor()
+	socialtaskDescNextRunAt := socialtaskFields[44].Descriptor()
 	// socialtask.DefaultNextRunAt holds the default value on creation for the next_run_at field.
 	socialtask.DefaultNextRunAt = socialtaskDescNextRunAt.Default.(int64)
 	// socialtaskDescLeaseUntil is the schema descriptor for lease_until field.
-	socialtaskDescLeaseUntil := socialtaskFields[40].Descriptor()
+	socialtaskDescLeaseUntil := socialtaskFields[45].Descriptor()
 	// socialtask.DefaultLeaseUntil holds the default value on creation for the lease_until field.
 	socialtask.DefaultLeaseUntil = socialtaskDescLeaseUntil.Default.(int64)
 	// socialtaskDescLeaseToken is the schema descriptor for lease_token field.
-	socialtaskDescLeaseToken := socialtaskFields[41].Descriptor()
+	socialtaskDescLeaseToken := socialtaskFields[46].Descriptor()
 	// socialtask.DefaultLeaseToken holds the default value on creation for the lease_token field.
 	socialtask.DefaultLeaseToken = socialtaskDescLeaseToken.Default.(string)
 	// socialtaskDescAttempts is the schema descriptor for attempts field.
-	socialtaskDescAttempts := socialtaskFields[42].Descriptor()
+	socialtaskDescAttempts := socialtaskFields[47].Descriptor()
 	// socialtask.DefaultAttempts holds the default value on creation for the attempts field.
 	socialtask.DefaultAttempts = socialtaskDescAttempts.Default.(int)
 	// socialtaskDescLastError is the schema descriptor for last_error field.
-	socialtaskDescLastError := socialtaskFields[43].Descriptor()
+	socialtaskDescLastError := socialtaskFields[48].Descriptor()
 	// socialtask.DefaultLastError holds the default value on creation for the last_error field.
 	socialtask.DefaultLastError = socialtaskDescLastError.Default.(string)
 	// socialtaskDescID is the schema descriptor for id field.
@@ -3593,28 +3661,32 @@ func init() {
 	supplieraccountDescContact := supplieraccountFields[4].Descriptor()
 	// supplieraccount.ContactValidator is a validator for the "contact" field. It is called by the builders before save.
 	supplieraccount.ContactValidator = supplieraccountDescContact.Validators[0].(func(string) error)
+	// supplieraccountDescBalanceRemainder is the schema descriptor for balance_remainder field.
+	supplieraccountDescBalanceRemainder := supplieraccountFields[6].Descriptor()
+	// supplieraccount.DefaultBalanceRemainder holds the default value on creation for the balance_remainder field.
+	supplieraccount.DefaultBalanceRemainder = supplieraccountDescBalanceRemainder.Default.(int64)
 	// supplieraccountDescBalanceCache is the schema descriptor for balance_cache field.
-	supplieraccountDescBalanceCache := supplieraccountFields[6].Descriptor()
+	supplieraccountDescBalanceCache := supplieraccountFields[7].Descriptor()
 	// supplieraccount.DefaultBalanceCache holds the default value on creation for the balance_cache field.
 	supplieraccount.DefaultBalanceCache = supplieraccountDescBalanceCache.Default.(int64)
 	// supplieraccountDescNotifyURL is the schema descriptor for notify_url field.
-	supplieraccountDescNotifyURL := supplieraccountFields[7].Descriptor()
+	supplieraccountDescNotifyURL := supplieraccountFields[8].Descriptor()
 	// supplieraccount.NotifyURLValidator is a validator for the "notify_url" field. It is called by the builders before save.
 	supplieraccount.NotifyURLValidator = supplieraccountDescNotifyURL.Validators[0].(func(string) error)
 	// supplieraccountDescDisplayName is the schema descriptor for display_name field.
-	supplieraccountDescDisplayName := supplieraccountFields[10].Descriptor()
+	supplieraccountDescDisplayName := supplieraccountFields[11].Descriptor()
 	// supplieraccount.DisplayNameValidator is a validator for the "display_name" field. It is called by the builders before save.
 	supplieraccount.DisplayNameValidator = supplieraccountDescDisplayName.Validators[0].(func(string) error)
 	// supplieraccountDescOwnerUserID is the schema descriptor for owner_user_id field.
-	supplieraccountDescOwnerUserID := supplieraccountFields[11].Descriptor()
+	supplieraccountDescOwnerUserID := supplieraccountFields[12].Descriptor()
 	// supplieraccount.DefaultOwnerUserID holds the default value on creation for the owner_user_id field.
 	supplieraccount.DefaultOwnerUserID = supplieraccountDescOwnerUserID.Default.(uint64)
 	// supplieraccountDescApplyReason is the schema descriptor for apply_reason field.
-	supplieraccountDescApplyReason := supplieraccountFields[12].Descriptor()
+	supplieraccountDescApplyReason := supplieraccountFields[13].Descriptor()
 	// supplieraccount.ApplyReasonValidator is a validator for the "apply_reason" field. It is called by the builders before save.
 	supplieraccount.ApplyReasonValidator = supplieraccountDescApplyReason.Validators[0].(func(string) error)
 	// supplieraccountDescReviewNote is the schema descriptor for review_note field.
-	supplieraccountDescReviewNote := supplieraccountFields[13].Descriptor()
+	supplieraccountDescReviewNote := supplieraccountFields[14].Descriptor()
 	// supplieraccount.ReviewNoteValidator is a validator for the "review_note" field. It is called by the builders before save.
 	supplieraccount.ReviewNoteValidator = supplieraccountDescReviewNote.Validators[0].(func(string) error)
 	supplierledgerentryFields := schema.SupplierLedgerEntry{}.Fields()
@@ -3623,22 +3695,26 @@ func init() {
 	supplierledgerentryDescType := supplierledgerentryFields[3].Descriptor()
 	// supplierledgerentry.TypeValidator is a validator for the "type" field. It is called by the builders before save.
 	supplierledgerentry.TypeValidator = supplierledgerentryDescType.Validators[0].(func(string) error)
+	// supplierledgerentryDescAmountUnits is the schema descriptor for amount_units field.
+	supplierledgerentryDescAmountUnits := supplierledgerentryFields[4].Descriptor()
+	// supplierledgerentry.DefaultAmountUnits holds the default value on creation for the amount_units field.
+	supplierledgerentry.DefaultAmountUnits = supplierledgerentryDescAmountUnits.Default.(int64)
 	// supplierledgerentryDescCurrency is the schema descriptor for currency field.
-	supplierledgerentryDescCurrency := supplierledgerentryFields[5].Descriptor()
+	supplierledgerentryDescCurrency := supplierledgerentryFields[6].Descriptor()
 	// supplierledgerentry.DefaultCurrency holds the default value on creation for the currency field.
 	supplierledgerentry.DefaultCurrency = supplierledgerentryDescCurrency.Default.(string)
 	// supplierledgerentry.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
 	supplierledgerentry.CurrencyValidator = supplierledgerentryDescCurrency.Validators[0].(func(string) error)
 	// supplierledgerentryDescReference is the schema descriptor for reference field.
-	supplierledgerentryDescReference := supplierledgerentryFields[6].Descriptor()
+	supplierledgerentryDescReference := supplierledgerentryFields[7].Descriptor()
 	// supplierledgerentry.ReferenceValidator is a validator for the "reference" field. It is called by the builders before save.
 	supplierledgerentry.ReferenceValidator = supplierledgerentryDescReference.Validators[0].(func(string) error)
 	// supplierledgerentryDescRemark is the schema descriptor for remark field.
-	supplierledgerentryDescRemark := supplierledgerentryFields[7].Descriptor()
+	supplierledgerentryDescRemark := supplierledgerentryFields[8].Descriptor()
 	// supplierledgerentry.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
 	supplierledgerentry.RemarkValidator = supplierledgerentryDescRemark.Validators[0].(func(string) error)
 	// supplierledgerentryDescCreatedAt is the schema descriptor for created_at field.
-	supplierledgerentryDescCreatedAt := supplierledgerentryFields[8].Descriptor()
+	supplierledgerentryDescCreatedAt := supplierledgerentryFields[9].Descriptor()
 	// supplierledgerentry.DefaultCreatedAt holds the default value on creation for the created_at field.
 	supplierledgerentry.DefaultCreatedAt = supplierledgerentryDescCreatedAt.Default.(func() time.Time)
 	supplierproductpriceMixin := schema.SupplierProductPrice{}.Mixin()
@@ -3979,6 +4055,10 @@ func init() {
 	supplyorderDescDownstreamOrderNo := supplyorderFields[2].Descriptor()
 	// supplyorder.DownstreamOrderNoValidator is a validator for the "downstream_order_no" field. It is called by the builders before save.
 	supplyorder.DownstreamOrderNoValidator = supplyorderDescDownstreamOrderNo.Validators[0].(func(string) error)
+	// supplyorderDescAmountUnits is the schema descriptor for amount_units field.
+	supplyorderDescAmountUnits := supplyorderFields[4].Descriptor()
+	// supplyorder.DefaultAmountUnits holds the default value on creation for the amount_units field.
+	supplyorder.DefaultAmountUnits = supplyorderDescAmountUnits.Default.(int64)
 	supplysynctaskMixin := schema.SupplySyncTask{}.Mixin()
 	supplysynctaskMixinFields0 := supplysynctaskMixin[0].Fields()
 	_ = supplysynctaskMixinFields0
@@ -4296,20 +4376,24 @@ func init() {
 	walletaccount.DefaultCurrency = walletaccountDescCurrency.Default.(string)
 	// walletaccount.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
 	walletaccount.CurrencyValidator = walletaccountDescCurrency.Validators[0].(func(string) error)
+	// walletaccountDescAvailableRemainder is the schema descriptor for available_remainder field.
+	walletaccountDescAvailableRemainder := walletaccountFields[3].Descriptor()
+	// walletaccount.DefaultAvailableRemainder holds the default value on creation for the available_remainder field.
+	walletaccount.DefaultAvailableRemainder = walletaccountDescAvailableRemainder.Default.(int64)
 	// walletaccountDescAvailable is the schema descriptor for available field.
-	walletaccountDescAvailable := walletaccountFields[3].Descriptor()
+	walletaccountDescAvailable := walletaccountFields[4].Descriptor()
 	// walletaccount.DefaultAvailable holds the default value on creation for the available field.
 	walletaccount.DefaultAvailable = walletaccountDescAvailable.Default.(int64)
 	// walletaccountDescLocked is the schema descriptor for locked field.
-	walletaccountDescLocked := walletaccountFields[4].Descriptor()
+	walletaccountDescLocked := walletaccountFields[5].Descriptor()
 	// walletaccount.DefaultLocked holds the default value on creation for the locked field.
 	walletaccount.DefaultLocked = walletaccountDescLocked.Default.(int64)
 	// walletaccountDescVersion is the schema descriptor for version field.
-	walletaccountDescVersion := walletaccountFields[5].Descriptor()
+	walletaccountDescVersion := walletaccountFields[6].Descriptor()
 	// walletaccount.DefaultVersion holds the default value on creation for the version field.
 	walletaccount.DefaultVersion = walletaccountDescVersion.Default.(int32)
 	// walletaccountDescUpdatedAt is the schema descriptor for updated_at field.
-	walletaccountDescUpdatedAt := walletaccountFields[6].Descriptor()
+	walletaccountDescUpdatedAt := walletaccountFields[7].Descriptor()
 	// walletaccount.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	walletaccount.DefaultUpdatedAt = walletaccountDescUpdatedAt.Default.(func() time.Time)
 	// walletaccount.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -4324,22 +4408,34 @@ func init() {
 	wallettransactionDescType := wallettransactionFields[3].Descriptor()
 	// wallettransaction.TypeValidator is a validator for the "type" field. It is called by the builders before save.
 	wallettransaction.TypeValidator = wallettransactionDescType.Validators[0].(func(string) error)
+	// wallettransactionDescAmountUnits is the schema descriptor for amount_units field.
+	wallettransactionDescAmountUnits := wallettransactionFields[4].Descriptor()
+	// wallettransaction.DefaultAmountUnits holds the default value on creation for the amount_units field.
+	wallettransaction.DefaultAmountUnits = wallettransactionDescAmountUnits.Default.(int64)
+	// wallettransactionDescBalanceBeforeUnits is the schema descriptor for balance_before_units field.
+	wallettransactionDescBalanceBeforeUnits := wallettransactionFields[5].Descriptor()
+	// wallettransaction.DefaultBalanceBeforeUnits holds the default value on creation for the balance_before_units field.
+	wallettransaction.DefaultBalanceBeforeUnits = wallettransactionDescBalanceBeforeUnits.Default.(int64)
+	// wallettransactionDescBalanceAfterUnits is the schema descriptor for balance_after_units field.
+	wallettransactionDescBalanceAfterUnits := wallettransactionFields[6].Descriptor()
+	// wallettransaction.DefaultBalanceAfterUnits holds the default value on creation for the balance_after_units field.
+	wallettransaction.DefaultBalanceAfterUnits = wallettransactionDescBalanceAfterUnits.Default.(int64)
 	// wallettransactionDescCurrency is the schema descriptor for currency field.
-	wallettransactionDescCurrency := wallettransactionFields[7].Descriptor()
+	wallettransactionDescCurrency := wallettransactionFields[10].Descriptor()
 	// wallettransaction.DefaultCurrency holds the default value on creation for the currency field.
 	wallettransaction.DefaultCurrency = wallettransactionDescCurrency.Default.(string)
 	// wallettransaction.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
 	wallettransaction.CurrencyValidator = wallettransactionDescCurrency.Validators[0].(func(string) error)
 	// wallettransactionDescReference is the schema descriptor for reference field.
-	wallettransactionDescReference := wallettransactionFields[8].Descriptor()
+	wallettransactionDescReference := wallettransactionFields[11].Descriptor()
 	// wallettransaction.ReferenceValidator is a validator for the "reference" field. It is called by the builders before save.
 	wallettransaction.ReferenceValidator = wallettransactionDescReference.Validators[0].(func(string) error)
 	// wallettransactionDescRemark is the schema descriptor for remark field.
-	wallettransactionDescRemark := wallettransactionFields[11].Descriptor()
+	wallettransactionDescRemark := wallettransactionFields[14].Descriptor()
 	// wallettransaction.RemarkValidator is a validator for the "remark" field. It is called by the builders before save.
 	wallettransaction.RemarkValidator = wallettransactionDescRemark.Validators[0].(func(string) error)
 	// wallettransactionDescCreatedAt is the schema descriptor for created_at field.
-	wallettransactionDescCreatedAt := wallettransactionFields[12].Descriptor()
+	wallettransactionDescCreatedAt := wallettransactionFields[15].Descriptor()
 	// wallettransaction.DefaultCreatedAt holds the default value on creation for the created_at field.
 	wallettransaction.DefaultCreatedAt = wallettransactionDescCreatedAt.Default.(func() time.Time)
 	withdrawalMixin := schema.Withdrawal{}.Mixin()

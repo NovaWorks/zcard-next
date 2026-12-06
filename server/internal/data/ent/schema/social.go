@@ -20,6 +20,7 @@ func (SocialQuote) Fields() []ent.Field {
 		field.String("upstream_product_id"), field.Text("params_json").Default(""), field.Bytes("params_cipher").Optional(),
 		field.Text("schema_json").Default(""), field.String("supply_quote_id").Default(""),
 		field.String("currency").Default("CNY"), field.Int64("amount_cents"), field.Int64("cost_cents").Default(0),
+		field.Int64("amount_units").Default(0), field.Int64("cost_units").Default(0),
 		field.Int64("expires_at"), field.String("consumed_by").Default(""),
 	}
 }
@@ -44,6 +45,8 @@ func (SocialTask) Fields() []ent.Field {
 		field.Bool("submit_started").Default(false), field.Int64("submit_started_at").Default(0),
 		field.Int64("version").Default(1), field.Int64("upstream_version").Default(0), field.Bytes("snapshot_cipher").Optional(),
 		field.String("currency").Default("CNY"), field.Int64("charged_amount").Default(0), field.Int64("cost_cents").Default(0),
+		field.Int64("charged_units").Default(0), field.Int64("cost_units").Default(0), field.Int64("refunded_units").Default(0),
+		field.Int64("retail_paid_units").Default(0), field.Int64("retail_refunded_units").Default(0),
 		field.String("settlement_state").Default("paid"), field.Int64("refunded_amount").Default(0), field.String("refund_reference").Default(""),
 		field.Int64("retail_paid_amount").Default(0), field.Int64("retail_refunded_amount").Default(0),
 		field.String("retail_refund_state").Default("none"), field.Uint64("refund_id").Default(0),
@@ -67,6 +70,7 @@ func (SocialOperation) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").MaxLen(64), field.String("task_id").MaxLen(64), field.String("operation_id").MaxLen(64),
 		field.String("action"), field.String("status").Default("pending"), field.String("upstream_operation_id").Default(""),
+		field.Int64("amount_units").Default(0),
 		field.Bool("submit_started").Default(false), field.Int64("amount_cents").Default(0), field.String("reference").Default(""),
 		field.Uint64("operator_id").Default(0), field.String("reason").Default(""),
 		field.Int("attempts").Default(0), field.String("error_code").Default(""),

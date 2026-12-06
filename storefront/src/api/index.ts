@@ -93,7 +93,7 @@ export interface CreateOrderReply {
  order_access_token?:string;
  shipping_cents?:number;shipping_collect?:boolean;quote_key?:string;
   order_no: string;
-  total_cents: number;
+  total_cents: number; total_amount?: string;
   expires_at: number;
 }
 
@@ -119,9 +119,9 @@ export interface FetchDeliveryReply {
 }
 
 export interface BalanceReply {
-  available_cents: number;
+  available_cents: number; available_amount?:string; locked_amount?:string;
   locked_cents: number;
-  total_cents: number;
+  total_cents: number; total_amount?: string;
   points: number;
 }
 
@@ -387,7 +387,7 @@ export interface MyOrderItem {
   shipping_status?: string;
   order_no: string;
   status: string;
-  total_cents: number;
+  total_cents: number; total_amount?: string;
   created_at: number;
   expired_at: number;
   item_count: number;
@@ -409,7 +409,7 @@ export function cancelMyOrder(orderNo: string) {
 export interface GuestOrderItem {
   order_no: string;
   status: string;
-  total_cents: number;
+  total_cents: number; total_amount?: string;
   created_at: number;
   expires_at: number;
 }
@@ -422,6 +422,7 @@ export function listGuestOrders(contact: string) {
 // ── 订单详情（GetOrder：登录态本人或查询密码）──
 
 export interface OrderItemReply {
+ amount?:string;paid_amount?:string;refunded_amount?:string;
  social_schema?:SocialSchema;
  delivery_kind?:string; sms_product?:Record<string,string>;
  goods_type?:string;paid_cents?:number;shipping_cents?:number;shipping_collect?:boolean;shipped_quantity?:number;received_quantity?:number;canceled_quantity?:number;returned_quantity?:number;
@@ -435,11 +436,11 @@ export interface OrderItemReply {
 export interface OrderDetail {
  commerce_version?:number;shipping_status?:string;shipping_cents?:number;shipping_address?:Record<string,string>;shipments_json?:string;
  refunded_cents?: number; refunded_fee_cents?: number;
-  paid_total_cents?: number;
+  paid_total_cents?: number; paid_total_amount?:string; refunded_amount?:string;
   paid_fee_cents?: number;
   order_no: string;
   status: string;
-  total_cents: number;
+  total_cents: number; total_amount?: string;
   items: OrderItemReply[];
   created_at: number;
   expires_at?: number;
@@ -520,6 +521,7 @@ export function contactValid(contact: string, mode: string): boolean {
 // ── 钱包：流水/充值/礼品卡/提现（ /）──
 
 export interface WalletTransaction {
+ amount?:string;balance_after?:string;
   display_reference?: string;
   id: number;
   direction: string; // in | out
@@ -747,9 +749,9 @@ export interface MyAffiliateReply {
   user_id: number; // 推广码 = user_id
   invite_url: string;
   pending_cents: number;
-  available_cents: number;
+  available_cents: number; available_amount?:string; locked_amount?:string;
   withdrawn_cents: number;
-  total_cents: number;
+  total_cents: number; total_amount?: string;
   debt_cents: number;
   team_l1: number;
   team_l2: number;
@@ -899,7 +901,7 @@ export interface SupplierAccount {
   api_key: string;       // app_id（明文常驻）
   reviewed_at: number;
   created_at: number;
-  balance_cache: number; // 供货余额（分）
+  balance_cache: number; balance_amount?:string; // 供货余额（分）
   ip_whitelist?: string[]; // IP 白名单（空=所有 IP 放行）
 }
 
@@ -949,7 +951,7 @@ export function setSupplierIPWhitelist(id: number, ips: string[]) {
 }
 
 export interface PaymentQuote {
-  base_cents: number; fee_cents: number; total_cents: number;
+  base_cents: number; base_amount?:string; fee_amount?:string; fee_cents: number; total_cents: number; total_amount?: string;
   fee_type: string; fee_rate: number; fee_bearer: string; quote_key: string;
   payment_id?: number; channel: string; method: string;
   charged_currency?: string; charged_units?: number; charged_precision?: number;

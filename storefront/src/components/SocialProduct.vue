@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { sameAmount } from '../../../packages/money/precise';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { t as $t, uiText } from '@/i18n';
 import { authState } from '@/auth';
-import { api, formatBaseDecimalTotal, formatBaseMoney, getToken } from '@/api/client';
+import { api, formatBaseExact, formatBaseDecimalTotal, formatBaseMoney, getToken } from '@/api/client';
 import { createPayment, fetchPaymentChannels, type Product } from '@/api';
 import { buySocial, socialLineCount, socialQuote, socialSchema, socialSchemaSupported, type SocialSchema, type SocialQuote } from '@/api/social';
 import { newRequestId } from '../../../packages/request-id';
@@ -12,9 +13,9 @@ const router=useRouter();
 const schema=ref<SocialSchema>();
 const values=ref<Record<string,string>>({}),errors=ref<Record<string,string>>({});
 const quote=ref<SocialQuote>(),error=ref(''),busy=ref(false),loading=ref(false),now=ref(Date.now());
-type Intent={quote_id:string;request_id:string;amount_cents:number;calculated_amount?:string;order_no?:string;channel?:string};
+type Intent={quote_id:string;request_id:string;amount_cents:number;calculated_amount?:string;payable_amount?:string;order_no?:string;channel?:string};
 const pending=ref<Intent>();
-const payable = computed(() => formatBaseMoney(Number(pending.value?.amount_cents ?? quote.value?.amount_cents ?? 0), 2));
+const payable = computed(() => formatBaseExact(pending.value?.payable_amount ?? quote.value?.payable_amount,Number(pending.value?.amount_cents ?? quote.value?.amount_cents ?? 0)));
 const calculated = computed(() => formatBaseDecimalTotal([pending.value?.calculated_amount ?? quote.value?.calculated_amount]));
 const loggedIn=computed(()=>authState.loggedIn || !!getToken());
 const key=computed(()=>`zcard_social_purchase:${authState.username}:${props.product.id}`);
@@ -71,12 +72,12 @@ async function confirmPrice(){
 }
 async function purchase(){
  if(busy.value || !loggedIn.value)return;
- if(!pending.value){if(!quote.value || expired.value){error.value=$t('报价已过期，请重新确认价格');return}saveIntent({quote_id:quote.value.quote_id,request_id:newRequestId(),amount_cents:Number(quote.value.amount_cents),calculated_amount:quote.value.calculated_amount})}
+ if(!pending.value){if(!quote.value || expired.value){error.value=$t('报价已过期，请重新确认价格');return}saveIntent({quote_id:quote.value.quote_id,request_id:newRequestId(),amount_cents:Number(quote.value.amount_cents),calculated_amount:quote.value.calculated_amount,payable_amount:quote.value.payable_amount})}
  const m=member(),intent=pending.value!;busy.value=true;error.value='';
  if(!intent.order_no){
   const r=await buySocial(props.product.id,intent.quote_id,intent.request_id);if(!same(m))return;
   if(!r.data){busy.value=false;error.value=r.error || $t('请确认原购买结果后重试');return}
-  if(Number(r.data.total_cents)!==intent.amount_cents){busy.value=false;error.value=$t('原订单金额与报价不一致，请联系客服核对');return}
+  if(Number(r.data.total_cents)!==intent.amount_cents || (intent.payable_amount!==undefined && !sameAmount(r.data.total_amount,intent.payable_amount))){busy.value=false;error.value=$t('原订单金额与报价不一致，请联系客服核对');return}
   intent.order_no=r.data.order_no;saveIntent(intent);
  }
  const current=await api.get<{status:string}>(`/orders/${encodeURIComponent(intent.order_no)}`);if(!same(m))return;
@@ -121,7 +122,7 @@ onBeforeUnmount(()=>{closed=true;generation++;if(timer)clearInterval(timer)});
      <p v-if="derivedCount!==undefined" class="muted">{{ $t('本次服务数量由填写内容计算：{0}', [derivedCount]) }}</p>
      <button v-if="!pending" class="btn secondary" type="submit" :disabled="!canBuy">{{busy?$t('确认中…'):$t('确认总价')}}</button>
     </form>
-    <div v-if="quote || pending" class="social-price" aria-live="polite"><span>{{ $t('本次应付') }}</span><strong>{{ payable }}</strong><small v-if="calculated && calculated !== payable" class="muted">{{ $t('按量金额（结算取整前）：{0}', [calculated]) }}</small><small class="muted">{{pending?$t('已保存原购买请求，重试将继续同一订单'):expired?$t('报价已过期，请重新确认价格'):$t('此总价已包含本次填写的服务配置')}}</small><button class="btn" :disabled="busy || (!pending && expired)" @click="purchase">{{busy?$t('处理中…'):pending?$t('继续原订单'):$t('余额付款')}}</button><router-link v-if="pending?.order_no" :to="`/order/${pending.order_no}`">{{ $t('查看原订单') }}</router-link></div>
+    <div v-if="quote || pending" class="social-price" aria-live="polite"><span>{{ $t('本次应付') }}</span><strong>{{ payable }}</strong><small v-if="!quote?.payable_amount && !pending?.payable_amount && calculated && calculated !== payable" class="muted">{{ $t('按量金额（结算取整前）：{0}', [calculated]) }}</small><small class="muted">{{pending?$t('已保存原购买请求，重试将继续同一订单'):expired?$t('报价已过期，请重新确认价格'):$t('此总价已包含本次填写的服务配置')}}</small><button class="btn" :disabled="busy || (!pending && expired)" @click="purchase">{{busy?$t('处理中…'):pending?$t('继续原订单'):$t('余额付款')}}</button><router-link v-if="pending?.order_no" :to="`/order/${pending.order_no}`">{{ $t('查看原订单') }}</router-link></div>
    </template>
    <p v-if="error" class="error" role="alert">{{uiText(error)}}</p><button v-if="loggedIn && !schema && !loading" class="btn secondary" @click="load">{{ $t('重新读取服务规则') }}</button>
   </div>

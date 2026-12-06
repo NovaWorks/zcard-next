@@ -39,6 +39,8 @@ message SocialRetailQuoteRequest {
   string schema_revision = 2;
   map<string,string> parameters = 3;
   string page_slug = 4;
+  int32 settlement_precision = 5; // 0: legacy cents; 5: exact five-decimal settlement.
+
 }
 message SocialRetailQuoteReply {
   string quote_id = 1;
@@ -48,6 +50,9 @@ message SocialRetailQuoteReply {
   optional int64 quantity = 5;
   // Retail calculation in major units before cent settlement, when available.
   string calculated_amount = 6;
+
+  // Authoritative decimal major units; legacy *_cents remain cent projections.
+  string payable_amount = 7;
 }
 message SocialRetailBuyRequest {
  uint64 product_id = 1; string quote_id = 2; string request_id = 3; string page_slug = 4;
@@ -70,6 +75,10 @@ message SocialRetailOrderReply {
   string operation_status = 11;
   string operation_action = 12;
   string operation_request_id = 13;
+
+  // Authoritative decimal major units; legacy *_cents remain cent projections.
+  string paid_amount = 14;
+  string refunded_amount = 15;
 }
 
 message SocialPageRequest {

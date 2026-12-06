@@ -104,9 +104,27 @@ func (n *nativeSocialClient) QuoteSocial(ctx context.Context, id string, params 
 	if e != nil {
 		return nil, e
 	}
-	cost, e := nativeSocialCost(*s, values, n.conn.ExchangeRate)
+	exact, e := supplyport.SocialExactAmount(*s, values)
 	if e != nil {
 		return nil, e
+	}
+	rawAmount, e := decimal.NewFromString(exact)
+	if e != nil {
+		return nil, e
+	}
+	rawAmount = rawAmount.Mul(decimal.NewFromFloat(n.conn.ExchangeRate))
+	calculatedAmount := rawAmount.Round(30).String()
+	cost := rawAmount.Shift(2).Ceil().IntPart()
+	costUnits := int64(0)
+	if supplyport.SettlementPrecision(ctx) == 5 {
+		costUnits, e = money.DecimalUnits(rawAmount.String())
+		if e != nil || costUnits <= 0 {
+			return nil, fmt.Errorf("服务金额低于五位精度或超出范围")
+		}
+		cost = money.CeilCents(costUnits)
+	}
+	if cost <= 0 || !money.ValidCents(cost) {
+		return nil, fmt.Errorf("服务金额超限")
 	}
 	qid := uuid.NewString()
 	raw, _ := json.Marshal(values)
@@ -116,11 +134,11 @@ func (n *nativeSocialClient) QuoteSocial(ctx context.Context, id string, params 
 	}
 	schemaJSON, _ := json.Marshal(s)
 	expires := time.Now().Add(5 * time.Minute).Unix()
-	e = data.Client(ctx, n.g.repo.data).SocialQuote.Create().SetID(qid).SetRole("provider").SetUserID(buyer).SetProductID(0).SetConnectionID(n.conn.ID).SetConnectionIdentity(data.SocialConnectionIdentity(n.conn)).SetConnectionRevision(nativeSocialRevision(n.conn)).SetSchemaRevision(revision).SetUpstreamProductID(id).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetCurrency("CNY").SetAmountCents(cost).SetCostCents(cost).SetExpiresAt(expires).Exec(ctx)
+	e = data.Client(ctx, n.g.repo.data).SocialQuote.Create().SetID(qid).SetRole("provider").SetUserID(buyer).SetProductID(0).SetConnectionID(n.conn.ID).SetConnectionIdentity(data.SocialConnectionIdentity(n.conn)).SetConnectionRevision(nativeSocialRevision(n.conn)).SetSchemaRevision(revision).SetUpstreamProductID(id).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetCurrency("CNY").SetAmountCents(cost).SetCostCents(cost).SetAmountUnits(costUnits).SetCostUnits(costUnits).SetExpiresAt(expires).Exec(ctx)
 	if e != nil {
 		return nil, e
 	}
-	return &supplyport.SocialQuote{QuoteID: qid, ProductID: id, SchemaRevision: revision, Parameters: values, Quantity: quantity, AmountCents: supplyport.Integer(cost), Currency: "CNY", ExpiresAt: supplyport.Integer(expires)}, nil
+	return &supplyport.SocialQuote{QuoteID: qid, ProductID: id, SchemaRevision: revision, Parameters: values, Quantity: quantity, AmountCents: supplyport.Integer(cost), CalculatedAmount: calculatedAmount, AmountUnits: supplyport.Integer(costUnits), Currency: "CNY", ExpiresAt: supplyport.Integer(expires)}, nil
 }
 func (n *nativeSocialClient) frozen(ctx context.Context, qid string) (*ent.SocialQuote, *supplyport.SocialSchema, supplyport.SocialParameters, error) {
 	q, e := data.Client(ctx, n.g.repo.data).SocialQuote.Query().Where(socialquote.ID(qid), socialquote.Role("provider"), socialquote.ConnectionID(n.conn.ID)).Only(ctx)
@@ -159,7 +177,7 @@ func (n *nativeSocialClient) CreateSocial(ctx context.Context, req supplyport.So
 	if e != nil {
 		return nil, e
 	}
-	if task.UserID != q.UserID || task.ConnectionIdentity != q.ConnectionIdentity || req.RequiredCapability != supplyport.SocialCapability || req.Currency != "CNY" || req.ProductID != q.UpstreamProductID || req.SchemaRevision != q.SchemaRevision || !maps.Equal(params, req.Parameters) || int64(req.MaxSupplyAmountCents) != q.CostCents || task.CostCents != q.CostCents {
+	if (q.CostUnits > 0 && (int64(req.MaxSupplyAmountUnits) != q.CostUnits || task.CostUnits != q.CostUnits)) || task.UserID != q.UserID || task.ConnectionIdentity != q.ConnectionIdentity || req.RequiredCapability != supplyport.SocialCapability || req.Currency != "CNY" || req.ProductID != q.UpstreamProductID || req.SchemaRevision != q.SchemaRevision || !maps.Equal(params, req.Parameters) || int64(req.MaxSupplyAmountCents) != q.CostCents || task.CostCents != q.CostCents {
 		return nil, fmt.Errorf("服务采购与原报价不符")
 	}
 	current, e := n.schema(ctx, req.ProductID)
@@ -202,7 +220,7 @@ func (n *nativeSocialClient) CreateSocial(ctx context.Context, req supplyport.So
 	if result == nil || result.UpstreamOrderID == "" {
 		return nil, supplyport.ErrSocialSubmitUnknown
 	}
-	return &supplyport.SocialOrder{SupplyOrderID: result.UpstreamOrderID, DownstreamOrderNo: req.DownstreamOrderNo, Status: "pending", Amount: req.MaxSupplyAmountCents, Charged: true}, nil
+	return &supplyport.SocialOrder{SupplyOrderID: result.UpstreamOrderID, DownstreamOrderNo: req.DownstreamOrderNo, Status: "pending", Amount: req.MaxSupplyAmountCents, AmountUnits: req.MaxSupplyAmountUnits, Charged: true}, nil
 }
 func (n *nativeSocialClient) quoteForTask(ctx context.Context, task *ent.SocialTask) (*supplyport.SocialSchema, supplyport.SocialParameters, error) {
 	_, schema, params, e := n.frozen(ctx, task.QuoteID)
@@ -238,7 +256,9 @@ func (n *nativeSocialClient) QuerySocial(ctx context.Context, ids []string) ([]s
 		snap.Version = supplyport.Integer(task.UpstreamVersion + 1)
 		snap.Currency = "CNY"
 		snap.PaidAmountCents = supplyport.Integer(task.ChargedAmount)
+		snap.PaidAmountUnits = supplyport.Integer(task.ChargedUnits)
 		snap.RefundedAmountCents = 0
+		snap.RefundedAmountUnits = 0
 		snap.RefundReference = ""
 		snap.SettlementState = "paid"
 		if result.Currency != s.Billing.Currency || snap.State == "partial" || snap.State == "canceled" || snap.State == "failed" || snap.State == "review" {
@@ -252,7 +272,7 @@ func (n *nativeSocialClient) QuerySocial(ctx context.Context, ids []string) ([]s
 		}
 		snap.CanCancel = s.Cancel && snap.CanCancel
 		snap.CanRefill = s.Refill && snap.CanRefill
-		out = append(out, supplyport.SocialOrder{SupplyOrderID: id, DownstreamOrderNo: task.RequestNo, Status: snap.State, Amount: supplyport.Integer(task.ChargedAmount), Charged: true, Snapshot: &snap})
+		out = append(out, supplyport.SocialOrder{SupplyOrderID: id, DownstreamOrderNo: task.RequestNo, Status: snap.State, Amount: supplyport.Integer(task.ChargedAmount), AmountUnits: supplyport.Integer(task.ChargedUnits), Charged: true, Snapshot: &snap})
 	}
 	return out, nil
 }

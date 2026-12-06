@@ -24,6 +24,7 @@ func (SupplierAccount) Fields() []ent.Field {
 		field.Bytes("api_secret").Comment("AES-256-GCM 加密 secret"),
 		field.String("contact").MaxLen(255).Optional().Comment("联系方式（申请审核用）"),
 		field.Enum("status").Values("applying", "approved", "rejected", "disabled").Default("applying"),
+		field.Int64("balance_remainder").Default(0),
 		field.Int64("balance_cache").Default(0).Comment("供货余额缓存（可由流水重算）"),
 		field.String("notify_url").MaxLen(500).Optional().Comment("交付回调地址（HTTPS 强制）"),
 		field.Time("reviewed_at").SchemaType(mysqlTime).Optional(),
@@ -60,6 +61,7 @@ func (SupplierLedgerEntry) Fields() []ent.Field {
 		field.Uint64("account_id"),
 		field.Uint64("supply_order_id").Optional(),
 		field.String("type").MaxLen(40).Comment("recharge/supply_pay/supply_refund/adjust"),
+		field.Int64("amount_units").Default(0),
 		field.Int64("amount").Comment("有符号（分）"),
 		field.String("currency").MaxLen(3).Default("CNY"),
 		field.String("reference").MaxLen(120).Unique().Comment("幂等键"),
@@ -87,6 +89,7 @@ func (SupplyOrder) Fields() []ent.Field {
 		field.Uint64("account_id"),
 		field.String("downstream_order_no").MaxLen(64).Comment("下游单号（账户内幂等锚点）"),
 		field.JSON("items", []map[string]any{}).Comment("商品行快照（上游商品/SKU/数量/单价）"),
+		field.Int64("amount_units").Default(0),
 		field.Int64("amount").Comment("应付（分，供货价口径）"),
 		field.Enum("status").
 			Values("pending", "paid", "fulfilling", "fulfilled", "rejected", "refunded").

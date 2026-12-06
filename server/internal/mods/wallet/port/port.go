@@ -18,14 +18,15 @@ const (
 
 // Entry 账务入账请求（一切余额变动的唯一入口 InTx 的参数）。
 type Entry struct {
-	UserID    uint64
-	Direction string
-	Type      string // order_pay/order_refund/recharge/commission/adjust...
-	Amount    money.Cents
-	Reference string // 幂等键（重复提交直接返回成功，§5.6）
-	OrderID   uint64
-	Operator  uint64
-	Remark    string
+	UserID      uint64
+	Direction   string
+	Type        string // order_pay/order_refund/recharge/commission/adjust...
+	AmountUnits int64
+	Amount      money.Cents
+	Reference   string // 幂等键（重复提交直接返回成功，§5.6）
+	OrderID     uint64
+	Operator    uint64
+	Remark      string
 }
 
 // PointEntry 积分入账请求（与 Entry 同构）。

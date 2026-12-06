@@ -89,6 +89,27 @@ func (_u *SupplierLedgerEntryUpdate) SetNillableType(v *string) *SupplierLedgerE
 	return _u
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_u *SupplierLedgerEntryUpdate) SetAmountUnits(v int64) *SupplierLedgerEntryUpdate {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *SupplierLedgerEntryUpdate) SetNillableAmountUnits(v *int64) *SupplierLedgerEntryUpdate {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *SupplierLedgerEntryUpdate) AddAmountUnits(v int64) *SupplierLedgerEntryUpdate {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
 // SetAmount sets the "amount" field.
 func (_u *SupplierLedgerEntryUpdate) SetAmount(v int64) *SupplierLedgerEntryUpdate {
 	_u.mutation.ResetAmount()
@@ -245,6 +266,12 @@ func (_u *SupplierLedgerEntryUpdate) sqlSave(ctx context.Context) (_node int, er
 	if value, ok := _u.mutation.GetType(); ok {
 		_spec.SetField(supplierledgerentry.FieldType, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(supplierledgerentry.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(supplierledgerentry.FieldAmountUnits, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(supplierledgerentry.FieldAmount, field.TypeInt64, value)
 	}
@@ -342,6 +369,27 @@ func (_u *SupplierLedgerEntryUpdateOne) SetNillableType(v *string) *SupplierLedg
 	if v != nil {
 		_u.SetType(*v)
 	}
+	return _u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (_u *SupplierLedgerEntryUpdateOne) SetAmountUnits(v int64) *SupplierLedgerEntryUpdateOne {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *SupplierLedgerEntryUpdateOne) SetNillableAmountUnits(v *int64) *SupplierLedgerEntryUpdateOne {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *SupplierLedgerEntryUpdateOne) AddAmountUnits(v int64) *SupplierLedgerEntryUpdateOne {
+	_u.mutation.AddAmountUnits(v)
 	return _u
 }
 
@@ -530,6 +578,12 @@ func (_u *SupplierLedgerEntryUpdateOne) sqlSave(ctx context.Context) (_node *Sup
 	}
 	if value, ok := _u.mutation.GetType(); ok {
 		_spec.SetField(supplierledgerentry.FieldType, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(supplierledgerentry.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(supplierledgerentry.FieldAmountUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(supplierledgerentry.FieldAmount, field.TypeInt64, value)

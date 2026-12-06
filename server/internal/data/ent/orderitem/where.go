@@ -120,6 +120,26 @@ func SkuName(v string) predicate.OrderItem {
 	return predicate.OrderItem(sql.FieldEQ(FieldSkuName, v))
 }
 
+// AmountUnits applies equality check predicate on the "amount_units" field. It's identical to AmountUnitsEQ.
+func AmountUnits(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// CostUnits applies equality check predicate on the "cost_units" field. It's identical to CostUnitsEQ.
+func CostUnits(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldEQ(FieldCostUnits, v))
+}
+
+// PaidUnits applies equality check predicate on the "paid_units" field. It's identical to PaidUnitsEQ.
+func PaidUnits(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldEQ(FieldPaidUnits, v))
+}
+
+// RefundedUnits applies equality check predicate on the "refunded_units" field. It's identical to RefundedUnitsEQ.
+func RefundedUnits(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldEQ(FieldRefundedUnits, v))
+}
+
 // UnitPrice applies equality check predicate on the "unit_price" field. It's identical to UnitPriceEQ.
 func UnitPrice(v int64) predicate.OrderItem {
 	return predicate.OrderItem(sql.FieldEQ(FieldUnitPrice, v))
@@ -903,6 +923,166 @@ func SkuNameEqualFold(v string) predicate.OrderItem {
 // SkuNameContainsFold applies the ContainsFold predicate on the "sku_name" field.
 func SkuNameContainsFold(v string) predicate.OrderItem {
 	return predicate.OrderItem(sql.FieldContainsFold(FieldSkuName, v))
+}
+
+// AmountUnitsEQ applies the EQ predicate on the "amount_units" field.
+func AmountUnitsEQ(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsNEQ applies the NEQ predicate on the "amount_units" field.
+func AmountUnitsNEQ(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldNEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsIn applies the In predicate on the "amount_units" field.
+func AmountUnitsIn(vs ...int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsNotIn applies the NotIn predicate on the "amount_units" field.
+func AmountUnitsNotIn(vs ...int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldNotIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsGT applies the GT predicate on the "amount_units" field.
+func AmountUnitsGT(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldGT(FieldAmountUnits, v))
+}
+
+// AmountUnitsGTE applies the GTE predicate on the "amount_units" field.
+func AmountUnitsGTE(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldGTE(FieldAmountUnits, v))
+}
+
+// AmountUnitsLT applies the LT predicate on the "amount_units" field.
+func AmountUnitsLT(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldLT(FieldAmountUnits, v))
+}
+
+// AmountUnitsLTE applies the LTE predicate on the "amount_units" field.
+func AmountUnitsLTE(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldLTE(FieldAmountUnits, v))
+}
+
+// CostUnitsEQ applies the EQ predicate on the "cost_units" field.
+func CostUnitsEQ(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldEQ(FieldCostUnits, v))
+}
+
+// CostUnitsNEQ applies the NEQ predicate on the "cost_units" field.
+func CostUnitsNEQ(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldNEQ(FieldCostUnits, v))
+}
+
+// CostUnitsIn applies the In predicate on the "cost_units" field.
+func CostUnitsIn(vs ...int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldIn(FieldCostUnits, vs...))
+}
+
+// CostUnitsNotIn applies the NotIn predicate on the "cost_units" field.
+func CostUnitsNotIn(vs ...int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldNotIn(FieldCostUnits, vs...))
+}
+
+// CostUnitsGT applies the GT predicate on the "cost_units" field.
+func CostUnitsGT(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldGT(FieldCostUnits, v))
+}
+
+// CostUnitsGTE applies the GTE predicate on the "cost_units" field.
+func CostUnitsGTE(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldGTE(FieldCostUnits, v))
+}
+
+// CostUnitsLT applies the LT predicate on the "cost_units" field.
+func CostUnitsLT(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldLT(FieldCostUnits, v))
+}
+
+// CostUnitsLTE applies the LTE predicate on the "cost_units" field.
+func CostUnitsLTE(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldLTE(FieldCostUnits, v))
+}
+
+// PaidUnitsEQ applies the EQ predicate on the "paid_units" field.
+func PaidUnitsEQ(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldEQ(FieldPaidUnits, v))
+}
+
+// PaidUnitsNEQ applies the NEQ predicate on the "paid_units" field.
+func PaidUnitsNEQ(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldNEQ(FieldPaidUnits, v))
+}
+
+// PaidUnitsIn applies the In predicate on the "paid_units" field.
+func PaidUnitsIn(vs ...int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldIn(FieldPaidUnits, vs...))
+}
+
+// PaidUnitsNotIn applies the NotIn predicate on the "paid_units" field.
+func PaidUnitsNotIn(vs ...int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldNotIn(FieldPaidUnits, vs...))
+}
+
+// PaidUnitsGT applies the GT predicate on the "paid_units" field.
+func PaidUnitsGT(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldGT(FieldPaidUnits, v))
+}
+
+// PaidUnitsGTE applies the GTE predicate on the "paid_units" field.
+func PaidUnitsGTE(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldGTE(FieldPaidUnits, v))
+}
+
+// PaidUnitsLT applies the LT predicate on the "paid_units" field.
+func PaidUnitsLT(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldLT(FieldPaidUnits, v))
+}
+
+// PaidUnitsLTE applies the LTE predicate on the "paid_units" field.
+func PaidUnitsLTE(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldLTE(FieldPaidUnits, v))
+}
+
+// RefundedUnitsEQ applies the EQ predicate on the "refunded_units" field.
+func RefundedUnitsEQ(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldEQ(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsNEQ applies the NEQ predicate on the "refunded_units" field.
+func RefundedUnitsNEQ(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldNEQ(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsIn applies the In predicate on the "refunded_units" field.
+func RefundedUnitsIn(vs ...int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldIn(FieldRefundedUnits, vs...))
+}
+
+// RefundedUnitsNotIn applies the NotIn predicate on the "refunded_units" field.
+func RefundedUnitsNotIn(vs ...int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldNotIn(FieldRefundedUnits, vs...))
+}
+
+// RefundedUnitsGT applies the GT predicate on the "refunded_units" field.
+func RefundedUnitsGT(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldGT(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsGTE applies the GTE predicate on the "refunded_units" field.
+func RefundedUnitsGTE(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldGTE(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsLT applies the LT predicate on the "refunded_units" field.
+func RefundedUnitsLT(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldLT(FieldRefundedUnits, v))
+}
+
+// RefundedUnitsLTE applies the LTE predicate on the "refunded_units" field.
+func RefundedUnitsLTE(v int64) predicate.OrderItem {
+	return predicate.OrderItem(sql.FieldLTE(FieldRefundedUnits, v))
 }
 
 // UnitPriceEQ applies the EQ predicate on the "unit_price" field.

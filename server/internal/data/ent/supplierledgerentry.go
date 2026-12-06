@@ -23,6 +23,8 @@ type SupplierLedgerEntry struct {
 	SupplyOrderID uint64 `json:"supply_order_id,omitempty"`
 	// recharge/supply_pay/supply_refund/adjust
 	Type string `json:"type,omitempty"`
+	// AmountUnits holds the value of the "amount_units" field.
+	AmountUnits int64 `json:"amount_units,omitempty"`
 	// 有符号（分）
 	Amount int64 `json:"amount,omitempty"`
 	// Currency holds the value of the "currency" field.
@@ -41,7 +43,7 @@ func (*SupplierLedgerEntry) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case supplierledgerentry.FieldID, supplierledgerentry.FieldAccountID, supplierledgerentry.FieldSupplyOrderID, supplierledgerentry.FieldAmount:
+		case supplierledgerentry.FieldID, supplierledgerentry.FieldAccountID, supplierledgerentry.FieldSupplyOrderID, supplierledgerentry.FieldAmountUnits, supplierledgerentry.FieldAmount:
 			values[i] = new(sql.NullInt64)
 		case supplierledgerentry.FieldType, supplierledgerentry.FieldCurrency, supplierledgerentry.FieldReference, supplierledgerentry.FieldRemark:
 			values[i] = new(sql.NullString)
@@ -85,6 +87,12 @@ func (_m *SupplierLedgerEntry) assignValues(columns []string, values []any) erro
 				return fmt.Errorf("unexpected type %T for field type", values[i])
 			} else if value.Valid {
 				_m.Type = value.String
+			}
+		case supplierledgerentry.FieldAmountUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field amount_units", values[i])
+			} else if value.Valid {
+				_m.AmountUnits = value.Int64
 			}
 		case supplierledgerentry.FieldAmount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -160,6 +168,9 @@ func (_m *SupplierLedgerEntry) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("type=")
 	builder.WriteString(_m.Type)
+	builder.WriteString(", ")
+	builder.WriteString("amount_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AmountUnits))
 	builder.WriteString(", ")
 	builder.WriteString("amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Amount))

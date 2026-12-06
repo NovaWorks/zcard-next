@@ -1664,6 +1664,7 @@ type RefundOrder struct {
 	ShippingCents       int64                  `protobuf:"varint,11,opt,name=shipping_cents,json=shippingCents,proto3" json:"shipping_cents,omitempty"`
 	ItemAllocationsJson string                 `protobuf:"bytes,12,opt,name=item_allocations_json,json=itemAllocationsJson,proto3" json:"item_allocations_json,omitempty"`
 	OperatorId          uint64                 `protobuf:"varint,13,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
+	Amount              string                 `protobuf:"bytes,14,opt,name=amount,proto3" json:"amount,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1787,6 +1788,13 @@ func (x *RefundOrder) GetOperatorId() uint64 {
 		return x.OperatorId
 	}
 	return 0
+}
+
+func (x *RefundOrder) GetAmount() string {
+	if x != nil {
+		return x.Amount
+	}
+	return ""
 }
 
 var File_admin_v1_payment_proto protoreflect.FileDescriptor
@@ -1970,7 +1978,7 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x1b\n" +
 	"\tbefore_id\x18\x03 \x01(\x04R\bbeforeId\"M\n" +
 	"\x10ListRefundsReply\x129\n" +
-	"\arefunds\x18\x01 \x03(\v2\x1f.zcard.api.admin.v1.RefundOrderR\arefunds\"\xa6\x03\n" +
+	"\arefunds\x18\x01 \x03(\v2\x1f.zcard.api.admin.v1.RefundOrderR\arefunds\"\xbe\x03\n" +
 	"\vRefundOrder\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x19\n" +
@@ -1987,7 +1995,8 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\x0eshipping_cents\x18\v \x01(\x03R\rshippingCents\x122\n" +
 	"\x15item_allocations_json\x18\f \x01(\tR\x13itemAllocationsJson\x12\x1f\n" +
 	"\voperator_id\x18\r \x01(\x04R\n" +
-	"operatorId2\x98\v\n" +
+	"operatorId\x12\x16\n" +
+	"\x06amount\x18\x0e \x01(\tR\x06amount2\x98\v\n" +
 	"\x13AdminPaymentService\x12o\n" +
 	"\fListChannels\x12\x16.google.protobuf.Empty\x1a\x1f.zcard.api.admin.v1.ChannelList\"&\x82\xd3\xe4\x93\x02 \x12\x1e/api/v1/admin/payment/channels\x12l\n" +
 	"\vListDrivers\x12\x16.google.protobuf.Empty\x1a\x1e.zcard.api.admin.v1.DriverList\"%\x82\xd3\xe4\x93\x02\x1f\x12\x1d/api/v1/admin/payment/drivers\x12\x9a\x01\n" +

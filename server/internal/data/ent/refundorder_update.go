@@ -50,6 +50,27 @@ func (_u *RefundOrderUpdate) SetNillableOrderID(v *uint64) *RefundOrderUpdate {
 	return _u
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_u *RefundOrderUpdate) SetAmountUnits(v int64) *RefundOrderUpdate {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *RefundOrderUpdate) SetNillableAmountUnits(v *int64) *RefundOrderUpdate {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *RefundOrderUpdate) AddAmountUnits(v int64) *RefundOrderUpdate {
+	_u.mutation.AddAmountUnits(v)
+	return _u
+}
+
 // SetAmount sets the "amount" field.
 func (_u *RefundOrderUpdate) SetAmount(v int64) *RefundOrderUpdate {
 	_u.mutation.ResetAmount()
@@ -366,6 +387,12 @@ func (_u *RefundOrderUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(refundorder.FieldUpdatedAt, field.TypeTime, value)
 	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(refundorder.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(refundorder.FieldAmountUnits, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(refundorder.FieldAmount, field.TypeInt64, value)
 	}
@@ -500,6 +527,27 @@ func (_u *RefundOrderUpdateOne) SetNillableOrderID(v *uint64) *RefundOrderUpdate
 	if v != nil {
 		_u.SetOrderID(*v)
 	}
+	return _u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (_u *RefundOrderUpdateOne) SetAmountUnits(v int64) *RefundOrderUpdateOne {
+	_u.mutation.ResetAmountUnits()
+	_u.mutation.SetAmountUnits(v)
+	return _u
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_u *RefundOrderUpdateOne) SetNillableAmountUnits(v *int64) *RefundOrderUpdateOne {
+	if v != nil {
+		_u.SetAmountUnits(*v)
+	}
+	return _u
+}
+
+// AddAmountUnits adds value to the "amount_units" field.
+func (_u *RefundOrderUpdateOne) AddAmountUnits(v int64) *RefundOrderUpdateOne {
+	_u.mutation.AddAmountUnits(v)
 	return _u
 }
 
@@ -848,6 +896,12 @@ func (_u *RefundOrderUpdateOne) sqlSave(ctx context.Context) (_node *RefundOrder
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(refundorder.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.AmountUnits(); ok {
+		_spec.SetField(refundorder.FieldAmountUnits, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAmountUnits(); ok {
+		_spec.AddField(refundorder.FieldAmountUnits, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Amount(); ok {
 		_spec.SetField(refundorder.FieldAmount, field.TypeInt64, value)

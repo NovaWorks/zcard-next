@@ -48,6 +48,20 @@ func (_c *SupplierLedgerEntryCreate) SetType(v string) *SupplierLedgerEntryCreat
 	return _c
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_c *SupplierLedgerEntryCreate) SetAmountUnits(v int64) *SupplierLedgerEntryCreate {
+	_c.mutation.SetAmountUnits(v)
+	return _c
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_c *SupplierLedgerEntryCreate) SetNillableAmountUnits(v *int64) *SupplierLedgerEntryCreate {
+	if v != nil {
+		_c.SetAmountUnits(*v)
+	}
+	return _c
+}
+
 // SetAmount sets the "amount" field.
 func (_c *SupplierLedgerEntryCreate) SetAmount(v int64) *SupplierLedgerEntryCreate {
 	_c.mutation.SetAmount(v)
@@ -143,6 +157,10 @@ func (_c *SupplierLedgerEntryCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *SupplierLedgerEntryCreate) defaults() {
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		v := supplierledgerentry.DefaultAmountUnits
+		_c.mutation.SetAmountUnits(v)
+	}
 	if _, ok := _c.mutation.Currency(); !ok {
 		v := supplierledgerentry.DefaultCurrency
 		_c.mutation.SetCurrency(v)
@@ -165,6 +183,9 @@ func (_c *SupplierLedgerEntryCreate) check() error {
 		if err := supplierledgerentry.TypeValidator(v); err != nil {
 			return &ValidationError{Name: "type", err: fmt.Errorf(`ent: validator failed for field "SupplierLedgerEntry.type": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		return &ValidationError{Name: "amount_units", err: errors.New(`ent: missing required field "SupplierLedgerEntry.amount_units"`)}
 	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		return &ValidationError{Name: "amount", err: errors.New(`ent: missing required field "SupplierLedgerEntry.amount"`)}
@@ -237,6 +258,10 @@ func (_c *SupplierLedgerEntryCreate) createSpec() (*SupplierLedgerEntry, *sqlgra
 	if value, ok := _c.mutation.GetType(); ok {
 		_spec.SetField(supplierledgerentry.FieldType, field.TypeString, value)
 		_node.Type = value
+	}
+	if value, ok := _c.mutation.AmountUnits(); ok {
+		_spec.SetField(supplierledgerentry.FieldAmountUnits, field.TypeInt64, value)
+		_node.AmountUnits = value
 	}
 	if value, ok := _c.mutation.Amount(); ok {
 		_spec.SetField(supplierledgerentry.FieldAmount, field.TypeInt64, value)
@@ -361,6 +386,24 @@ func (u *SupplierLedgerEntryUpsert) SetType(v string) *SupplierLedgerEntryUpsert
 // UpdateType sets the "type" field to the value that was provided on create.
 func (u *SupplierLedgerEntryUpsert) UpdateType() *SupplierLedgerEntryUpsert {
 	u.SetExcluded(supplierledgerentry.FieldType)
+	return u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SupplierLedgerEntryUpsert) SetAmountUnits(v int64) *SupplierLedgerEntryUpsert {
+	u.Set(supplierledgerentry.FieldAmountUnits, v)
+	return u
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SupplierLedgerEntryUpsert) UpdateAmountUnits() *SupplierLedgerEntryUpsert {
+	u.SetExcluded(supplierledgerentry.FieldAmountUnits)
+	return u
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SupplierLedgerEntryUpsert) AddAmountUnits(v int64) *SupplierLedgerEntryUpsert {
+	u.Add(supplierledgerentry.FieldAmountUnits, v)
 	return u
 }
 
@@ -535,6 +578,27 @@ func (u *SupplierLedgerEntryUpsertOne) SetType(v string) *SupplierLedgerEntryUps
 func (u *SupplierLedgerEntryUpsertOne) UpdateType() *SupplierLedgerEntryUpsertOne {
 	return u.Update(func(s *SupplierLedgerEntryUpsert) {
 		s.UpdateType()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SupplierLedgerEntryUpsertOne) SetAmountUnits(v int64) *SupplierLedgerEntryUpsertOne {
+	return u.Update(func(s *SupplierLedgerEntryUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SupplierLedgerEntryUpsertOne) AddAmountUnits(v int64) *SupplierLedgerEntryUpsertOne {
+	return u.Update(func(s *SupplierLedgerEntryUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SupplierLedgerEntryUpsertOne) UpdateAmountUnits() *SupplierLedgerEntryUpsertOne {
+	return u.Update(func(s *SupplierLedgerEntryUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 
@@ -885,6 +949,27 @@ func (u *SupplierLedgerEntryUpsertBulk) SetType(v string) *SupplierLedgerEntryUp
 func (u *SupplierLedgerEntryUpsertBulk) UpdateType() *SupplierLedgerEntryUpsertBulk {
 	return u.Update(func(s *SupplierLedgerEntryUpsert) {
 		s.UpdateType()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *SupplierLedgerEntryUpsertBulk) SetAmountUnits(v int64) *SupplierLedgerEntryUpsertBulk {
+	return u.Update(func(s *SupplierLedgerEntryUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *SupplierLedgerEntryUpsertBulk) AddAmountUnits(v int64) *SupplierLedgerEntryUpsertBulk {
+	return u.Update(func(s *SupplierLedgerEntryUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *SupplierLedgerEntryUpsertBulk) UpdateAmountUnits() *SupplierLedgerEntryUpsertBulk {
+	return u.Update(func(s *SupplierLedgerEntryUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 

@@ -84,6 +84,11 @@ func Contact(v string) predicate.SupplierAccount {
 	return predicate.SupplierAccount(sql.FieldEQ(FieldContact, v))
 }
 
+// BalanceRemainder applies equality check predicate on the "balance_remainder" field. It's identical to BalanceRemainderEQ.
+func BalanceRemainder(v int64) predicate.SupplierAccount {
+	return predicate.SupplierAccount(sql.FieldEQ(FieldBalanceRemainder, v))
+}
+
 // BalanceCache applies equality check predicate on the "balance_cache" field. It's identical to BalanceCacheEQ.
 func BalanceCache(v int64) predicate.SupplierAccount {
 	return predicate.SupplierAccount(sql.FieldEQ(FieldBalanceCache, v))
@@ -462,6 +467,46 @@ func StatusIn(vs ...Status) predicate.SupplierAccount {
 // StatusNotIn applies the NotIn predicate on the "status" field.
 func StatusNotIn(vs ...Status) predicate.SupplierAccount {
 	return predicate.SupplierAccount(sql.FieldNotIn(FieldStatus, vs...))
+}
+
+// BalanceRemainderEQ applies the EQ predicate on the "balance_remainder" field.
+func BalanceRemainderEQ(v int64) predicate.SupplierAccount {
+	return predicate.SupplierAccount(sql.FieldEQ(FieldBalanceRemainder, v))
+}
+
+// BalanceRemainderNEQ applies the NEQ predicate on the "balance_remainder" field.
+func BalanceRemainderNEQ(v int64) predicate.SupplierAccount {
+	return predicate.SupplierAccount(sql.FieldNEQ(FieldBalanceRemainder, v))
+}
+
+// BalanceRemainderIn applies the In predicate on the "balance_remainder" field.
+func BalanceRemainderIn(vs ...int64) predicate.SupplierAccount {
+	return predicate.SupplierAccount(sql.FieldIn(FieldBalanceRemainder, vs...))
+}
+
+// BalanceRemainderNotIn applies the NotIn predicate on the "balance_remainder" field.
+func BalanceRemainderNotIn(vs ...int64) predicate.SupplierAccount {
+	return predicate.SupplierAccount(sql.FieldNotIn(FieldBalanceRemainder, vs...))
+}
+
+// BalanceRemainderGT applies the GT predicate on the "balance_remainder" field.
+func BalanceRemainderGT(v int64) predicate.SupplierAccount {
+	return predicate.SupplierAccount(sql.FieldGT(FieldBalanceRemainder, v))
+}
+
+// BalanceRemainderGTE applies the GTE predicate on the "balance_remainder" field.
+func BalanceRemainderGTE(v int64) predicate.SupplierAccount {
+	return predicate.SupplierAccount(sql.FieldGTE(FieldBalanceRemainder, v))
+}
+
+// BalanceRemainderLT applies the LT predicate on the "balance_remainder" field.
+func BalanceRemainderLT(v int64) predicate.SupplierAccount {
+	return predicate.SupplierAccount(sql.FieldLT(FieldBalanceRemainder, v))
+}
+
+// BalanceRemainderLTE applies the LTE predicate on the "balance_remainder" field.
+func BalanceRemainderLTE(v int64) predicate.SupplierAccount {
+	return predicate.SupplierAccount(sql.FieldLTE(FieldBalanceRemainder, v))
 }
 
 // BalanceCacheEQ applies the EQ predicate on the "balance_cache" field.

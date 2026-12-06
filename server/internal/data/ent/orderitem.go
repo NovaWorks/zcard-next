@@ -53,6 +53,14 @@ type OrderItem struct {
 	AssignedAdminID uint64 `json:"assigned_admin_id,omitempty"`
 	// SKU 名称快照
 	SkuName string `json:"sku_name,omitempty"`
+	// AmountUnits holds the value of the "amount_units" field.
+	AmountUnits int64 `json:"amount_units,omitempty"`
+	// CostUnits holds the value of the "cost_units" field.
+	CostUnits int64 `json:"cost_units,omitempty"`
+	// PaidUnits holds the value of the "paid_units" field.
+	PaidUnits int64 `json:"paid_units,omitempty"`
+	// RefundedUnits holds the value of the "refunded_units" field.
+	RefundedUnits int64 `json:"refunded_units,omitempty"`
 	// 单价快照（分）
 	UnitPrice int64 `json:"unit_price,omitempty"`
 	// Quantity holds the value of the "quantity" field.
@@ -126,7 +134,7 @@ func (*OrderItem) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case orderitem.FieldInventoryTracked:
 			values[i] = new(sql.NullBool)
-		case orderitem.FieldID, orderitem.FieldSubsiteID, orderitem.FieldOrderID, orderitem.FieldProductID, orderitem.FieldSkuID, orderitem.FieldAssignedAdminID, orderitem.FieldUnitPrice, orderitem.FieldQuantity, orderitem.FieldAmount, orderitem.FieldCost, orderitem.FieldPaidAmount, orderitem.FieldShippingAmount, orderitem.FieldRefundedAmount, orderitem.FieldRefundedShipping, orderitem.FieldCanceledQuantity, orderitem.FieldShippedQuantity, orderitem.FieldReceivedQuantity, orderitem.FieldReturnedQuantity, orderitem.FieldDeliverySourceID:
+		case orderitem.FieldID, orderitem.FieldSubsiteID, orderitem.FieldOrderID, orderitem.FieldProductID, orderitem.FieldSkuID, orderitem.FieldAssignedAdminID, orderitem.FieldAmountUnits, orderitem.FieldCostUnits, orderitem.FieldPaidUnits, orderitem.FieldRefundedUnits, orderitem.FieldUnitPrice, orderitem.FieldQuantity, orderitem.FieldAmount, orderitem.FieldCost, orderitem.FieldPaidAmount, orderitem.FieldShippingAmount, orderitem.FieldRefundedAmount, orderitem.FieldRefundedShipping, orderitem.FieldCanceledQuantity, orderitem.FieldShippedQuantity, orderitem.FieldReceivedQuantity, orderitem.FieldReturnedQuantity, orderitem.FieldDeliverySourceID:
 			values[i] = new(sql.NullInt64)
 		case orderitem.FieldProductName, orderitem.FieldDeliveryKind, orderitem.FieldSocialPurchaseSnapshot, orderitem.FieldSmsPurchaseSnapshot, orderitem.FieldSkuName, orderitem.FieldGoodsType, orderitem.FieldFulfillmentType, orderitem.FieldFulfillmentStatus:
 			values[i] = new(sql.NullString)
@@ -262,6 +270,30 @@ func (_m *OrderItem) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field sku_name", values[i])
 			} else if value.Valid {
 				_m.SkuName = value.String
+			}
+		case orderitem.FieldAmountUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field amount_units", values[i])
+			} else if value.Valid {
+				_m.AmountUnits = value.Int64
+			}
+		case orderitem.FieldCostUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field cost_units", values[i])
+			} else if value.Valid {
+				_m.CostUnits = value.Int64
+			}
+		case orderitem.FieldPaidUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field paid_units", values[i])
+			} else if value.Valid {
+				_m.PaidUnits = value.Int64
+			}
+		case orderitem.FieldRefundedUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field refunded_units", values[i])
+			} else if value.Valid {
+				_m.RefundedUnits = value.Int64
 			}
 		case orderitem.FieldUnitPrice:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -472,6 +504,18 @@ func (_m *OrderItem) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("sku_name=")
 	builder.WriteString(_m.SkuName)
+	builder.WriteString(", ")
+	builder.WriteString("amount_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AmountUnits))
+	builder.WriteString(", ")
+	builder.WriteString("cost_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CostUnits))
+	builder.WriteString(", ")
+	builder.WriteString("paid_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.PaidUnits))
+	builder.WriteString(", ")
+	builder.WriteString("refunded_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.RefundedUnits))
 	builder.WriteString(", ")
 	builder.WriteString("unit_price=")
 	builder.WriteString(fmt.Sprintf("%v", _m.UnitPrice))

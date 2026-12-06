@@ -23,19 +23,21 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/wallettransaction"
 	walletport "github.com/NovaWorks/zcard-next/server/internal/mods/wallet/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/db"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 
 // Entry 账务入账请求。
 type Entry struct {
-	UserID     uint64
-	Direction  string // "in" | "out"
-	Type       string // order_pay / order_refund / recharge / commission / adjust ...
-	Amount     int64  // 分（正数）
-	Reference  string // 幂等键（重复提交直接返回成功）
-	OrderID    uint64
-	OperatorID uint64
-	Remark     string
+	UserID      uint64
+	Direction   string // "in" | "out"
+	Type        string // order_pay / order_refund / recharge / commission / adjust ...
+	AmountUnits int64  // authoritative 1/100000 units when nonzero
+	Amount      int64  // 分（正数）
+	Reference   string // 幂等键（重复提交直接返回成功）
+	OrderID     uint64
+	OperatorID  uint64
+	Remark      string
 }
 
 // WalletRepoImpl 钱包仓储。
@@ -61,6 +63,9 @@ func (r *WalletRepoImpl) createRechargeOrder(ctx context.Context, userID uint64,
 
 // CreditInTx 入账（幂等重入：reference 已存在直接返回成功）。
 func (r *WalletRepoImpl) creditInTx(ctx context.Context, e Entry) error {
+	if e.AmountUnits != 0 {
+		return r.preciseInTx(ctx, e, false)
+	}
 	client := data.Client(ctx, r.data)
 
 	// 1) 幂等重入
@@ -111,7 +116,7 @@ func (r *WalletRepoImpl) creditInTx(ctx context.Context, e Entry) error {
 		SetUserID(e.UserID).
 		SetDirection(e.Direction).
 		SetType(e.Type).
-		SetAmount(e.Amount).
+		SetAmount(e.Amount).SetAmountUnits(money.UnitsFromCents(e.Amount)).SetBalanceBeforeUnits(money.UnitsFromCents(acc.Available) + acc.AvailableRemainder).SetBalanceAfterUnits(money.UnitsFromCents(newBalance) + acc.AvailableRemainder).
 		SetCurrency(acc.Currency).
 		SetBalanceBefore(acc.Available).
 		SetBalanceAfter(newBalance).
@@ -128,6 +133,9 @@ func (r *WalletRepoImpl) creditInTx(ctx context.Context, e Entry) error {
 
 // DebitInTx 扣款（余额不足返回 ErrInsufficient）。
 func (r *WalletRepoImpl) debitInTx(ctx context.Context, e Entry) error {
+	if e.AmountUnits != 0 {
+		return r.preciseInTx(ctx, e, true)
+	}
 	client := data.Client(ctx, r.data)
 
 	// 1) 幂等重入
@@ -183,7 +191,7 @@ func (r *WalletRepoImpl) debitInTx(ctx context.Context, e Entry) error {
 		SetUserID(e.UserID).
 		SetDirection(e.Direction).
 		SetType(e.Type).
-		SetAmount(e.Amount).
+		SetAmount(e.Amount).SetAmountUnits(money.UnitsFromCents(e.Amount)).SetBalanceBeforeUnits(money.UnitsFromCents(acc.Available) + acc.AvailableRemainder).SetBalanceAfterUnits(money.UnitsFromCents(newBalance) + acc.AvailableRemainder).
 		SetCurrency(acc.Currency).
 		SetBalanceBefore(acc.Available).
 		SetBalanceAfter(newBalance).
@@ -308,6 +316,11 @@ func (r *WalletRepoImpl) UsernamesByIDs(ctx context.Context, ids []uint64) (map[
 
 // RebuildBalance 余额重算（对账用——从流水重放验证余额一致）。
 func (r *WalletRepoImpl) RebuildBalance(ctx context.Context, userID uint64) (int64, error) {
+	u, err := r.RebuildBalanceUnits(ctx, userID)
+	return u / money.UnitsPerCent, err
+}
+
+func (r *WalletRepoImpl) RebuildBalanceUnits(ctx context.Context, userID uint64) (int64, error) {
 	rows, err := data.Client(ctx, r.data).WalletTransaction.Query().
 		Where(wallettransaction.UserID(userID)).
 		Order(ent.Asc(wallettransaction.FieldCreatedAt)).
@@ -318,9 +331,9 @@ func (r *WalletRepoImpl) RebuildBalance(ctx context.Context, userID uint64) (int
 	var balance int64
 	for _, row := range rows {
 		if row.Direction == "in" {
-			balance += row.Amount
+			balance += money.ResolveUnits(row.AmountUnits, row.Amount)
 		} else {
-			balance -= row.Amount
+			balance -= money.ResolveUnits(row.AmountUnits, row.Amount)
 		}
 	}
 	return balance, nil
@@ -342,7 +355,8 @@ func (r *WalletRepoImpl) Lock(ctx context.Context, userID uint64, amount int64, 
 		return fmt.Errorf("wallet.BALANCE_INSUFFICIENT")
 	}
 	affected, err := client.WalletAccount.Update().
-		Where(walletaccount.ID(acc.ID), walletaccount.Available(acc.Available)).
+		Where(walletaccount.ID(acc.ID), walletaccount.Available(acc.Available), walletaccount.VersionEQ(acc.Version)).
+		SetVersion(acc.Version + 1).
 		SetAvailable(acc.Available - amount).
 		SetLocked(acc.Locked + amount).
 		Save(ctx)
@@ -380,7 +394,8 @@ func (r *WalletRepoImpl) Unlock(ctx context.Context, userID uint64, amount int64
 		return fmt.Errorf("wallet.INSUFFICIENT_LOCKED")
 	}
 	affected, err := client.WalletAccount.Update().
-		Where(walletaccount.ID(acc.ID), walletaccount.Locked(acc.Locked)).
+		Where(walletaccount.ID(acc.ID), walletaccount.Locked(acc.Locked), walletaccount.VersionEQ(acc.Version)).
+		SetVersion(acc.Version + 1).
 		SetLocked(acc.Locked - amount).
 		SetAvailable(acc.Available + amount).
 		Save(ctx)

@@ -69,6 +69,11 @@ func Type(v string) predicate.SupplierLedgerEntry {
 	return predicate.SupplierLedgerEntry(sql.FieldEQ(FieldType, v))
 }
 
+// AmountUnits applies equality check predicate on the "amount_units" field. It's identical to AmountUnitsEQ.
+func AmountUnits(v int64) predicate.SupplierLedgerEntry {
+	return predicate.SupplierLedgerEntry(sql.FieldEQ(FieldAmountUnits, v))
+}
+
 // Amount applies equality check predicate on the "amount" field. It's identical to AmountEQ.
 func Amount(v int64) predicate.SupplierLedgerEntry {
 	return predicate.SupplierLedgerEntry(sql.FieldEQ(FieldAmount, v))
@@ -247,6 +252,46 @@ func TypeEqualFold(v string) predicate.SupplierLedgerEntry {
 // TypeContainsFold applies the ContainsFold predicate on the "type" field.
 func TypeContainsFold(v string) predicate.SupplierLedgerEntry {
 	return predicate.SupplierLedgerEntry(sql.FieldContainsFold(FieldType, v))
+}
+
+// AmountUnitsEQ applies the EQ predicate on the "amount_units" field.
+func AmountUnitsEQ(v int64) predicate.SupplierLedgerEntry {
+	return predicate.SupplierLedgerEntry(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsNEQ applies the NEQ predicate on the "amount_units" field.
+func AmountUnitsNEQ(v int64) predicate.SupplierLedgerEntry {
+	return predicate.SupplierLedgerEntry(sql.FieldNEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsIn applies the In predicate on the "amount_units" field.
+func AmountUnitsIn(vs ...int64) predicate.SupplierLedgerEntry {
+	return predicate.SupplierLedgerEntry(sql.FieldIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsNotIn applies the NotIn predicate on the "amount_units" field.
+func AmountUnitsNotIn(vs ...int64) predicate.SupplierLedgerEntry {
+	return predicate.SupplierLedgerEntry(sql.FieldNotIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsGT applies the GT predicate on the "amount_units" field.
+func AmountUnitsGT(v int64) predicate.SupplierLedgerEntry {
+	return predicate.SupplierLedgerEntry(sql.FieldGT(FieldAmountUnits, v))
+}
+
+// AmountUnitsGTE applies the GTE predicate on the "amount_units" field.
+func AmountUnitsGTE(v int64) predicate.SupplierLedgerEntry {
+	return predicate.SupplierLedgerEntry(sql.FieldGTE(FieldAmountUnits, v))
+}
+
+// AmountUnitsLT applies the LT predicate on the "amount_units" field.
+func AmountUnitsLT(v int64) predicate.SupplierLedgerEntry {
+	return predicate.SupplierLedgerEntry(sql.FieldLT(FieldAmountUnits, v))
+}
+
+// AmountUnitsLTE applies the LTE predicate on the "amount_units" field.
+func AmountUnitsLTE(v int64) predicate.SupplierLedgerEntry {
+	return predicate.SupplierLedgerEntry(sql.FieldLTE(FieldAmountUnits, v))
 }
 
 // AmountEQ applies the EQ predicate on the "amount" field.

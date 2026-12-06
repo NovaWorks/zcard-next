@@ -1,3 +1,4 @@
+import { amountUnits, sameAmount } from "../../../packages/money/precise";
 import type { SocialSchema } from "../api/social";
 
 export const MAX_BATCH_ROWS = 20;
@@ -51,6 +52,7 @@ export interface PurchaseIntent {
   requestId: string;
   amount: number;
   calculatedAmount?: string;
+  payableAmount?: string;
   expiresAt: number;
   orderNo?: string;
   channel?: string;
@@ -193,28 +195,28 @@ export function batchParameters(
   return values;
 }
 
-export function quoteTotal(rows: PurchaseIntent[]): number {
-  let total = 0;
-  for (const row of rows) {
-    if (
-      !Number.isSafeInteger(row.amount) ||
-      row.amount <= 0 ||
-      !Number.isSafeInteger(total + row.amount)
-    )
-      throw new Error("订单总额超出支持范围");
-    total += row.amount;
-  }
-  return total;
+export function quoteUnits(rows: PurchaseIntent[]): bigint {
+ let total=0n;
+ for(const row of rows){const u=amountUnits(row.payableAmount,row.amount);
+  if(u===null || u<=0n || !Number.isSafeInteger(row.amount) || Number((u+999n)/1000n)!==row.amount) throw new Error("订单金额无效"); total+=u;}
+ if(total>BigInt(Number.MAX_SAFE_INTEGER)*1000n)throw new Error("订单总额超出支持范围"); return total;
+}
+export function quoteTotal(rows: PurchaseIntent[]): number { return Number((quoteUnits(rows)+999n)/1000n); }
+export function quoteExact(rows: PurchaseIntent[]): string | undefined {
+ if(!rows.length || rows.every(row=>row.payableAmount===undefined))return;
+ const u=quoteUnits(rows);return `${u/100000n}.${String(u%100000n).padStart(5,"0")}`;
 }
 
 // Proto JSON omits numeric zero values, including a zero wallet fee.
 export function walletQuoteMatches(
-  quote: { fee_cents?: number; total_cents: number; base_cents: number },
+  quote: { fee_cents?: number; total_cents: number; base_cents: number;total_amount?:string;base_amount?:string },
   amount: number,
+ exact?:string,
 ): boolean {
   return (
     Number(quote.fee_cents ?? 0) === 0 &&
     Number(quote.total_cents) === amount &&
-    Number(quote.base_cents) === amount
+    Number(quote.base_cents) === amount &&
+    (exact===undefined || (sameAmount(quote.total_amount,exact) && sameAmount(quote.base_amount,exact)))
   );
 }

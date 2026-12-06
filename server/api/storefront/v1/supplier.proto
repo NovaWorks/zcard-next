@@ -80,6 +80,7 @@ message SupplierAccountReply {
   int64 created_at = 10;
   int64 balance_cache = 11; // 供货余额（分）
   repeated string ip_whitelist = 12; // IP 白名单（空=所有 IP 放行；精确 IP 或 CIDR）
+  string balance_amount = 13;
 }
 
 message ListSupplierAccountsReply {

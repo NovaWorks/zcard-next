@@ -70,6 +70,11 @@ func OrderID(v uint64) predicate.RefundOrder {
 	return predicate.RefundOrder(sql.FieldEQ(FieldOrderID, v))
 }
 
+// AmountUnits applies equality check predicate on the "amount_units" field. It's identical to AmountUnitsEQ.
+func AmountUnits(v int64) predicate.RefundOrder {
+	return predicate.RefundOrder(sql.FieldEQ(FieldAmountUnits, v))
+}
+
 // Amount applies equality check predicate on the "amount" field. It's identical to AmountEQ.
 func Amount(v int64) predicate.RefundOrder {
 	return predicate.RefundOrder(sql.FieldEQ(FieldAmount, v))
@@ -208,6 +213,46 @@ func OrderIDIn(vs ...uint64) predicate.RefundOrder {
 // OrderIDNotIn applies the NotIn predicate on the "order_id" field.
 func OrderIDNotIn(vs ...uint64) predicate.RefundOrder {
 	return predicate.RefundOrder(sql.FieldNotIn(FieldOrderID, vs...))
+}
+
+// AmountUnitsEQ applies the EQ predicate on the "amount_units" field.
+func AmountUnitsEQ(v int64) predicate.RefundOrder {
+	return predicate.RefundOrder(sql.FieldEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsNEQ applies the NEQ predicate on the "amount_units" field.
+func AmountUnitsNEQ(v int64) predicate.RefundOrder {
+	return predicate.RefundOrder(sql.FieldNEQ(FieldAmountUnits, v))
+}
+
+// AmountUnitsIn applies the In predicate on the "amount_units" field.
+func AmountUnitsIn(vs ...int64) predicate.RefundOrder {
+	return predicate.RefundOrder(sql.FieldIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsNotIn applies the NotIn predicate on the "amount_units" field.
+func AmountUnitsNotIn(vs ...int64) predicate.RefundOrder {
+	return predicate.RefundOrder(sql.FieldNotIn(FieldAmountUnits, vs...))
+}
+
+// AmountUnitsGT applies the GT predicate on the "amount_units" field.
+func AmountUnitsGT(v int64) predicate.RefundOrder {
+	return predicate.RefundOrder(sql.FieldGT(FieldAmountUnits, v))
+}
+
+// AmountUnitsGTE applies the GTE predicate on the "amount_units" field.
+func AmountUnitsGTE(v int64) predicate.RefundOrder {
+	return predicate.RefundOrder(sql.FieldGTE(FieldAmountUnits, v))
+}
+
+// AmountUnitsLT applies the LT predicate on the "amount_units" field.
+func AmountUnitsLT(v int64) predicate.RefundOrder {
+	return predicate.RefundOrder(sql.FieldLT(FieldAmountUnits, v))
+}
+
+// AmountUnitsLTE applies the LTE predicate on the "amount_units" field.
+func AmountUnitsLTE(v int64) predicate.RefundOrder {
+	return predicate.RefundOrder(sql.FieldLTE(FieldAmountUnits, v))
 }
 
 // AmountEQ applies the EQ predicate on the "amount" field.

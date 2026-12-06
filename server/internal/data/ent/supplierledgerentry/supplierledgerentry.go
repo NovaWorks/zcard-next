@@ -19,6 +19,8 @@ const (
 	FieldSupplyOrderID = "supply_order_id"
 	// FieldType holds the string denoting the type field in the database.
 	FieldType = "type"
+	// FieldAmountUnits holds the string denoting the amount_units field in the database.
+	FieldAmountUnits = "amount_units"
 	// FieldAmount holds the string denoting the amount field in the database.
 	FieldAmount = "amount"
 	// FieldCurrency holds the string denoting the currency field in the database.
@@ -39,6 +41,7 @@ var Columns = []string{
 	FieldAccountID,
 	FieldSupplyOrderID,
 	FieldType,
+	FieldAmountUnits,
 	FieldAmount,
 	FieldCurrency,
 	FieldReference,
@@ -59,6 +62,8 @@ func ValidColumn(column string) bool {
 var (
 	// TypeValidator is a validator for the "type" field. It is called by the builders before save.
 	TypeValidator func(string) error
+	// DefaultAmountUnits holds the default value on creation for the "amount_units" field.
+	DefaultAmountUnits int64
 	// DefaultCurrency holds the default value on creation for the "currency" field.
 	DefaultCurrency string
 	// CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
@@ -92,6 +97,11 @@ func BySupplyOrderID(opts ...sql.OrderTermOption) OrderOption {
 // ByType orders the results by the type field.
 func ByType(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldType, opts...).ToFunc()
+}
+
+// ByAmountUnits orders the results by the amount_units field.
+func ByAmountUnits(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAmountUnits, opts...).ToFunc()
 }
 
 // ByAmount orders the results by the amount field.

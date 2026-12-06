@@ -33,6 +33,8 @@ type SocialOperation struct {
 	Status string `json:"status,omitempty"`
 	// UpstreamOperationID holds the value of the "upstream_operation_id" field.
 	UpstreamOperationID string `json:"upstream_operation_id,omitempty"`
+	// AmountUnits holds the value of the "amount_units" field.
+	AmountUnits int64 `json:"amount_units,omitempty"`
 	// SubmitStarted holds the value of the "submit_started" field.
 	SubmitStarted bool `json:"submit_started,omitempty"`
 	// AmountCents holds the value of the "amount_cents" field.
@@ -57,7 +59,7 @@ func (*SocialOperation) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case socialoperation.FieldSubmitStarted:
 			values[i] = new(sql.NullBool)
-		case socialoperation.FieldSubsiteID, socialoperation.FieldAmountCents, socialoperation.FieldOperatorID, socialoperation.FieldAttempts:
+		case socialoperation.FieldSubsiteID, socialoperation.FieldAmountUnits, socialoperation.FieldAmountCents, socialoperation.FieldOperatorID, socialoperation.FieldAttempts:
 			values[i] = new(sql.NullInt64)
 		case socialoperation.FieldID, socialoperation.FieldTaskID, socialoperation.FieldOperationID, socialoperation.FieldAction, socialoperation.FieldStatus, socialoperation.FieldUpstreamOperationID, socialoperation.FieldReference, socialoperation.FieldReason, socialoperation.FieldErrorCode:
 			values[i] = new(sql.NullString)
@@ -131,6 +133,12 @@ func (_m *SocialOperation) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field upstream_operation_id", values[i])
 			} else if value.Valid {
 				_m.UpstreamOperationID = value.String
+			}
+		case socialoperation.FieldAmountUnits:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field amount_units", values[i])
+			} else if value.Valid {
+				_m.AmountUnits = value.Int64
 			}
 		case socialoperation.FieldSubmitStarted:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -233,6 +241,9 @@ func (_m *SocialOperation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("upstream_operation_id=")
 	builder.WriteString(_m.UpstreamOperationID)
+	builder.WriteString(", ")
+	builder.WriteString("amount_units=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AmountUnits))
 	builder.WriteString(", ")
 	builder.WriteString("submit_started=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SubmitStarted))

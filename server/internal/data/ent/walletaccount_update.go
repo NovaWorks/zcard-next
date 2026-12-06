@@ -63,6 +63,27 @@ func (_u *WalletAccountUpdate) SetNillableCurrency(v *string) *WalletAccountUpda
 	return _u
 }
 
+// SetAvailableRemainder sets the "available_remainder" field.
+func (_u *WalletAccountUpdate) SetAvailableRemainder(v int64) *WalletAccountUpdate {
+	_u.mutation.ResetAvailableRemainder()
+	_u.mutation.SetAvailableRemainder(v)
+	return _u
+}
+
+// SetNillableAvailableRemainder sets the "available_remainder" field if the given value is not nil.
+func (_u *WalletAccountUpdate) SetNillableAvailableRemainder(v *int64) *WalletAccountUpdate {
+	if v != nil {
+		_u.SetAvailableRemainder(*v)
+	}
+	return _u
+}
+
+// AddAvailableRemainder adds value to the "available_remainder" field.
+func (_u *WalletAccountUpdate) AddAvailableRemainder(v int64) *WalletAccountUpdate {
+	_u.mutation.AddAvailableRemainder(v)
+	return _u
+}
+
 // SetAvailable sets the "available" field.
 func (_u *WalletAccountUpdate) SetAvailable(v int64) *WalletAccountUpdate {
 	_u.mutation.ResetAvailable()
@@ -204,6 +225,12 @@ func (_u *WalletAccountUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.Currency(); ok {
 		_spec.SetField(walletaccount.FieldCurrency, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.AvailableRemainder(); ok {
+		_spec.SetField(walletaccount.FieldAvailableRemainder, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAvailableRemainder(); ok {
+		_spec.AddField(walletaccount.FieldAvailableRemainder, field.TypeInt64, value)
+	}
 	if value, ok := _u.mutation.Available(); ok {
 		_spec.SetField(walletaccount.FieldAvailable, field.TypeInt64, value)
 	}
@@ -277,6 +304,27 @@ func (_u *WalletAccountUpdateOne) SetNillableCurrency(v *string) *WalletAccountU
 	if v != nil {
 		_u.SetCurrency(*v)
 	}
+	return _u
+}
+
+// SetAvailableRemainder sets the "available_remainder" field.
+func (_u *WalletAccountUpdateOne) SetAvailableRemainder(v int64) *WalletAccountUpdateOne {
+	_u.mutation.ResetAvailableRemainder()
+	_u.mutation.SetAvailableRemainder(v)
+	return _u
+}
+
+// SetNillableAvailableRemainder sets the "available_remainder" field if the given value is not nil.
+func (_u *WalletAccountUpdateOne) SetNillableAvailableRemainder(v *int64) *WalletAccountUpdateOne {
+	if v != nil {
+		_u.SetAvailableRemainder(*v)
+	}
+	return _u
+}
+
+// AddAvailableRemainder adds value to the "available_remainder" field.
+func (_u *WalletAccountUpdateOne) AddAvailableRemainder(v int64) *WalletAccountUpdateOne {
+	_u.mutation.AddAvailableRemainder(v)
 	return _u
 }
 
@@ -450,6 +498,12 @@ func (_u *WalletAccountUpdateOne) sqlSave(ctx context.Context) (_node *WalletAcc
 	}
 	if value, ok := _u.mutation.Currency(); ok {
 		_spec.SetField(walletaccount.FieldCurrency, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.AvailableRemainder(); ok {
+		_spec.SetField(walletaccount.FieldAvailableRemainder, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedAvailableRemainder(); ok {
+		_spec.AddField(walletaccount.FieldAvailableRemainder, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Available(); ok {
 		_spec.SetField(walletaccount.FieldAvailable, field.TypeInt64, value)

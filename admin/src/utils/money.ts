@@ -1,3 +1,4 @@
+import {exactDecimal} from "../../../packages/money/precise";
 import { displayPrecision, formatCents, fromCents, toCents } from '../../../packages/money/index';
 // 金额工具（铁律 15：DB/API 一律 int64「分」，前端显示 /100 为元、提交 *100 为分）。
 // 符号与小数位取后台默认货币（settings i18n.base_currency → currencies 表）；
@@ -147,4 +148,14 @@ export function transactionRemark(row: { id?: number; type?: string; remark?: st
     return transactionReference({ ...row, reference: remark, display_reference: remark === row.reference ? row.display_reference : undefined });
   }
   return formatTransactionRemark(row.remark);
+}
+
+export function formatExactMoney(value: string | undefined, cents = 0): string {
+ const negative=typeof value==="string" && value.startsWith("-");
+ const v=exactDecimal(negative?value!.slice(1):value); if(v===undefined)return formatMoney(cents);
+ const amount=(negative?"-":"")+v;return current.position==="suffix"?`${amount}${current.symbol}`:`${current.symbol}${amount}`;
+}
+export function formatExactTransaction(row: {amount?:string;amount_cents:number;direction:string}): string {
+ if(row.amount===undefined)return formatSignedMoney(transactionAmount(row));
+ return (["out","debit","expense","sub","adjust_out"].includes(row.direction)?"-":"+")+formatExactMoney(row.amount,row.amount_cents);
 }

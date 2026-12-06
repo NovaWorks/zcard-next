@@ -64,6 +64,11 @@ func Currency(v string) predicate.WalletAccount {
 	return predicate.WalletAccount(sql.FieldEQ(FieldCurrency, v))
 }
 
+// AvailableRemainder applies equality check predicate on the "available_remainder" field. It's identical to AvailableRemainderEQ.
+func AvailableRemainder(v int64) predicate.WalletAccount {
+	return predicate.WalletAccount(sql.FieldEQ(FieldAvailableRemainder, v))
+}
+
 // Available applies equality check predicate on the "available" field. It's identical to AvailableEQ.
 func Available(v int64) predicate.WalletAccount {
 	return predicate.WalletAccount(sql.FieldEQ(FieldAvailable, v))
@@ -187,6 +192,46 @@ func CurrencyEqualFold(v string) predicate.WalletAccount {
 // CurrencyContainsFold applies the ContainsFold predicate on the "currency" field.
 func CurrencyContainsFold(v string) predicate.WalletAccount {
 	return predicate.WalletAccount(sql.FieldContainsFold(FieldCurrency, v))
+}
+
+// AvailableRemainderEQ applies the EQ predicate on the "available_remainder" field.
+func AvailableRemainderEQ(v int64) predicate.WalletAccount {
+	return predicate.WalletAccount(sql.FieldEQ(FieldAvailableRemainder, v))
+}
+
+// AvailableRemainderNEQ applies the NEQ predicate on the "available_remainder" field.
+func AvailableRemainderNEQ(v int64) predicate.WalletAccount {
+	return predicate.WalletAccount(sql.FieldNEQ(FieldAvailableRemainder, v))
+}
+
+// AvailableRemainderIn applies the In predicate on the "available_remainder" field.
+func AvailableRemainderIn(vs ...int64) predicate.WalletAccount {
+	return predicate.WalletAccount(sql.FieldIn(FieldAvailableRemainder, vs...))
+}
+
+// AvailableRemainderNotIn applies the NotIn predicate on the "available_remainder" field.
+func AvailableRemainderNotIn(vs ...int64) predicate.WalletAccount {
+	return predicate.WalletAccount(sql.FieldNotIn(FieldAvailableRemainder, vs...))
+}
+
+// AvailableRemainderGT applies the GT predicate on the "available_remainder" field.
+func AvailableRemainderGT(v int64) predicate.WalletAccount {
+	return predicate.WalletAccount(sql.FieldGT(FieldAvailableRemainder, v))
+}
+
+// AvailableRemainderGTE applies the GTE predicate on the "available_remainder" field.
+func AvailableRemainderGTE(v int64) predicate.WalletAccount {
+	return predicate.WalletAccount(sql.FieldGTE(FieldAvailableRemainder, v))
+}
+
+// AvailableRemainderLT applies the LT predicate on the "available_remainder" field.
+func AvailableRemainderLT(v int64) predicate.WalletAccount {
+	return predicate.WalletAccount(sql.FieldLT(FieldAvailableRemainder, v))
+}
+
+// AvailableRemainderLTE applies the LTE predicate on the "available_remainder" field.
+func AvailableRemainderLTE(v int64) predicate.WalletAccount {
+	return predicate.WalletAccount(sql.FieldLTE(FieldAvailableRemainder, v))
 }
 
 // AvailableEQ applies the EQ predicate on the "available" field.

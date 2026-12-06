@@ -140,6 +140,16 @@ func RequestHash(v string) predicate.Order {
 	return predicate.Order(sql.FieldEQ(FieldRequestHash, v))
 }
 
+// TotalUnits applies equality check predicate on the "total_units" field. It's identical to TotalUnitsEQ.
+func TotalUnits(v int64) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldTotalUnits, v))
+}
+
+// CostUnits applies equality check predicate on the "cost_units" field. It's identical to CostUnitsEQ.
+func CostUnits(v int64) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldCostUnits, v))
+}
+
 // TotalAmount applies equality check predicate on the "total_amount" field. It's identical to TotalAmountEQ.
 func TotalAmount(v int64) predicate.Order {
 	return predicate.Order(sql.FieldEQ(FieldTotalAmount, v))
@@ -1163,6 +1173,86 @@ func RequestHashEqualFold(v string) predicate.Order {
 // RequestHashContainsFold applies the ContainsFold predicate on the "request_hash" field.
 func RequestHashContainsFold(v string) predicate.Order {
 	return predicate.Order(sql.FieldContainsFold(FieldRequestHash, v))
+}
+
+// TotalUnitsEQ applies the EQ predicate on the "total_units" field.
+func TotalUnitsEQ(v int64) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldTotalUnits, v))
+}
+
+// TotalUnitsNEQ applies the NEQ predicate on the "total_units" field.
+func TotalUnitsNEQ(v int64) predicate.Order {
+	return predicate.Order(sql.FieldNEQ(FieldTotalUnits, v))
+}
+
+// TotalUnitsIn applies the In predicate on the "total_units" field.
+func TotalUnitsIn(vs ...int64) predicate.Order {
+	return predicate.Order(sql.FieldIn(FieldTotalUnits, vs...))
+}
+
+// TotalUnitsNotIn applies the NotIn predicate on the "total_units" field.
+func TotalUnitsNotIn(vs ...int64) predicate.Order {
+	return predicate.Order(sql.FieldNotIn(FieldTotalUnits, vs...))
+}
+
+// TotalUnitsGT applies the GT predicate on the "total_units" field.
+func TotalUnitsGT(v int64) predicate.Order {
+	return predicate.Order(sql.FieldGT(FieldTotalUnits, v))
+}
+
+// TotalUnitsGTE applies the GTE predicate on the "total_units" field.
+func TotalUnitsGTE(v int64) predicate.Order {
+	return predicate.Order(sql.FieldGTE(FieldTotalUnits, v))
+}
+
+// TotalUnitsLT applies the LT predicate on the "total_units" field.
+func TotalUnitsLT(v int64) predicate.Order {
+	return predicate.Order(sql.FieldLT(FieldTotalUnits, v))
+}
+
+// TotalUnitsLTE applies the LTE predicate on the "total_units" field.
+func TotalUnitsLTE(v int64) predicate.Order {
+	return predicate.Order(sql.FieldLTE(FieldTotalUnits, v))
+}
+
+// CostUnitsEQ applies the EQ predicate on the "cost_units" field.
+func CostUnitsEQ(v int64) predicate.Order {
+	return predicate.Order(sql.FieldEQ(FieldCostUnits, v))
+}
+
+// CostUnitsNEQ applies the NEQ predicate on the "cost_units" field.
+func CostUnitsNEQ(v int64) predicate.Order {
+	return predicate.Order(sql.FieldNEQ(FieldCostUnits, v))
+}
+
+// CostUnitsIn applies the In predicate on the "cost_units" field.
+func CostUnitsIn(vs ...int64) predicate.Order {
+	return predicate.Order(sql.FieldIn(FieldCostUnits, vs...))
+}
+
+// CostUnitsNotIn applies the NotIn predicate on the "cost_units" field.
+func CostUnitsNotIn(vs ...int64) predicate.Order {
+	return predicate.Order(sql.FieldNotIn(FieldCostUnits, vs...))
+}
+
+// CostUnitsGT applies the GT predicate on the "cost_units" field.
+func CostUnitsGT(v int64) predicate.Order {
+	return predicate.Order(sql.FieldGT(FieldCostUnits, v))
+}
+
+// CostUnitsGTE applies the GTE predicate on the "cost_units" field.
+func CostUnitsGTE(v int64) predicate.Order {
+	return predicate.Order(sql.FieldGTE(FieldCostUnits, v))
+}
+
+// CostUnitsLT applies the LT predicate on the "cost_units" field.
+func CostUnitsLT(v int64) predicate.Order {
+	return predicate.Order(sql.FieldLT(FieldCostUnits, v))
+}
+
+// CostUnitsLTE applies the LTE predicate on the "cost_units" field.
+func CostUnitsLTE(v int64) predicate.Order {
+	return predicate.Order(sql.FieldLTE(FieldCostUnits, v))
 }
 
 // TotalAmountEQ applies the EQ predicate on the "total_amount" field.

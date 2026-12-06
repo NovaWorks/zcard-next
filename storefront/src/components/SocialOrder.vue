@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {formatBaseExact} from '@/api/client';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { t as $t, uiText } from '@/i18n';
 import { authState } from '@/auth';
@@ -38,8 +39,8 @@ onMounted(()=>{restore();void load()});onBeforeUnmount(()=>{closed=true;generati
     <div v-if="snapshot.snapshot?.quantity!=null && snapshot.snapshot.completed_quantity!=null"><dt>{{ $t('已完成') }}</dt><dd>{{snapshot.snapshot.completed_quantity}}</dd></div>
     <div v-if="snapshot.snapshot?.quantity!=null && snapshot.snapshot.remains!=null"><dt>{{ $t('剩余数量') }}</dt><dd>{{snapshot.snapshot.remains}}</dd></div>
     <div v-if="snapshot.snapshot?.quantity!=null && snapshot.snapshot.start_count!=null"><dt>{{ $t('开始时数量') }}</dt><dd>{{snapshot.snapshot.start_count}}</dd></div>
-    <div><dt>{{ $t('本次实付') }}</dt><dd>{{formatMoney(snapshot.paid_amount_cents)}}</dd></div>
-    <div v-if="Number(snapshot.refunded_amount_cents)>0"><dt>{{ $t('已退款') }}</dt><dd>{{formatMoney(snapshot.refunded_amount_cents)}}</dd></div>
+    <div><dt>{{ $t('本次实付') }}</dt><dd>{{formatBaseExact(snapshot.paid_amount,snapshot.paid_amount_cents)}}</dd></div>
+    <div v-if="Number(snapshot.refunded_amount_cents)>0"><dt>{{ $t('已退款') }}</dt><dd>{{formatBaseExact(snapshot.refunded_amount,snapshot.refunded_amount_cents)}}</dd></div>
    </dl>
    <p v-if="snapshot.message" class="muted" role="status">{{uiText(snapshot.message)}}</p>
    <p v-if="['partial','canceled','failed','review'].includes(snapshot.state) && !['succeeded','partially_refunded','pending'].includes(snapshot.refund_status)" class="muted">{{ $t('退款金额尚待供货确认，请以订单退款记录为准。') }}</p>

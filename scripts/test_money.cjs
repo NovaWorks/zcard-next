@@ -12,6 +12,7 @@ function load(file, overrides = {}) {
   const output = ts.transpileModule(source, {compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
   const exports = {};
   const requireMock = (id) => {
+    if (id.includes('packages/money/precise')) return precise;
     if (id.includes('packages/money')) return shared;
     if (id === '@/i18n') return { t: (source, parameters = []) => source.replace(/\{(\d+)\}/g, (token, index) => index < parameters.length ? String(parameters[index]) : token), languageHeaders: () => ({ 'Accept-Language': 'zh-CN' }), apiError: (problem, status) => problem?.message || `HTTP ${status}` };
     if (id === 'vue') return require('../admin/node_modules/vue');
@@ -29,9 +30,14 @@ function load(file, overrides = {}) {
   return exports;
 }
 const shared = load('packages/money/index.ts');
+const precise = load('packages/money/precise.ts');
 const admin = load('admin/src/utils/money.ts');
 const shop = load('storefront/src/api/client.ts');
 async function main() {
+ assert.equal(shop.formatBaseExact("0.03960",4),"¥0.03960");
+ assert.equal(admin.formatExactMoney("0.03960",4),"¥0.03960");
+ assert.equal(precise.amountUnits("0.03960"),3960n);
+ assert.equal(precise.sameAmount("0.03960","0.03961"),false);
   for (const api of [admin,shop]) {
     assert.equal(api.formatMoney(200),'¥2.00');
     for(const prec of [0,1,2,3,4,5,6,7,8]) {

@@ -49,6 +49,20 @@ func (_c *OrderAmountLineCreate) SetType(v orderamountline.Type) *OrderAmountLin
 	return _c
 }
 
+// SetAmountUnits sets the "amount_units" field.
+func (_c *OrderAmountLineCreate) SetAmountUnits(v int64) *OrderAmountLineCreate {
+	_c.mutation.SetAmountUnits(v)
+	return _c
+}
+
+// SetNillableAmountUnits sets the "amount_units" field if the given value is not nil.
+func (_c *OrderAmountLineCreate) SetNillableAmountUnits(v *int64) *OrderAmountLineCreate {
+	if v != nil {
+		_c.SetAmountUnits(*v)
+	}
+	return _c
+}
+
 // SetAmount sets the "amount" field.
 func (_c *OrderAmountLineCreate) SetAmount(v int64) *OrderAmountLineCreate {
 	_c.mutation.SetAmount(v)
@@ -163,6 +177,10 @@ func (_c *OrderAmountLineCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *OrderAmountLineCreate) defaults() {
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		v := orderamountline.DefaultAmountUnits
+		_c.mutation.SetAmountUnits(v)
+	}
 	if _, ok := _c.mutation.Seq(); !ok {
 		v := orderamountline.DefaultSeq
 		_c.mutation.SetSeq(v)
@@ -185,6 +203,9 @@ func (_c *OrderAmountLineCreate) check() error {
 		if err := orderamountline.TypeValidator(v); err != nil {
 			return &ValidationError{Name: "type", err: fmt.Errorf(`ent: validator failed for field "OrderAmountLine.type": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.AmountUnits(); !ok {
+		return &ValidationError{Name: "amount_units", err: errors.New(`ent: missing required field "OrderAmountLine.amount_units"`)}
 	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		return &ValidationError{Name: "amount", err: errors.New(`ent: missing required field "OrderAmountLine.amount"`)}
@@ -243,6 +264,10 @@ func (_c *OrderAmountLineCreate) createSpec() (*OrderAmountLine, *sqlgraph.Creat
 	if value, ok := _c.mutation.GetType(); ok {
 		_spec.SetField(orderamountline.FieldType, field.TypeEnum, value)
 		_node.Type = value
+	}
+	if value, ok := _c.mutation.AmountUnits(); ok {
+		_spec.SetField(orderamountline.FieldAmountUnits, field.TypeInt64, value)
+		_node.AmountUnits = value
 	}
 	if value, ok := _c.mutation.Amount(); ok {
 		_spec.SetField(orderamountline.FieldAmount, field.TypeInt64, value)
@@ -382,6 +407,24 @@ func (u *OrderAmountLineUpsert) SetType(v orderamountline.Type) *OrderAmountLine
 // UpdateType sets the "type" field to the value that was provided on create.
 func (u *OrderAmountLineUpsert) UpdateType() *OrderAmountLineUpsert {
 	u.SetExcluded(orderamountline.FieldType)
+	return u
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *OrderAmountLineUpsert) SetAmountUnits(v int64) *OrderAmountLineUpsert {
+	u.Set(orderamountline.FieldAmountUnits, v)
+	return u
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *OrderAmountLineUpsert) UpdateAmountUnits() *OrderAmountLineUpsert {
+	u.SetExcluded(orderamountline.FieldAmountUnits)
+	return u
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *OrderAmountLineUpsert) AddAmountUnits(v int64) *OrderAmountLineUpsert {
+	u.Add(orderamountline.FieldAmountUnits, v)
 	return u
 }
 
@@ -585,6 +628,27 @@ func (u *OrderAmountLineUpsertOne) SetType(v orderamountline.Type) *OrderAmountL
 func (u *OrderAmountLineUpsertOne) UpdateType() *OrderAmountLineUpsertOne {
 	return u.Update(func(s *OrderAmountLineUpsert) {
 		s.UpdateType()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *OrderAmountLineUpsertOne) SetAmountUnits(v int64) *OrderAmountLineUpsertOne {
+	return u.Update(func(s *OrderAmountLineUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *OrderAmountLineUpsertOne) AddAmountUnits(v int64) *OrderAmountLineUpsertOne {
+	return u.Update(func(s *OrderAmountLineUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *OrderAmountLineUpsertOne) UpdateAmountUnits() *OrderAmountLineUpsertOne {
+	return u.Update(func(s *OrderAmountLineUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 
@@ -970,6 +1034,27 @@ func (u *OrderAmountLineUpsertBulk) SetType(v orderamountline.Type) *OrderAmount
 func (u *OrderAmountLineUpsertBulk) UpdateType() *OrderAmountLineUpsertBulk {
 	return u.Update(func(s *OrderAmountLineUpsert) {
 		s.UpdateType()
+	})
+}
+
+// SetAmountUnits sets the "amount_units" field.
+func (u *OrderAmountLineUpsertBulk) SetAmountUnits(v int64) *OrderAmountLineUpsertBulk {
+	return u.Update(func(s *OrderAmountLineUpsert) {
+		s.SetAmountUnits(v)
+	})
+}
+
+// AddAmountUnits adds v to the "amount_units" field.
+func (u *OrderAmountLineUpsertBulk) AddAmountUnits(v int64) *OrderAmountLineUpsertBulk {
+	return u.Update(func(s *OrderAmountLineUpsert) {
+		s.AddAmountUnits(v)
+	})
+}
+
+// UpdateAmountUnits sets the "amount_units" field to the value that was provided on create.
+func (u *OrderAmountLineUpsertBulk) UpdateAmountUnits() *OrderAmountLineUpsertBulk {
+	return u.Update(func(s *OrderAmountLineUpsert) {
+		s.UpdateAmountUnits()
 	})
 }
 
