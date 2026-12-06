@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"io"
 	"testing"
 	"time"
@@ -15,9 +16,9 @@ import (
 	pl "github.com/NovaWorks/zcard-next/server/internal/platform/pluginlicense"
 )
 
-// 终审 F2.5：前台界面清单在进程内短缓存——每次页面浏览不再查库；启停、撤销时立即作废；
-// 缓存有效期内关掉数据库仍能给出清单。
-func TestUIManifestShortCache(t *testing.T) {
+// revocableUIManager 是带内置官方档案（可注入）与授权根（可签发撤销列表）的 SQLite 管理器；revoke 撤销一个插件。
+func revocableUIManager(t *testing.T) (*Manager, context.Context, ed25519.PrivateKey, func(id string)) {
+	t.Helper()
 	m, ctx, _ := sqliteManager(t)
 	p, key := driverPackagesAt(t, t.TempDir())
 	p.setOfficial(map[string]ed25519.PublicKey{"test-artifact": key.Public().(ed25519.PublicKey)})
@@ -33,6 +34,26 @@ func TestUIManifestShortCache(t *testing.T) {
 	if err = m.loadLicensing(ctx); err != nil {
 		t.Fatal(err)
 	}
+	revoke := func(id string) {
+		t.Helper()
+		list := pl.RevocationList{SchemaVersion: 1, Issuer: "https://market.example", KeyID: "license-test", Sequence: "1", IssuedAt: now.Unix(),
+			Entries: []pl.Revocation{{PluginID: id, Reason: "unsafe implementation"}}}
+		env, err := pl.SignRevocations(list, lkey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(env)
+		if err = m.installSecurity(ctx, raw, true, LocalActor()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return m, ctx, key, revoke
+}
+
+// 终审 F2.5：前台界面清单在进程内短缓存——每次页面浏览不再查库；启停、撤销时立即作废；
+// 缓存有效期内关掉数据库仍能给出清单。
+func TestUIManifestShortCache(t *testing.T) {
+	m, ctx, key, revoke := revocableUIManager(t)
 	x := uniqueDriverID("uc")
 	fx := fullUIPackage(t, key, x, "0.1.0")
 	installDriver(t, ctx, m, fx)
@@ -47,29 +68,20 @@ func TestUIManifestShortCache(t *testing.T) {
 		}
 	}
 	has(true, "启用后")
-	if err = lifecycle(t, ctx, m, fx, "disable", 2); err != nil {
+	if err := lifecycle(t, ctx, m, fx, "disable", 2); err != nil {
 		t.Fatal(err)
 	}
 	has(false, "停用后立即")
-	if err = lifecycle(t, ctx, m, fx, "enable", 3); err != nil {
+	if err := lifecycle(t, ctx, m, fx, "enable", 3); err != nil {
 		t.Fatal(err)
 	}
 	has(true, "重新启用后立即")
 	// 安全撤销：不经过发布，也要立即作废。
-	list := pl.RevocationList{SchemaVersion: 1, Issuer: "https://market.example", KeyID: "license-test", Sequence: "1", IssuedAt: now.Unix(),
-		Entries: []pl.Revocation{{PluginID: x, Reason: "unsafe implementation"}}}
-	env, err := pl.SignRevocations(list, lkey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, _ := json.Marshal(env)
 	before := mustUIManifest(t, ctx, m, UIStorefront) // 先放进缓存
 	if _, ok := uiPlugin(t, before, x); !ok {
 		t.Fatal("撤销前应在清单里")
 	}
-	if err = m.installSecurity(ctx, raw, true, LocalActor()); err != nil {
-		t.Fatal(err)
-	}
+	revoke(x)
 	has(false, "安全撤销后立即")
 	if f, err := m.InjectEligibility(ctx, x); err != nil || f.Eligible {
 		t.Fatalf("撤销后注入资格: %+v %v", f, err)
@@ -77,7 +89,7 @@ func TestUIManifestShortCache(t *testing.T) {
 
 	// 缓存有效期内不查库：关掉数据库后清单照常返回（后台清单同样走缓存）。
 	mustUIManifest(t, ctx, m, UIAdmin)
-	if err = m.repo.data.DB.Close(); err != nil {
+	if err := m.repo.data.DB.Close(); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 50; i++ {
@@ -133,5 +145,39 @@ func TestPackageCacheNegative(t *testing.T) {
 	}
 	if s2.opens != 3 {
 		t.Fatalf("暂时性错误被缓存: %d", s2.opens)
+	}
+}
+
+// 终审 F5：安全撤销后不再注入——前台、后台界面清单都不再列出该插件的页面与注入，注入资格给出撤销原因；
+// 同时装的另一个插件不受影响。
+func TestRevokedPluginNotInjected(t *testing.T) {
+	m, ctx, key, revoke := revocableUIManager(t)
+	x, y := uniqueDriverID("rv"), uniqueDriverID("ok")
+	installDriver(t, ctx, m, fullUIPackage(t, key, x, "0.1.0"))
+	installDriver(t, ctx, m, fullUIPackage(t, key, y, "0.1.0"))
+	for _, surface := range []UISurface{UIStorefront, UIAdmin} {
+		list := mustUIManifest(t, ctx, m, surface)
+		for _, id := range []string{x, y} {
+			if p, ok := uiPlugin(t, list, id); !ok || len(p.Pages) != 1 || len(p.Inject) != 1 {
+				t.Fatalf("撤销前 %s 清单里 %s 应有页面与注入: %+v", surface, id, list)
+			}
+		}
+	}
+	revoke(x)
+	for _, surface := range []UISurface{UIStorefront, UIAdmin} {
+		list := mustUIManifest(t, ctx, m, surface)
+		if p, ok := uiPlugin(t, list, x); ok {
+			t.Fatalf("撤销后 %s 清单仍有该插件: %+v", surface, p)
+		}
+		if p, ok := uiPlugin(t, list, y); !ok || len(p.Pages) != 1 || len(p.Inject) != 1 {
+			t.Fatalf("撤销别的插件影响了 %s: %+v", surface, list)
+		}
+	}
+	if e, err := m.InjectEligibility(ctx, x); err != nil || e.Eligible || e.Reason != "security_revoked" {
+		t.Fatalf("撤销后注入资格: %+v %v", e, err)
+	}
+	// 界面文件也不再提供。
+	if _, err := m.UIFile(ctx, x, m.coordinator.slots[x].runtime.(*artifactRuntime).digest, "chat/index.html"); !errors.Is(err, ErrUINotFound) {
+		t.Fatalf("撤销后界面文件: %v", err)
 	}
 }
