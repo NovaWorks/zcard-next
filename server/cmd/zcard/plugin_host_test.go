@@ -156,3 +156,71 @@ func TestRunServeAPIModeRejectsPluginDriverConnection(t *testing.T) {
 		t.Fatalf("serve 未按 -mode api 进入拆分部署: appMode=%s split=%v", appMode, plugin.SplitMode)
 	}
 }
+
+// 回滚守卫的插件状态探测：按标记里的配置目录打开库（SQLite 相对路径在工作目录找不到时按程序目录找），
+// 已装插件（未卸载）、插件渠道、必需的插件购买要求任一存在即为有插件状态。
+func TestProbePluginStateForRollbackGuard(t *testing.T) {
+	dir := t.TempDir()
+	confDir := filepath.Join(dir, "configs")
+	if _, err := ensureBootstrapConfig(confDir); err != nil {
+		t.Fatal(err)
+	}
+	bc, err := loadBootstrap(confDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bc.Data.Database.Source != "file:data/zcard.db" {
+		t.Fatalf("引导配置模板的库路径已变化，需同步本用例: %s", bc.Data.Database.Source)
+	}
+	// 迁移写到程序目录（配置目录上级）下的 data/zcard.db；测试工作目录下没有这个文件。
+	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bc.Data.Database.Source = "file:" + filepath.Join(dir, "data", "zcard.db")
+	ctx := context.Background()
+	if err := applyMigrationsIfEnabled(ctx, bc); err != nil {
+		t.Fatal(err)
+	}
+	d, closeDB, err := data.NewData(bc.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeDB)
+
+	expect := func(want bool, why string) {
+		t.Helper()
+		got, err := probePluginState(ctx, confDir)
+		if err != nil || got != want {
+			t.Fatalf("%s：期望插件状态 %v，得到 %v（%v）", why, want, got, err)
+		}
+	}
+	expect(false, "新库")
+
+	p := d.Client.InstalledPlugin.Create().SetID(1).SetPluginID("demo-gate").SaveX(ctx)
+	expect(true, "已装插件")
+	d.Client.InstalledPlugin.UpdateOneID(p.ID).SetUninstalled(true).ExecX(ctx)
+	expect(false, "插件已卸载")
+
+	conn := d.Client.SupplyConnection.Create().SetName("插件渠道").SetDriver("plugin:demo-driver").
+		SetBaseURL("https://upstream.example").SetCredentials([]byte("{}")).SaveX(ctx)
+	expect(true, "插件渠道")
+	d.Client.SupplyConnection.DeleteOneID(conn.ID).ExecX(ctx)
+
+	req := d.Client.PluginRequirement.Create().SetID(1).SetPluginID("demo-gate").SetSubsiteID(0).
+		SetProductID(1).SetRequired(true).SaveX(ctx)
+	expect(true, "插件购买要求")
+	d.Client.PluginRequirement.DeleteOneID(req.ID).ExecX(ctx)
+	expect(false, "清掉插件状态")
+
+	// 库文件不存在时报错，不得新建空库。
+	missing := filepath.Join(t.TempDir(), "configs")
+	if _, err := ensureBootstrapConfig(missing); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := probePluginState(ctx, missing); err == nil {
+		t.Fatal("库文件不存在时探测应报错")
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(missing), "data", "zcard.db")); !os.IsNotExist(err) {
+		t.Fatal("探测不得新建空库")
+	}
+}

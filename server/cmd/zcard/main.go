@@ -88,6 +88,8 @@ func main() {
 		args = args[1:]
 	}
 
+	// 二进制替换守卫（更新/回滚）按库里是否有插件状态决定是否要求候选版本通过 plugin-host-check。
+	updater.SetPluginStateProbe(probePluginState)
 	var err error
 	switch cmd {
 	case "serve":

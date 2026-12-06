@@ -452,6 +452,19 @@ func (m *Manager) ValidateSplitMode(ctx context.Context) error {
 	return nil
 }
 
+// HasPluginState 报告库里是否存在需要插件宿主才能正确处理的状态：未卸载的已装插件、
+// 插件驱动的供货渠道、必需的插件购买要求。查询与拆分部署检查同源；二进制回滚守卫据此
+// 决定是否要求候选版本通过 plugin-host-check（无插件状态时可回滚到不认识该子命令的旧版本）。
+func (m *Manager) HasPluginState(ctx context.Context) (bool, error) {
+	if active, err := m.repo.hasActivePlugins(ctx); err != nil || active {
+		return active, err
+	}
+	if required, err := m.repo.hasRequirements(ctx); err != nil || required {
+		return required, err
+	}
+	return m.repo.hasPluginDriverConnections(ctx)
+}
+
 func (m *Manager) prunePackages(ctx context.Context, incoming string) error {
 	store, ok := m.packages.(*FilePackages)
 	if !ok {

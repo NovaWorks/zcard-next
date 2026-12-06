@@ -79,6 +79,11 @@ func (r *Repo) status(ctx context.Context, id string) (Status, error) {
 func (r *Repo) installedIDs(ctx context.Context) ([]string, error) {
 	return data.Client(ctx, r.data).InstalledPlugin.Query().Order(ent.Asc(installedplugin.FieldPluginID)).Select(installedplugin.FieldPluginID).Strings(ctx)
 }
+
+// hasActivePlugins 是否有未卸载的已装插件（停用的也算）。
+func (r *Repo) hasActivePlugins(ctx context.Context) (bool, error) {
+	return data.Client(ctx, r.data).InstalledPlugin.Query().Where(installedplugin.Uninstalled(false)).Exist(ctx)
+}
 func (r *Repo) intent(ctx context.Context, op Operation, enabled, uninstalled bool) error {
 	return data.RuleWriteTx(ctx, r.data, func(ctx context.Context) error {
 		c := data.Client(ctx, r.data)
