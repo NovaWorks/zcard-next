@@ -132,3 +132,35 @@ func TestHeapWatchdogInterruptsRoutesFirst(t *testing.T) {
 	}
 	leaveD()
 }
+
+// 修复轮 2：接口流量持续进入、不断有接口被中断时，超限的驱动仍在读数变化后的第一次采样被中断（界限：一次 GC）；
+// 新进入、自身未超限的接口不被中断。
+func TestHeapWatchdogDriverNotStarvedByRouteTraffic(t *testing.T) {
+	var heap atomic.Uint64
+	heap.Store(300 * mib)
+	w := quietWatchdog(256*mib, heap.Load)
+	var driver, oldRoute atomic.Int32
+	leaveD, trippedD := w.enter(func() { driver.Add(1) }, false)
+	defer leaveD()
+	leaveR, _ := w.enter(func() { oldRoute.Add(1) }, true)
+	defer leaveR()
+	heap.Store(600 * mib) // 驱动与旧接口都超限
+	var fresh []*atomic.Int32
+	samples := 0
+	for samples < 10 && !trippedD() {
+		// 每次采样前都有新的接口进入，其中一个随即自身失控（下一次采样时超限）。
+		n := new(atomic.Int32)
+		fresh = append(fresh, n)
+		leave, _ := w.enter(func() { n.Add(1) }, true)
+		defer leave()
+		w.check()
+		samples++
+		heap.Add(300 * mib) // 下一次 GC 后的读数
+	}
+	if !trippedD() || driver.Load() != 1 || samples != 2 {
+		t.Fatalf("驱动没有在读数变化后的第一次采样被中断：samples=%d tripped=%v", samples, trippedD())
+	}
+	if oldRoute.Load() != 1 || fresh[0].Load() != 1 || fresh[1].Load() != 0 {
+		t.Fatalf("接口中断不对：old=%d fresh0=%d fresh1=%d", oldRoute.Load(), fresh[0].Load(), fresh[1].Load())
+	}
+}
