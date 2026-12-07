@@ -1,0 +1,11 @@
+{
+  "profileId": "official",
+  "origin": "https://store.zcard.dev",
+  "licenseIssuer": "https://store.zcard.dev",
+  "distributionRoots": {
+    "distribution-7205257abf2c59a1": "tXirY/+EvOQu2ZKvyG0A00yrchjU7O2xPGSbl1uENrY="
+  },
+  "licenseRoots": {
+    "license-cdf37dca2e637356": "aflVd6JVHSx00Q3MZpBwwTQe+peqwz4kq9COgarjVsU="
+  }
+}
