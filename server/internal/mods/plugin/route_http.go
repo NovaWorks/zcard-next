@@ -122,7 +122,7 @@ func (s *AdminPluginService) invokeRouteHTTP(ctx context.Context, c khttp.Contex
 		who = "visitor:" + caller.VisitorID
 		// 总量闸门（R27）：带有效访客标识的前台请求（storefront 与前台 bridge）另按“插件 + 来源 IP”限流，
 		// 同一 IP 不停换访客标识也绕不过。此时还不知道接口声明（读声明可能查库），所以按“带访客标识”判定：
-		// webhook 不带访客标识（Telegram 等外部回调），不受这一层影响。
+		// webhook 不带访客标识（第三方外部回调），不受这一层影响。
 		if !s.ipLimit.allow(pluginID + "\n" + routeClientIP(req)) {
 			c.Response().Header().Set("Retry-After", "1")
 			return nil, errRateLimited

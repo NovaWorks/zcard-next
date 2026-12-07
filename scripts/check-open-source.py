@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""开源红线检查：私有市场代码、商业版 schema、私有脚本与私钥不得进入开源实例仓库。"""
+"""开源红线检查：私有市场代码、商业版 schema、商业插件、私有脚本与私钥不得进入开源实例仓库。"""
 import os
 import re
 import subprocess
@@ -22,14 +22,18 @@ PRIVATE_SCHEMAS = (
 )
 PRIVATE_SCHEMA = re.compile(r"(?:%s)s?\.go$|licenses\.go$" % "|".join(PRIVATE_SCHEMAS))
 
-# 私有目录（前缀匹配）与私有文件（精确匹配）。
-PRIVATE_DIRS = ("market/", "admin/src/views/market-admin/")
+# 私有目录（前缀匹配，目录本身也算）与私有文件（精确匹配）。
+# 商业插件（负责人 2026-12-07 决定移出开源）：Telegram 客服插件及其端到端脚本、模拟服务器；仓库顶层 plugins/ 目录
+# 留给商业插件仓库，开源仓库里不得出现。商城自带的 Telegram 通知功能（mods/notify、mods/settings 等）不受影响。
+PRIVATE_DIRS = ("market/", "admin/src/views/market-admin/", "examples/plugins/telegram-support/", "plugins/")
+PRIVATE_FILE_PATTERN = re.compile(r"^scripts/test_plugin_telegram_support\.[^/]+$")
 PRIVATE_FILES = {
     "admin/src/service/api/market-admin.ts",
     "server/cmd/zcard/private_market.go",
     "server/internal/server/private_market.go",
     "scripts/test_plugin_driver_integration.py",  # 计划 P6：从私有仓库运行
     "scripts/bench_plugin_driver.py",  # 计划 P6：从私有仓库运行
+    "scripts/fixtures/mock_telegram.py",  # 商业插件的模拟服务器
 }
 
 # 任何 PEM 私钥都不得入库。
@@ -47,7 +51,8 @@ KEY_EXEMPT = {
 def forbidden(path):
     parts = path.split("/")
     return ("saas" in parts or "internal/commercial/" in path
-            or path.startswith(PRIVATE_DIRS) or path in PRIVATE_FILES
+            or path.startswith(PRIVATE_DIRS) or path + "/" in PRIVATE_DIRS
+            or path in PRIVATE_FILES or PRIVATE_FILE_PATTERN.match(path) is not None
             or path.startswith(PREFIX) and PRIVATE_SCHEMA.search(path[len(PREFIX):]) is not None)
 
 
@@ -80,6 +85,25 @@ def self_test():
                  "server/cmd/zcard/main.go", "scripts/run_plugin_ui.py", "scripts/fixtures/plugin-ui.go",
                  "server/internal/platform/marketclient/client.go"):
         assert not forbidden(name), name
+    # 商业插件：插件目录（含目录本身与任意深度的文件）、顶层 plugins/、端到端脚本与模拟服务器。
+    for name in ("examples/plugins/telegram-support", "examples/plugins/telegram-support/manifest.json",
+                 "examples/plugins/telegram-support/main.js", "examples/plugins/telegram-support/ui/chat.js",
+                 "plugins", "plugins/README.md", "plugins/telegram-support/manifest.json", "plugins/x/ui/a/b.js",
+                 "scripts/test_plugin_telegram_support.py", "scripts/test_plugin_telegram_support.cjs",
+                 "scripts/test_plugin_telegram_support.js", "scripts/fixtures/mock_telegram.py"):
+        assert forbidden(name), name
+    # 反例：开源示例与测试夹具、非顶层的 plugins 目录、商城自带的 Telegram 通知功能、名字相近的其他文件。
+    for name in ("examples/plugins/sdk/ui-skeleton/manifest.json", "examples/plugins/inject-demo/main.js",
+                 "examples/plugins/dujiao-driver/main.js", "examples/plugins/telegram-support-lite/main.js",
+                 "examples/plugins/README.md", "admin/src/plugins/index.ts", "server/internal/mods/plugin/service.go",
+                 "scripts/fixtures/plugin-poll/main.js", "scripts/fixtures/plugin-sandbox/sandbox/main.js",
+                 "server/internal/platform/pluginruntime/routetest/testdata/host-probe/main.js",
+                 "server/internal/mods/notify/channel_telegram.go", "server/internal/mods/settings/telegram.go",
+                 "admin/src/views/settings/components/telegram-settings.vue", "scripts/test_telegram_settings.cjs",
+                 "scripts/test_member_telegram_ui.cjs", "scripts/test_ticket_telegram_ui.cjs",
+                 "server/migrations/sqlite/20260924090000_telegram_delivery.sql", "docs/releases/v1.2.110-telegram.txt",
+                 "scripts/test_plugin_telegram_support/x.py", "scripts/fixtures/mock_telegram.pyc", "x/scripts/fixtures/mock_telegram.py"):
+        assert not forbidden(name), name
     # 私钥内容扫描：样本拼接生成，避免本脚本自身命中。
     begin, end = b"-----BEGIN ", b" PRIVATE KEY-----"
     for kind in (b"", b"RSA", b"EC", b"OPENSSH", b"ENCRYPTED"):
@@ -108,7 +132,7 @@ def main():
     if bad or keys:
         msg = []
         if bad:
-            msg.append("Private marketplace files in public tree:\n" + "\n".join(bad))
+            msg.append("Private marketplace/commercial plugin files in public tree:\n" + "\n".join(bad))
         if keys:
             msg.append("Private keys in public tree:\n" + "\n".join(keys))
         sys.exit("\n".join(msg))

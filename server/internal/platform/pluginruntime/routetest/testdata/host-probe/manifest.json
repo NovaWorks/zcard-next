@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 3,
+  "id": "host-probe",
+  "version": "0.1.0",
+  "runtime": "goja-v1",
+  "entry": "main.js",
+  "hostApiVersion": "3",
+  "core": {"minInclusive": "1.2.89", "maxExclusive": "3.0.0"},
+  "requiredCapabilities": ["http.route.v1"],
+  "scopes": ["net:outbound", "net:host:api.example.com", "storefront:member:read"],
+  "configSchemaVersion": 1,
+  "uiContributions": [],
+  "entitlement": {"mode": "free"},
+  "routes": [
+    {"id": "hook", "audience": "webhook"},
+    {"id": "poll", "audience": "bridge", "page": "main"},
+    {"id": "whoami", "audience": "storefront"},
+    {"id": "inbox", "audience": "admin"},
+    {"id": "relay", "audience": "storefront"}
+  ],
+  "uiPages": [{"id": "main", "mount": "storefront.floating", "entry": "ui/index.html", "title": "宿主能力探针", "width": 360, "height": 480}],
+  "settings": [
+    {"key": "apiKey", "type": "secret", "label": "接口密钥", "required": true},
+    {"key": "verify", "type": "switch", "label": "保存时向上游核对密钥", "required": false, "default": false},
+    {"key": "keepSeconds", "type": "number", "label": "消息保留秒数", "required": false, "default": 60}
+  ]
+}

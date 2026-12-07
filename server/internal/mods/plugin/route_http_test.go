@@ -192,13 +192,13 @@ func TestRouteHTTPCallers(t *testing.T) {
 	token, vid := h.visitor("10.0.0.1")
 	visitor := map[string]string{"X-Zcard-Visitor": token}
 
-	// webhook：不要求任何登录态；请求头小写、只取第一个值，Telegram 的密钥头原样交给脚本；
+	// webhook：不要求任何登录态；请求头小写、只取第一个值，第三方回调的签名头（自定义请求头）原样交给脚本；
 	// 带上的会员、访客身份一律丢弃。
 	w := h.do(httpCall{method: http.MethodPost, path: routePath(id, "wh") + "?a=1&a=2", body: `{"update_id":1}`,
-		headers: map[string]string{"X-Telegram-Bot-Api-Secret-Token": "s3cret", "Authorization": "Bearer user-9", "Proxy-Authorization": "Basic eA==",
+		headers: map[string]string{"X-Test-Signature": "s3cret", "Authorization": "Bearer user-9", "Proxy-Authorization": "Basic eA==",
 			"X-Zcard-Visitor": token, "X-Order-Access-Token": "oat", "X-Theme-Preview": "pv", "Cookie": "a=b", "Content-Type": "application/json"}})
 	e := decodeEcho(t, w)
-	if e.Kind != "webhook" || e.Visitor != "" || e.Member != nil || e.Method != "POST" || e.Headers["x-telegram-bot-api-secret-token"] != "s3cret" ||
+	if e.Kind != "webhook" || e.Visitor != "" || e.Member != nil || e.Method != "POST" || e.Headers["x-test-signature"] != "s3cret" ||
 		e.Query["a"] != "1" || string(e.Body) != `{"update_id":1}` || e.Headers["content-type"] != "application/json" || !noCredentialHeaders(e.Headers) {
 		t.Fatalf("webhook 入参: %+v", e)
 	}

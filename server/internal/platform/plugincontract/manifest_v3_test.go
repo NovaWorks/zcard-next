@@ -104,10 +104,10 @@ func TestManifestV3Rejects(t *testing.T) {
 		"尺寸过大":                     func(m map[string]any) { page(m, 0)["width"] = 5000 },
 		// 注入
 		"前台注入没有权限": func(m map[string]any) {
-			m["scopes"] = []any{"net:outbound", "net:host:api.telegram.org", "storefront:member:read", "ui:inject:admin"}
+			m["scopes"] = []any{"net:outbound", "net:host:api.example.com", "storefront:member:read", "ui:inject:admin"}
 		},
 		"后台注入没有权限": func(m map[string]any) {
-			m["scopes"] = []any{"net:outbound", "net:host:api.telegram.org", "storefront:member:read", "ui:inject:storefront"}
+			m["scopes"] = []any{"net:outbound", "net:host:api.example.com", "storefront:member:read", "ui:inject:storefront"}
 		},
 		"声明注入权限却没有注入":  func(m map[string]any) { delete(m, "uiInject") },
 		"注入目标重复":       func(m map[string]any) { inject(m, 1)["target"] = "storefront.product.after-buy" },
@@ -201,7 +201,6 @@ func TestHostV3(t *testing.T) {
 		"../../../../examples/plugins/sdk/driver-skeleton/manifest.json",
 		"../../../../examples/plugins/sdk/ui-skeleton/manifest.json",
 		"../../../../examples/plugins/inject-demo/manifest.json",
-		"../../../../examples/plugins/telegram-support/manifest.json",
 	} {
 		if _, err := CheckCompatibility(mustManifest(t, path), now); err != nil {
 			t.Fatalf("%s: %v", path, err)

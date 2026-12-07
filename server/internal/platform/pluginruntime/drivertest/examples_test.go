@@ -35,7 +35,7 @@ func TestExampleManifestsAreValid(t *testing.T) {
 	for _, p := range []string{
 		"member-purchase-gate/manifest.json", "member-purchase-gate/0.1.1/manifest.json",
 		"dujiao-driver/manifest.json", "zcard-driver/manifest.json", "sdk/driver-skeleton/manifest.json",
-		"sdk/ui-skeleton/manifest.json", "inject-demo/manifest.json", "telegram-support/manifest.json",
+		"sdk/ui-skeleton/manifest.json", "inject-demo/manifest.json",
 	} {
 		raw, err := os.ReadFile(examples + p)
 		if err != nil {

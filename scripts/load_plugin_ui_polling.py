@@ -1,7 +1,8 @@
-"""前台聊天窗轮询压测（Review Focus 2）：大量访客每 3 秒轮询客服插件时，下单钩子与渠道驱动的延迟、成功率是否受影响。
+"""前台悬浮窗轮询压测（Review Focus 2）：大量访客每 3 秒轮询插件接口时，下单钩子与渠道驱动的延迟、成功率是否受影响。
 
-真实进程（`-tags fullstack,plugintest` 构建，出站改写把 api.telegram.org 指向本机模拟服务器）+ 全新临时 SQLite
-（或用 --mysql-dsn 指向一个空的 MySQL 库）+ 运行时生成的本地签名钥匙。只连本机：模拟 Telegram（scripts/fixtures/mock_telegram.py）与脚本内置的模拟独角数卡上游。
+真实进程（`-tags fullstack,plugintest` 构建）+ 全新临时 SQLite（或用 --mysql-dsn 指向一个空的 MySQL 库）+ 运行时生成的本地签名钥匙。
+轮询对象是最小轮询插件 scripts/fixtures/plugin-poll（一个 bridge poll 接口读当前访客的一条记录）。
+只连本机：脚本内置的模拟独角数卡上游。
 
 三组，每组同样的下单与驱动负载（各自固定并发、固定间隔的闭环请求）：
   baseline   没有轮询；
@@ -12,13 +13,13 @@
 
 记录每组下单、驱动、轮询的次数、成功率、P50/P95/P99/最大延迟（失败时留前几条响应摘要）；服务日志里驱动失败、
 堆看门狗中断、接口失败的计数。轮询在单独的子进程里发（本脚本 --poll-worker），免得与下单、驱动的计时线程争 Python 全局锁。
-结果写到 --output（默认新建 /tmp/zcard-ui3-load-*）：results.json、server.log、mock 日志。不做通过与否的判定，只给数字。
+结果写到 --output（默认新建 /tmp/zcard-ui3-load-*）：results.json、server.log。不做通过与否的判定，只给数字。
 
 用法（仓库根目录）：
   python3 scripts/load_plugin_ui_polling.py [--binary <plugintest 构建>] [--seconds 120] [--visitors 200] [--output 目录]
   判定插件接口打满时下单与驱动不受影响（不写连接池上限，MySQL）：
   python3 scripts/load_plugin_ui_polling.py --mysql-dsn '<空库 DSN>' --max-open-conns 0 --assert-isolation
-不给 --binary 时自己构建（`go build -tags fullstack,plugintest`）。需要 go、openssl 不需要；不联网，不联系真实 Telegram。
+不给 --binary 时自己构建（`go build -tags fullstack,plugintest`）。需要 go、openssl 不需要；不联网。
 """
 import argparse
 import hashlib
@@ -42,6 +43,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 REPO = Path(__file__).resolve().parents[1]
 SERVER = REPO / "server"
 EXAMPLES = REPO / "examples/plugins"
+POLL_PLUGIN = REPO / "scripts/fixtures/plugin-poll"
+POLL_ID = "poll-load"
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--binary", help="已构建的 fullstack,plugintest 二进制；不给则自己构建")
@@ -221,7 +224,7 @@ def main():
     out = args.output or Path(tempfile.mkdtemp(prefix="zcard-ui3-load-", dir="/tmp"))
     out.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="fixture-", dir=out))
-    port, grpc_port, mock_port = free_port(), free_port(), free_port()
+    port, grpc_port = free_port(), free_port()
     print("输出目录:", out, flush=True)
     subprocess.run(["go", "run", "scripts/fixtures/plugin-sandbox/main.go", str(root), str(port), str(grpc_port)], cwd=REPO, check=True)
     # 数据库：连接池上限与 configs/config.example.yaml 一致（不设上限时 MySQL 会被打到 Too many connections）
@@ -235,23 +238,20 @@ def main():
     binary = Path(args.binary) if args.binary else root / "zcard"
     if not args.binary:
         subprocess.run(["go", "build", "-tags", "fullstack,plugintest", "-ldflags", "-X main.Version=1.2.144", "-o", str(binary), "./cmd/zcard"], cwd=SERVER, check=True)
-    pkgs = {"telegram-support": pack("telegram", EXAMPLES / "telegram-support", root, ui=True),
-            "member-purchase-gate": pack("gate", EXAMPLES / "member-purchase-gate", root),
-            "dujiao-driver": pack("dujiao", EXAMPLES / "dujiao-driver", root)}
-    token = f"{secrets.randbelow(9 * 10**9) + 10**9}:AA{secrets.token_urlsafe(24)}"
-    chat = "-100" + str(secrets.randbelow(9 * 10**9) + 10**9)
+    sources = {POLL_ID: POLL_PLUGIN, "member-purchase-gate": EXAMPLES / "member-purchase-gate", "dujiao-driver": EXAMPLES / "dujiao-driver"}
+    pkgs = {POLL_ID: pack("poll", POLL_PLUGIN, root, ui=True),
+            "member-purchase-gate": pack("gate", sources["member-purchase-gate"], root),
+            "dujiao-driver": pack("dujiao", sources["dujiao-driver"], root)}
+    api_key = "load-" + secrets.token_hex(16)  # 轮询插件的敏感设置：核对它不进服务日志
     base = f"http://127.0.0.1:{port}"
     upstream = Upstream()
     results = {"binary": str(binary), "binary_sha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
                "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip(),
                "config": {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items() if k != "mysql_dsn"}, "database": "mysql" if args.mysql_dsn else "sqlite", "phases": {}}
-    with (out / "mock_telegram.log").open("w") as mock_log, (out / "server.log").open("w") as log:
-        mock = subprocess.Popen(["python3", str(REPO / "scripts/fixtures/mock_telegram.py"), "--port", str(mock_port), "--token", token,
-                                 "--chat", chat, "--instance", base], stdout=mock_log, stderr=mock_log)
+    with (out / "server.log").open("w") as log:
         process = None
         try:
-            wait_http(f"http://127.0.0.1:{mock_port}/_control/requests", mock, "模拟 Telegram")
-            env = dict(os.environ, ZCARD_PLUGINTEST_OUTBOUND=f"api.telegram.org=http://127.0.0.1:{mock_port}", ZCARD_HTTPX_ALLOW_PRIVATE="1")
+            env = dict(os.environ, ZCARD_HTTPX_ALLOW_PRIVATE="1")
             login = json.loads((root / "login.json").read_text())
             conf = ["-conf", str(root / "conf")]
             # 先迁移，再用安装向导建管理员（任何数据库都一样），然后启动服务
@@ -279,15 +279,14 @@ def main():
                 raise RuntimeError(pid + " 未收敛")
 
             for pid, pkg in pkgs.items():
-                scopes = json.loads((EXAMPLES / pid / "manifest.json").read_text())["scopes"]
+                scopes = json.loads((sources[pid] / "manifest.json").read_text())["scopes"]
                 digest = upload(port, admin_token, pkg, pid, scopes)
                 s = settle(pid)
                 admin(f"/plugins/{pid}/operations", {"operation_id": str(uuid.uuid4()), "action": "enable", "expected_generation": s["desired_generation"],
                                                       "target_digest": digest, "approved_scopes": scopes})
                 assert settle(pid)["desired_enabled"]
-            # 客服插件设置（站点地址须为 https；模拟 Telegram 的各项检查默认通过）
-            admin("/settings", {"items": [{"group": "site", "key": "url", "value_json": json.dumps("https://shop.test")}]}, "PUT")
-            admin("/plugins/telegram-support/settings", {"values": {"botToken": token, "chatId": chat, "allowGuests": True, "retentionDays": 90}}, "PUT")
+            # 轮询插件设置（只有一个敏感字段）
+            admin(f"/plugins/{POLL_ID}/settings", {"values": {"apiKey": api_key}}, "PUT")
             # 下单夹具：会员等级 + 带规则的商品 + 若干会员
             cat = admin("/categories", {"name": "压测分类"})
             product = admin("/products", {"name": "压测商品", "category_id": cat["id"], "price_cents": 1000, "stock_type": "url",
@@ -317,13 +316,13 @@ def main():
                     time.sleep(.5)
                 assert st == 200, body
                 visitors.append({"token": body["visitor_token"], "ip": f"10.77.{i // 250}.{i % 250 + 1}", "after": 0})
-            # 四分之一的访客先发一条消息（建话题），让轮询读到真实记录
+            # 四分之一的访客先写一条记录，让轮询读到真实记录
             for v in visitors[::4]:
-                st, body = setup.call("POST", "/api/v1/plugins/telegram-support/routes/send", {"text": "压测前的咨询"},
+                st, body = setup.call("POST", f"/api/v1/plugins/{POLL_ID}/routes/post", {"text": "压测前的消息"},
                                       {"X-Zcard-Visitor": v["token"], "X-Forwarded-For": v["ip"]})
                 assert st == 200, body
             results["setup"] = {"visitors": len(visitors), "visitors_with_messages": len(visitors[::4]), "product_id": product, "connection_id": conn}
-            print("PASS 夹具就绪：三个插件已启用，客服设置已保存，访客", len(visitors), flush=True)
+            print("PASS 夹具就绪：三个插件已启用，轮询插件设置已保存，访客", len(visitors), flush=True)
 
             def log_counts():
                 text = (out / "server.log").read_text(errors="replace")
@@ -410,11 +409,10 @@ def main():
         finally:
             if process:
                 stop(process)
-            stop(mock)
             upstream.server.shutdown()
     # 凭据不能出现在服务日志里（与端到端用例一致）
     text = (out / "server.log").read_text(errors="replace")
-    results["secrets_in_server_log"] = sum(text.count(n) for n in [token, token.split(":")[1], DJ_KEY, DJ_SECRET])
+    results["secrets_in_server_log"] = sum(text.count(n) for n in [api_key, DJ_KEY, DJ_SECRET])
     problems = []
     for name, res in results["phases"].items():
         for kind in ("order", "driver"):
@@ -454,7 +452,7 @@ def poll_worker():
                 return
             began = time.monotonic()
             try:
-                st, data = c.call("GET", f"/api/v1/plugins/telegram-support/routes/poll?after={after}", None, headers)
+                st, data = c.call("GET", f"/api/v1/plugins/{POLL_ID}/routes/poll?after={after}", None, headers)
                 ok = st == 200 and bool(data and data.get("allowed"))
             except Exception as e:  # noqa: BLE001
                 st, data, ok = type(e).__name__, None, False

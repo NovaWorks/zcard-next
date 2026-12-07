@@ -76,7 +76,7 @@
 ### 2.2 `context`
 前台：
 ```json
-{"surface":"storefront","pluginId":"telegram-support","pageId":"chat","locale":"zh-CN","theme":{"primaryColor":"#2563eb"},"visitorId":"<32 位 hex>"}
+{"surface":"storefront","pluginId":"my-ui-plugin","pageId":"main","locale":"zh-CN","theme":{"primaryColor":"#2563eb"},"visitorId":"<32 位 hex>"}
 ```
 - `visitorId` 与插件脚本里 `req.caller.visitorId` 相同，不是令牌。会员信息不经通道给出：
   声明了 `storefront:member:read` 的插件在接口脚本里读 `req.caller.member`。
@@ -84,7 +84,7 @@
 
 后台：`surface` 为 `"admin"`，没有 `visitorId`，另有当前管理员 `admin`，其余字段相同：
 ```json
-{"surface":"admin","pluginId":"telegram-support","pageId":"records","locale":"zh-CN","theme":{"primaryColor":"#646cff"},"admin":{"id":"1","roleId":"1"}}
+{"surface":"admin","pluginId":"my-admin-plugin","pageId":"panel","locale":"zh-CN","theme":{"primaryColor":"#646cff"},"admin":{"id":"1","roleId":"1"}}
 ```
 - `admin.id`、`admin.roleId` 是字符串，只用于展示；接口脚本里以 `req.caller.admin`（`{id, role}`，`role` 为角色代码）为准。
 

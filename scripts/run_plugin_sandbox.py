@@ -6,7 +6,7 @@
 需要本机 Playwright/Chrome：PLAYWRIGHT_MODULE、CHROME_PATH。只连本机，不联网；临时目录 /tmp/zcard-ui3-t6-*，
 保留夹具与截图便于排查，进程总会停止。可用 ZCARD_T6_PORT（默认 18096）与 ZCARD_T6_GRPC_PORT（默认 19096）换端口。
 后台插件界面用例（Task 7）也用本运行器：ZCARD_PLUGIN_TEST_SCRIPT=scripts/test_plugin_admin.cjs ZCARD_TEST_TMP_PREFIX=zcard-ui3-t7-，
-需先构建后台产物（(cd admin && pnpm build) 后复制到 server/web/admin）。
+需先构建后台产物（(cd admin && pnpm build) 后复制到 server/web/admin）。该脚本另核对敏感设置值不进审计表与服务日志（本运行器用 debug 级别）。
 SDK 示例（Task 8，界面骨架与注入示例）：ZCARD_PLUGIN_TEST_SCRIPT=scripts/test_plugin_examples.cjs ZCARD_TEST_TMP_PREFIX=zcard-ui3-t8-，前后台产物都要。
 """
 import base64
@@ -37,6 +37,9 @@ if not any("data-zcard-slot" in p.read_text(errors="ignore") for p in assets.glo
 root = Path(tempfile.mkdtemp(prefix=os.environ.get("ZCARD_TEST_TMP_PREFIX", "zcard-ui3-t6-"), dir="/tmp"))
 print("隔离夹具:", root, flush=True)
 subprocess.run(["go", "run", "scripts/fixtures/plugin-sandbox/main.go", str(root), str(PORT), str(GRPC_PORT)], cwd=REPO, check=True)
+# 服务日志用 debug 级别：用例核对敏感设置值不进日志时，日志越全越有意义。
+conf = root / "conf/config.yaml"
+conf.write_text(conf.read_text().replace("  level: warn\n", "  level: debug\n"))
 binary = root / "zcard"
 ldflags = "-X main.Version=1.2.144 " + (root / "ldflags.txt").read_text().strip()
 subprocess.run(["go", "build", "-tags", "fullstack", "-ldflags", ldflags, "-o", str(binary), "./cmd/zcard"], cwd=SERVER, check=True)

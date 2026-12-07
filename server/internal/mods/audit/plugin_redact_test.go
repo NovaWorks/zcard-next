@@ -25,14 +25,14 @@ func TestPluginSettingsAndRoutesAuditOmitBody(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	bodies := map[string]string{
-		"/api/v1/admin/plugins/telegram-support/settings":         `{"values":{"botToken":"` + token + `","chatId":"-100"}}`,
-		"/api/v1/admin/plugins/telegram-support/routes/records":   `{"token":"` + token + `"}`,
-		"/api/v1/admin/plugins/telegram-support/routes/send-text": `{"text":"` + token + `"}`,
-		"/api/v1/admin/plugins/telegram-support/data/purge":       `{"note":"kept"}`,
-		"/api/v1/admin/plugins/telegram-support/routes/a/b":       `{"note":"kept"}`,
-		"/api/v1/admin/plugins/telegram-support/settings/extra":   `{"note":"kept"}`,
+		"/api/v1/admin/plugins/demo-plugin/settings":         `{"values":{"apiKey":"` + token + `","chatId":"-100"}}`,
+		"/api/v1/admin/plugins/demo-plugin/routes/records":   `{"token":"` + token + `"}`,
+		"/api/v1/admin/plugins/demo-plugin/routes/send-text": `{"text":"` + token + `"}`,
+		"/api/v1/admin/plugins/demo-plugin/data/purge":       `{"note":"kept"}`,
+		"/api/v1/admin/plugins/demo-plugin/routes/a/b":       `{"note":"kept"}`,
+		"/api/v1/admin/plugins/demo-plugin/settings/extra":   `{"note":"kept"}`,
 	}
-	method := map[string]string{"/api/v1/admin/plugins/telegram-support/settings": http.MethodPut}
+	method := map[string]string{"/api/v1/admin/plugins/demo-plugin/settings": http.MethodPut}
 	for path, body := range bodies {
 		m := method[path]
 		if m == "" {

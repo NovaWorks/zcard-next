@@ -336,6 +336,17 @@ function pack(name, official) {
     for (const b of bodies) assert.ok(!b.includes(SECRET), `响应里出现了敏感值：${b.slice(0, 200)}`);
     assert.deepEqual(errors, []);
     pass(`敏感值未出现在任何响应体（共 ${bodies.length} 个）与页面 DOM；无页面脚本错误`);
+
+    // 审计表与服务日志：确有本插件保存设置的审计记录（查找才有意义），但里面都没有敏感值。
+    const audit = [...db.prepare('SELECT * FROM audit_logs').all(), ...db.prepare('SELECT * FROM security_audit_logs').all()]
+      .map(row => JSON.stringify(row, (k, v) => (v instanceof Uint8Array ? Buffer.from(v).toString() : typeof v === 'bigint' ? String(v) : v)));
+    assert.ok(audit.some(a => a.includes('/plugins/t7-admin/settings')), '审计表应有保存设置的记录');
+    assert.ok(audit.some(a => a.includes('plugin.settings_saved')), '安全审计应有 plugin.settings_saved');
+    assert.deepEqual(audit.filter(a => a.includes(SECRET)), [], '审计表里出现了敏感值');
+    const serverLog = fs.readFileSync(path.join(fixture, 'server.log'), 'utf8');
+    assert.ok(serverLog.trim(), '服务日志为空');
+    assert.ok(!serverLog.includes(SECRET), '服务日志里出现了敏感值');
+    pass(`敏感值未出现在 ${audit.length} 条审计记录与服务日志（${serverLog.split('\n').length} 行）里`);
   } catch (e) {
     await page.screenshot({ path: path.join(output, 'failure.png'), fullPage: true }).catch(() => {});
     throw e;
