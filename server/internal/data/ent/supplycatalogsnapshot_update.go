@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -233,13 +233,13 @@ func (_u *SupplyCatalogSnapshotUpdate) SetNillableMessage(v *string) *SupplyCata
 }
 
 // SetPayload sets the "payload" field.
-func (_u *SupplyCatalogSnapshotUpdate) SetPayload(v jsontext.Value) *SupplyCatalogSnapshotUpdate {
+func (_u *SupplyCatalogSnapshotUpdate) SetPayload(v json.RawMessage) *SupplyCatalogSnapshotUpdate {
 	_u.mutation.SetPayload(v)
 	return _u
 }
 
 // AppendPayload appends value to the "payload" field.
-func (_u *SupplyCatalogSnapshotUpdate) AppendPayload(v jsontext.Value) *SupplyCatalogSnapshotUpdate {
+func (_u *SupplyCatalogSnapshotUpdate) AppendPayload(v json.RawMessage) *SupplyCatalogSnapshotUpdate {
 	_u.mutation.AppendPayload(v)
 	return _u
 }
@@ -616,13 +616,13 @@ func (_u *SupplyCatalogSnapshotUpdateOne) SetNillableMessage(v *string) *SupplyC
 }
 
 // SetPayload sets the "payload" field.
-func (_u *SupplyCatalogSnapshotUpdateOne) SetPayload(v jsontext.Value) *SupplyCatalogSnapshotUpdateOne {
+func (_u *SupplyCatalogSnapshotUpdateOne) SetPayload(v json.RawMessage) *SupplyCatalogSnapshotUpdateOne {
 	_u.mutation.SetPayload(v)
 	return _u
 }
 
 // AppendPayload appends value to the "payload" field.
-func (_u *SupplyCatalogSnapshotUpdateOne) AppendPayload(v jsontext.Value) *SupplyCatalogSnapshotUpdateOne {
+func (_u *SupplyCatalogSnapshotUpdateOne) AppendPayload(v json.RawMessage) *SupplyCatalogSnapshotUpdateOne {
 	_u.mutation.AppendPayload(v)
 	return _u
 }

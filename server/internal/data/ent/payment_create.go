@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -171,7 +171,7 @@ func (_c *PaymentCreate) SetNillableGatewayOrderRef(v *string) *PaymentCreate {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (_c *PaymentCreate) SetGatewayContext(v jsontext.Value) *PaymentCreate {
+func (_c *PaymentCreate) SetGatewayContext(v json.RawMessage) *PaymentCreate {
 	_c.mutation.SetGatewayContext(v)
 	return _c
 }
@@ -295,7 +295,7 @@ func (_c *PaymentCreate) SetNillableFee(v *int64) *PaymentCreate {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (_c *PaymentCreate) SetPricingSnapshot(v jsontext.Value) *PaymentCreate {
+func (_c *PaymentCreate) SetPricingSnapshot(v json.RawMessage) *PaymentCreate {
 	_c.mutation.SetPricingSnapshot(v)
 	return _c
 }
@@ -329,7 +329,7 @@ func (_c *PaymentCreate) SetNillablePaidAt(v *time.Time) *PaymentCreate {
 }
 
 // SetRaw sets the "raw" field.
-func (_c *PaymentCreate) SetRaw(v jsontext.Value) *PaymentCreate {
+func (_c *PaymentCreate) SetRaw(v json.RawMessage) *PaymentCreate {
 	_c.mutation.SetRaw(v)
 	return _c
 }
@@ -900,7 +900,7 @@ func (u *PaymentUpsert) ClearGatewayOrderRef() *PaymentUpsert {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (u *PaymentUpsert) SetGatewayContext(v jsontext.Value) *PaymentUpsert {
+func (u *PaymentUpsert) SetGatewayContext(v json.RawMessage) *PaymentUpsert {
 	u.Set(payment.FieldGatewayContext, v)
 	return u
 }
@@ -1080,7 +1080,7 @@ func (u *PaymentUpsert) AddFee(v int64) *PaymentUpsert {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (u *PaymentUpsert) SetPricingSnapshot(v jsontext.Value) *PaymentUpsert {
+func (u *PaymentUpsert) SetPricingSnapshot(v json.RawMessage) *PaymentUpsert {
 	u.Set(payment.FieldPricingSnapshot, v)
 	return u
 }
@@ -1128,7 +1128,7 @@ func (u *PaymentUpsert) ClearPaidAt() *PaymentUpsert {
 }
 
 // SetRaw sets the "raw" field.
-func (u *PaymentUpsert) SetRaw(v jsontext.Value) *PaymentUpsert {
+func (u *PaymentUpsert) SetRaw(v json.RawMessage) *PaymentUpsert {
 	u.Set(payment.FieldRaw, v)
 	return u
 }
@@ -1404,7 +1404,7 @@ func (u *PaymentUpsertOne) ClearGatewayOrderRef() *PaymentUpsertOne {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (u *PaymentUpsertOne) SetGatewayContext(v jsontext.Value) *PaymentUpsertOne {
+func (u *PaymentUpsertOne) SetGatewayContext(v json.RawMessage) *PaymentUpsertOne {
 	return u.Update(func(s *PaymentUpsert) {
 		s.SetGatewayContext(v)
 	})
@@ -1614,7 +1614,7 @@ func (u *PaymentUpsertOne) UpdateFee() *PaymentUpsertOne {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (u *PaymentUpsertOne) SetPricingSnapshot(v jsontext.Value) *PaymentUpsertOne {
+func (u *PaymentUpsertOne) SetPricingSnapshot(v json.RawMessage) *PaymentUpsertOne {
 	return u.Update(func(s *PaymentUpsert) {
 		s.SetPricingSnapshot(v)
 	})
@@ -1670,7 +1670,7 @@ func (u *PaymentUpsertOne) ClearPaidAt() *PaymentUpsertOne {
 }
 
 // SetRaw sets the "raw" field.
-func (u *PaymentUpsertOne) SetRaw(v jsontext.Value) *PaymentUpsertOne {
+func (u *PaymentUpsertOne) SetRaw(v json.RawMessage) *PaymentUpsertOne {
 	return u.Update(func(s *PaymentUpsert) {
 		s.SetRaw(v)
 	})
@@ -2118,7 +2118,7 @@ func (u *PaymentUpsertBulk) ClearGatewayOrderRef() *PaymentUpsertBulk {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (u *PaymentUpsertBulk) SetGatewayContext(v jsontext.Value) *PaymentUpsertBulk {
+func (u *PaymentUpsertBulk) SetGatewayContext(v json.RawMessage) *PaymentUpsertBulk {
 	return u.Update(func(s *PaymentUpsert) {
 		s.SetGatewayContext(v)
 	})
@@ -2328,7 +2328,7 @@ func (u *PaymentUpsertBulk) UpdateFee() *PaymentUpsertBulk {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (u *PaymentUpsertBulk) SetPricingSnapshot(v jsontext.Value) *PaymentUpsertBulk {
+func (u *PaymentUpsertBulk) SetPricingSnapshot(v json.RawMessage) *PaymentUpsertBulk {
 	return u.Update(func(s *PaymentUpsert) {
 		s.SetPricingSnapshot(v)
 	})
@@ -2384,7 +2384,7 @@ func (u *PaymentUpsertBulk) ClearPaidAt() *PaymentUpsertBulk {
 }
 
 // SetRaw sets the "raw" field.
-func (u *PaymentUpsertBulk) SetRaw(v jsontext.Value) *PaymentUpsertBulk {
+func (u *PaymentUpsertBulk) SetRaw(v json.RawMessage) *PaymentUpsertBulk {
 	return u.Update(func(s *PaymentUpsert) {
 		s.SetRaw(v)
 	})

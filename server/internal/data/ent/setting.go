@@ -4,7 +4,6 @@ package ent
 
 import (
 	"encoding/json"
-	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -28,7 +27,7 @@ type Setting struct {
 	// Key holds the value of the "key" field.
 	Key string `json:"key,omitempty"`
 	// 设置值（JSON 文档）
-	Value        jsontext.Value `json:"value,omitempty"`
+	Value        json.RawMessage `json:"value,omitempty"`
 	selectValues sql.SelectValues
 }
 

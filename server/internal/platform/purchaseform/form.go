@@ -137,8 +137,10 @@ func (f Field) Value(value string) (any, error) {
 		}
 		return nil, nil
 	}
-	if f.Type=="password" || f.Type=="textarea" {v=value}
- if utf8.RuneCountInString(v) > f.MaxLength {
+	if f.Type == "password" || f.Type == "textarea" {
+		v = value
+	}
+	if utf8.RuneCountInString(v) > f.MaxLength {
 		return nil, fmt.Errorf("填写内容超过长度限制")
 	}
 	if f.Regex != "" {

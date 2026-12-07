@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -146,13 +146,13 @@ func (_u *SupplySyncTaskUpdate) ClearRequestHash() *SupplySyncTaskUpdate {
 }
 
 // SetImportPayload sets the "import_payload" field.
-func (_u *SupplySyncTaskUpdate) SetImportPayload(v jsontext.Value) *SupplySyncTaskUpdate {
+func (_u *SupplySyncTaskUpdate) SetImportPayload(v json.RawMessage) *SupplySyncTaskUpdate {
 	_u.mutation.SetImportPayload(v)
 	return _u
 }
 
 // AppendImportPayload appends value to the "import_payload" field.
-func (_u *SupplySyncTaskUpdate) AppendImportPayload(v jsontext.Value) *SupplySyncTaskUpdate {
+func (_u *SupplySyncTaskUpdate) AppendImportPayload(v json.RawMessage) *SupplySyncTaskUpdate {
 	_u.mutation.AppendImportPayload(v)
 	return _u
 }
@@ -909,13 +909,13 @@ func (_u *SupplySyncTaskUpdateOne) ClearRequestHash() *SupplySyncTaskUpdateOne {
 }
 
 // SetImportPayload sets the "import_payload" field.
-func (_u *SupplySyncTaskUpdateOne) SetImportPayload(v jsontext.Value) *SupplySyncTaskUpdateOne {
+func (_u *SupplySyncTaskUpdateOne) SetImportPayload(v json.RawMessage) *SupplySyncTaskUpdateOne {
 	_u.mutation.SetImportPayload(v)
 	return _u
 }
 
 // AppendImportPayload appends value to the "import_payload" field.
-func (_u *SupplySyncTaskUpdateOne) AppendImportPayload(v jsontext.Value) *SupplySyncTaskUpdateOne {
+func (_u *SupplySyncTaskUpdateOne) AppendImportPayload(v json.RawMessage) *SupplySyncTaskUpdateOne {
 	_u.mutation.AppendImportPayload(v)
 	return _u
 }

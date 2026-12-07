@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -70,7 +70,7 @@ func (_c *SupplyImportItemCreate) SetName(v string) *SupplyImportItemCreate {
 }
 
 // SetSnapshot sets the "snapshot" field.
-func (_c *SupplyImportItemCreate) SetSnapshot(v jsontext.Value) *SupplyImportItemCreate {
+func (_c *SupplyImportItemCreate) SetSnapshot(v json.RawMessage) *SupplyImportItemCreate {
 	_c.mutation.SetSnapshot(v)
 	return _c
 }
@@ -615,7 +615,7 @@ func (u *SupplyImportItemUpsert) UpdateName() *SupplyImportItemUpsert {
 }
 
 // SetSnapshot sets the "snapshot" field.
-func (u *SupplyImportItemUpsert) SetSnapshot(v jsontext.Value) *SupplyImportItemUpsert {
+func (u *SupplyImportItemUpsert) SetSnapshot(v json.RawMessage) *SupplyImportItemUpsert {
 	u.Set(supplyimportitem.FieldSnapshot, v)
 	return u
 }
@@ -891,7 +891,7 @@ func (u *SupplyImportItemUpsertOne) UpdateName() *SupplyImportItemUpsertOne {
 }
 
 // SetSnapshot sets the "snapshot" field.
-func (u *SupplyImportItemUpsertOne) SetSnapshot(v jsontext.Value) *SupplyImportItemUpsertOne {
+func (u *SupplyImportItemUpsertOne) SetSnapshot(v json.RawMessage) *SupplyImportItemUpsertOne {
 	return u.Update(func(s *SupplyImportItemUpsert) {
 		s.SetSnapshot(v)
 	})
@@ -1360,7 +1360,7 @@ func (u *SupplyImportItemUpsertBulk) UpdateName() *SupplyImportItemUpsertBulk {
 }
 
 // SetSnapshot sets the "snapshot" field.
-func (u *SupplyImportItemUpsertBulk) SetSnapshot(v jsontext.Value) *SupplyImportItemUpsertBulk {
+func (u *SupplyImportItemUpsertBulk) SetSnapshot(v json.RawMessage) *SupplyImportItemUpsertBulk {
 	return u.Update(func(s *SupplyImportItemUpsert) {
 		s.SetSnapshot(v)
 	})

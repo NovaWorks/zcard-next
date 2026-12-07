@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -49574,8 +49574,8 @@ type OutboxEventMutation struct {
 	module        *string
 	_type         *string
 	aggregate_id  *string
-	payload       *jsontext.Value
-	appendpayload jsontext.Value
+	payload       *json.RawMessage
+	appendpayload json.RawMessage
 	dedupe_key    *string
 	status        *outboxevent.Status
 	published_at  *time.Time
@@ -49799,13 +49799,13 @@ func (m *OutboxEventMutation) ResetAggregateID() {
 }
 
 // SetPayload sets the "payload" field.
-func (m *OutboxEventMutation) SetPayload(j jsontext.Value) {
-	m.payload = &j
+func (m *OutboxEventMutation) SetPayload(jm json.RawMessage) {
+	m.payload = &jm
 	m.appendpayload = nil
 }
 
 // Payload returns the value of the "payload" field in the mutation.
-func (m *OutboxEventMutation) Payload() (r jsontext.Value, exists bool) {
+func (m *OutboxEventMutation) Payload() (r json.RawMessage, exists bool) {
 	v := m.payload
 	if v == nil {
 		return
@@ -49816,7 +49816,7 @@ func (m *OutboxEventMutation) Payload() (r jsontext.Value, exists bool) {
 // OldPayload returns the old "payload" field's value of the OutboxEvent entity.
 // If the OutboxEvent object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OutboxEventMutation) OldPayload(ctx context.Context) (v jsontext.Value, err error) {
+func (m *OutboxEventMutation) OldPayload(ctx context.Context) (v json.RawMessage, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
 	}
@@ -49830,13 +49830,13 @@ func (m *OutboxEventMutation) OldPayload(ctx context.Context) (v jsontext.Value,
 	return oldValue.Payload, nil
 }
 
-// AppendPayload adds j to the "payload" field.
-func (m *OutboxEventMutation) AppendPayload(j jsontext.Value) {
-	m.appendpayload = append(m.appendpayload, j...)
+// AppendPayload adds jm to the "payload" field.
+func (m *OutboxEventMutation) AppendPayload(jm json.RawMessage) {
+	m.appendpayload = append(m.appendpayload, jm...)
 }
 
 // AppendedPayload returns the list of values that were appended to the "payload" field in this mutation.
-func (m *OutboxEventMutation) AppendedPayload() (jsontext.Value, bool) {
+func (m *OutboxEventMutation) AppendedPayload() (json.RawMessage, bool) {
 	if len(m.appendpayload) == 0 {
 		return nil, false
 	}
@@ -50159,7 +50159,7 @@ func (m *OutboxEventMutation) SetField(name string, value ent.Value) error {
 		m.SetAggregateID(v)
 		return nil
 	case outboxevent.FieldPayload:
-		v, ok := value.(jsontext.Value)
+		v, ok := value.(json.RawMessage)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -51100,8 +51100,8 @@ type PaymentMutation struct {
 	expires_at             *time.Time
 	review_reason          *string
 	gateway_order_ref      *string
-	gateway_context        *jsontext.Value
-	appendgateway_context  jsontext.Value
+	gateway_context        *json.RawMessage
+	appendgateway_context  json.RawMessage
 	channel_order_no       *string
 	amount                 *int64
 	addamount              *int64
@@ -51118,12 +51118,12 @@ type PaymentMutation struct {
 	addcharged_units       *int64
 	fee                    *int64
 	addfee                 *int64
-	pricing_snapshot       *jsontext.Value
-	appendpricing_snapshot jsontext.Value
+	pricing_snapshot       *json.RawMessage
+	appendpricing_snapshot json.RawMessage
 	status                 *payment.Status
 	paid_at                *time.Time
-	raw                    *jsontext.Value
-	appendraw              jsontext.Value
+	raw                    *json.RawMessage
+	appendraw              json.RawMessage
 	idempotency_key        *string
 	clearedFields          map[string]struct{}
 	_order                 *uint64
@@ -51747,13 +51747,13 @@ func (m *PaymentMutation) ResetGatewayOrderRef() {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (m *PaymentMutation) SetGatewayContext(j jsontext.Value) {
-	m.gateway_context = &j
+func (m *PaymentMutation) SetGatewayContext(jm json.RawMessage) {
+	m.gateway_context = &jm
 	m.appendgateway_context = nil
 }
 
 // GatewayContext returns the value of the "gateway_context" field in the mutation.
-func (m *PaymentMutation) GatewayContext() (r jsontext.Value, exists bool) {
+func (m *PaymentMutation) GatewayContext() (r json.RawMessage, exists bool) {
 	v := m.gateway_context
 	if v == nil {
 		return
@@ -51764,7 +51764,7 @@ func (m *PaymentMutation) GatewayContext() (r jsontext.Value, exists bool) {
 // OldGatewayContext returns the old "gateway_context" field's value of the Payment entity.
 // If the Payment object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PaymentMutation) OldGatewayContext(ctx context.Context) (v jsontext.Value, err error) {
+func (m *PaymentMutation) OldGatewayContext(ctx context.Context) (v json.RawMessage, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldGatewayContext is only allowed on UpdateOne operations")
 	}
@@ -51778,13 +51778,13 @@ func (m *PaymentMutation) OldGatewayContext(ctx context.Context) (v jsontext.Val
 	return oldValue.GatewayContext, nil
 }
 
-// AppendGatewayContext adds j to the "gateway_context" field.
-func (m *PaymentMutation) AppendGatewayContext(j jsontext.Value) {
-	m.appendgateway_context = append(m.appendgateway_context, j...)
+// AppendGatewayContext adds jm to the "gateway_context" field.
+func (m *PaymentMutation) AppendGatewayContext(jm json.RawMessage) {
+	m.appendgateway_context = append(m.appendgateway_context, jm...)
 }
 
 // AppendedGatewayContext returns the list of values that were appended to the "gateway_context" field in this mutation.
-func (m *PaymentMutation) AppendedGatewayContext() (jsontext.Value, bool) {
+func (m *PaymentMutation) AppendedGatewayContext() (json.RawMessage, bool) {
 	if len(m.appendgateway_context) == 0 {
 		return nil, false
 	}
@@ -52302,13 +52302,13 @@ func (m *PaymentMutation) ResetFee() {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (m *PaymentMutation) SetPricingSnapshot(j jsontext.Value) {
-	m.pricing_snapshot = &j
+func (m *PaymentMutation) SetPricingSnapshot(jm json.RawMessage) {
+	m.pricing_snapshot = &jm
 	m.appendpricing_snapshot = nil
 }
 
 // PricingSnapshot returns the value of the "pricing_snapshot" field in the mutation.
-func (m *PaymentMutation) PricingSnapshot() (r jsontext.Value, exists bool) {
+func (m *PaymentMutation) PricingSnapshot() (r json.RawMessage, exists bool) {
 	v := m.pricing_snapshot
 	if v == nil {
 		return
@@ -52319,7 +52319,7 @@ func (m *PaymentMutation) PricingSnapshot() (r jsontext.Value, exists bool) {
 // OldPricingSnapshot returns the old "pricing_snapshot" field's value of the Payment entity.
 // If the Payment object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PaymentMutation) OldPricingSnapshot(ctx context.Context) (v jsontext.Value, err error) {
+func (m *PaymentMutation) OldPricingSnapshot(ctx context.Context) (v json.RawMessage, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldPricingSnapshot is only allowed on UpdateOne operations")
 	}
@@ -52333,13 +52333,13 @@ func (m *PaymentMutation) OldPricingSnapshot(ctx context.Context) (v jsontext.Va
 	return oldValue.PricingSnapshot, nil
 }
 
-// AppendPricingSnapshot adds j to the "pricing_snapshot" field.
-func (m *PaymentMutation) AppendPricingSnapshot(j jsontext.Value) {
-	m.appendpricing_snapshot = append(m.appendpricing_snapshot, j...)
+// AppendPricingSnapshot adds jm to the "pricing_snapshot" field.
+func (m *PaymentMutation) AppendPricingSnapshot(jm json.RawMessage) {
+	m.appendpricing_snapshot = append(m.appendpricing_snapshot, jm...)
 }
 
 // AppendedPricingSnapshot returns the list of values that were appended to the "pricing_snapshot" field in this mutation.
-func (m *PaymentMutation) AppendedPricingSnapshot() (jsontext.Value, bool) {
+func (m *PaymentMutation) AppendedPricingSnapshot() (json.RawMessage, bool) {
 	if len(m.appendpricing_snapshot) == 0 {
 		return nil, false
 	}
@@ -52452,13 +52452,13 @@ func (m *PaymentMutation) ResetPaidAt() {
 }
 
 // SetRaw sets the "raw" field.
-func (m *PaymentMutation) SetRaw(j jsontext.Value) {
-	m.raw = &j
+func (m *PaymentMutation) SetRaw(jm json.RawMessage) {
+	m.raw = &jm
 	m.appendraw = nil
 }
 
 // Raw returns the value of the "raw" field in the mutation.
-func (m *PaymentMutation) Raw() (r jsontext.Value, exists bool) {
+func (m *PaymentMutation) Raw() (r json.RawMessage, exists bool) {
 	v := m.raw
 	if v == nil {
 		return
@@ -52469,7 +52469,7 @@ func (m *PaymentMutation) Raw() (r jsontext.Value, exists bool) {
 // OldRaw returns the old "raw" field's value of the Payment entity.
 // If the Payment object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PaymentMutation) OldRaw(ctx context.Context) (v jsontext.Value, err error) {
+func (m *PaymentMutation) OldRaw(ctx context.Context) (v json.RawMessage, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldRaw is only allowed on UpdateOne operations")
 	}
@@ -52483,13 +52483,13 @@ func (m *PaymentMutation) OldRaw(ctx context.Context) (v jsontext.Value, err err
 	return oldValue.Raw, nil
 }
 
-// AppendRaw adds j to the "raw" field.
-func (m *PaymentMutation) AppendRaw(j jsontext.Value) {
-	m.appendraw = append(m.appendraw, j...)
+// AppendRaw adds jm to the "raw" field.
+func (m *PaymentMutation) AppendRaw(jm json.RawMessage) {
+	m.appendraw = append(m.appendraw, jm...)
 }
 
 // AppendedRaw returns the list of values that were appended to the "raw" field in this mutation.
-func (m *PaymentMutation) AppendedRaw() (jsontext.Value, bool) {
+func (m *PaymentMutation) AppendedRaw() (json.RawMessage, bool) {
 	if len(m.appendraw) == 0 {
 		return nil, false
 	}
@@ -52913,7 +52913,7 @@ func (m *PaymentMutation) SetField(name string, value ent.Value) error {
 		m.SetGatewayOrderRef(v)
 		return nil
 	case payment.FieldGatewayContext:
-		v, ok := value.(jsontext.Value)
+		v, ok := value.(json.RawMessage)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -52983,7 +52983,7 @@ func (m *PaymentMutation) SetField(name string, value ent.Value) error {
 		m.SetFee(v)
 		return nil
 	case payment.FieldPricingSnapshot:
-		v, ok := value.(jsontext.Value)
+		v, ok := value.(json.RawMessage)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -53004,7 +53004,7 @@ func (m *PaymentMutation) SetField(name string, value ent.Value) error {
 		m.SetPaidAt(v)
 		return nil
 	case payment.FieldRaw:
-		v, ok := value.(jsontext.Value)
+		v, ok := value.(json.RawMessage)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -72554,8 +72554,8 @@ type ProductContentBatchMutation struct {
 	token             *string
 	actor_id          *uint64
 	addactor_id       *int64
-	payload           *jsontext.Value
-	appendpayload     jsontext.Value
+	payload           *json.RawMessage
+	appendpayload     json.RawMessage
 	expires_at        *time.Time
 	completed         *bool
 	matched           *int32
@@ -72895,13 +72895,13 @@ func (m *ProductContentBatchMutation) ResetActorID() {
 }
 
 // SetPayload sets the "payload" field.
-func (m *ProductContentBatchMutation) SetPayload(j jsontext.Value) {
-	m.payload = &j
+func (m *ProductContentBatchMutation) SetPayload(jm json.RawMessage) {
+	m.payload = &jm
 	m.appendpayload = nil
 }
 
 // Payload returns the value of the "payload" field in the mutation.
-func (m *ProductContentBatchMutation) Payload() (r jsontext.Value, exists bool) {
+func (m *ProductContentBatchMutation) Payload() (r json.RawMessage, exists bool) {
 	v := m.payload
 	if v == nil {
 		return
@@ -72912,7 +72912,7 @@ func (m *ProductContentBatchMutation) Payload() (r jsontext.Value, exists bool) 
 // OldPayload returns the old "payload" field's value of the ProductContentBatch entity.
 // If the ProductContentBatch object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ProductContentBatchMutation) OldPayload(ctx context.Context) (v jsontext.Value, err error) {
+func (m *ProductContentBatchMutation) OldPayload(ctx context.Context) (v json.RawMessage, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
 	}
@@ -72926,13 +72926,13 @@ func (m *ProductContentBatchMutation) OldPayload(ctx context.Context) (v jsontex
 	return oldValue.Payload, nil
 }
 
-// AppendPayload adds j to the "payload" field.
-func (m *ProductContentBatchMutation) AppendPayload(j jsontext.Value) {
-	m.appendpayload = append(m.appendpayload, j...)
+// AppendPayload adds jm to the "payload" field.
+func (m *ProductContentBatchMutation) AppendPayload(jm json.RawMessage) {
+	m.appendpayload = append(m.appendpayload, jm...)
 }
 
 // AppendedPayload returns the list of values that were appended to the "payload" field in this mutation.
-func (m *ProductContentBatchMutation) AppendedPayload() (jsontext.Value, bool) {
+func (m *ProductContentBatchMutation) AppendedPayload() (json.RawMessage, bool) {
 	if len(m.appendpayload) == 0 {
 		return nil, false
 	}
@@ -73359,7 +73359,7 @@ func (m *ProductContentBatchMutation) SetField(name string, value ent.Value) err
 		m.SetActorID(v)
 		return nil
 	case productcontentbatch.FieldPayload:
-		v, ok := value.(jsontext.Value)
+		v, ok := value.(json.RawMessage)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -97830,8 +97830,8 @@ type SettingMutation struct {
 	updated_at    *time.Time
 	group         *string
 	key           *string
-	value         *jsontext.Value
-	appendvalue   jsontext.Value
+	value         *json.RawMessage
+	appendvalue   json.RawMessage
 	clearedFields map[string]struct{}
 	done          bool
 	oldValue      func(context.Context) (*Setting, error)
@@ -98087,13 +98087,13 @@ func (m *SettingMutation) ResetKey() {
 }
 
 // SetValue sets the "value" field.
-func (m *SettingMutation) SetValue(j jsontext.Value) {
-	m.value = &j
+func (m *SettingMutation) SetValue(jm json.RawMessage) {
+	m.value = &jm
 	m.appendvalue = nil
 }
 
 // Value returns the value of the "value" field in the mutation.
-func (m *SettingMutation) Value() (r jsontext.Value, exists bool) {
+func (m *SettingMutation) Value() (r json.RawMessage, exists bool) {
 	v := m.value
 	if v == nil {
 		return
@@ -98104,7 +98104,7 @@ func (m *SettingMutation) Value() (r jsontext.Value, exists bool) {
 // OldValue returns the old "value" field's value of the Setting entity.
 // If the Setting object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SettingMutation) OldValue(ctx context.Context) (v jsontext.Value, err error) {
+func (m *SettingMutation) OldValue(ctx context.Context) (v json.RawMessage, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldValue is only allowed on UpdateOne operations")
 	}
@@ -98118,13 +98118,13 @@ func (m *SettingMutation) OldValue(ctx context.Context) (v jsontext.Value, err e
 	return oldValue.Value, nil
 }
 
-// AppendValue adds j to the "value" field.
-func (m *SettingMutation) AppendValue(j jsontext.Value) {
-	m.appendvalue = append(m.appendvalue, j...)
+// AppendValue adds jm to the "value" field.
+func (m *SettingMutation) AppendValue(jm json.RawMessage) {
+	m.appendvalue = append(m.appendvalue, jm...)
 }
 
 // AppendedValue returns the list of values that were appended to the "value" field in this mutation.
-func (m *SettingMutation) AppendedValue() (jsontext.Value, bool) {
+func (m *SettingMutation) AppendedValue() (json.RawMessage, bool) {
 	if len(m.appendvalue) == 0 {
 		return nil, false
 	}
@@ -98262,7 +98262,7 @@ func (m *SettingMutation) SetField(name string, value ent.Value) error {
 		m.SetKey(v)
 		return nil
 	case setting.FieldValue:
-		v, ok := value.(jsontext.Value)
+		v, ok := value.(json.RawMessage)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -111039,8 +111039,8 @@ type SupplyCatalogSnapshotMutation struct {
 	loaded_count     *int
 	addloaded_count  *int
 	message          *string
-	payload          *jsontext.Value
-	appendpayload    jsontext.Value
+	payload          *json.RawMessage
+	appendpayload    json.RawMessage
 	clearedFields    map[string]struct{}
 	done             bool
 	oldValue         func(context.Context) (*SupplyCatalogSnapshot, error)
@@ -111740,13 +111740,13 @@ func (m *SupplyCatalogSnapshotMutation) ResetMessage() {
 }
 
 // SetPayload sets the "payload" field.
-func (m *SupplyCatalogSnapshotMutation) SetPayload(j jsontext.Value) {
-	m.payload = &j
+func (m *SupplyCatalogSnapshotMutation) SetPayload(jm json.RawMessage) {
+	m.payload = &jm
 	m.appendpayload = nil
 }
 
 // Payload returns the value of the "payload" field in the mutation.
-func (m *SupplyCatalogSnapshotMutation) Payload() (r jsontext.Value, exists bool) {
+func (m *SupplyCatalogSnapshotMutation) Payload() (r json.RawMessage, exists bool) {
 	v := m.payload
 	if v == nil {
 		return
@@ -111757,7 +111757,7 @@ func (m *SupplyCatalogSnapshotMutation) Payload() (r jsontext.Value, exists bool
 // OldPayload returns the old "payload" field's value of the SupplyCatalogSnapshot entity.
 // If the SupplyCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SupplyCatalogSnapshotMutation) OldPayload(ctx context.Context) (v jsontext.Value, err error) {
+func (m *SupplyCatalogSnapshotMutation) OldPayload(ctx context.Context) (v json.RawMessage, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldPayload is only allowed on UpdateOne operations")
 	}
@@ -111771,13 +111771,13 @@ func (m *SupplyCatalogSnapshotMutation) OldPayload(ctx context.Context) (v jsont
 	return oldValue.Payload, nil
 }
 
-// AppendPayload adds j to the "payload" field.
-func (m *SupplyCatalogSnapshotMutation) AppendPayload(j jsontext.Value) {
-	m.appendpayload = append(m.appendpayload, j...)
+// AppendPayload adds jm to the "payload" field.
+func (m *SupplyCatalogSnapshotMutation) AppendPayload(jm json.RawMessage) {
+	m.appendpayload = append(m.appendpayload, jm...)
 }
 
 // AppendedPayload returns the list of values that were appended to the "payload" field in this mutation.
-func (m *SupplyCatalogSnapshotMutation) AppendedPayload() (jsontext.Value, bool) {
+func (m *SupplyCatalogSnapshotMutation) AppendedPayload() (json.RawMessage, bool) {
 	if len(m.appendpayload) == 0 {
 		return nil, false
 	}
@@ -112055,7 +112055,7 @@ func (m *SupplyCatalogSnapshotMutation) SetField(name string, value ent.Value) e
 		m.SetMessage(v)
 		return nil
 	case supplycatalogsnapshot.FieldPayload:
-		v, ok := value.(jsontext.Value)
+		v, ok := value.(json.RawMessage)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -114907,8 +114907,8 @@ type SupplyImportItemMutation struct {
 	addtask_id           *int64
 	code                 *string
 	name                 *string
-	snapshot             *jsontext.Value
-	appendsnapshot       jsontext.Value
+	snapshot             *json.RawMessage
+	appendsnapshot       json.RawMessage
 	state                *string
 	stage                *string
 	attempts             *int
@@ -115234,13 +115234,13 @@ func (m *SupplyImportItemMutation) ResetName() {
 }
 
 // SetSnapshot sets the "snapshot" field.
-func (m *SupplyImportItemMutation) SetSnapshot(j jsontext.Value) {
-	m.snapshot = &j
+func (m *SupplyImportItemMutation) SetSnapshot(jm json.RawMessage) {
+	m.snapshot = &jm
 	m.appendsnapshot = nil
 }
 
 // Snapshot returns the value of the "snapshot" field in the mutation.
-func (m *SupplyImportItemMutation) Snapshot() (r jsontext.Value, exists bool) {
+func (m *SupplyImportItemMutation) Snapshot() (r json.RawMessage, exists bool) {
 	v := m.snapshot
 	if v == nil {
 		return
@@ -115251,7 +115251,7 @@ func (m *SupplyImportItemMutation) Snapshot() (r jsontext.Value, exists bool) {
 // OldSnapshot returns the old "snapshot" field's value of the SupplyImportItem entity.
 // If the SupplyImportItem object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SupplyImportItemMutation) OldSnapshot(ctx context.Context) (v jsontext.Value, err error) {
+func (m *SupplyImportItemMutation) OldSnapshot(ctx context.Context) (v json.RawMessage, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldSnapshot is only allowed on UpdateOne operations")
 	}
@@ -115265,13 +115265,13 @@ func (m *SupplyImportItemMutation) OldSnapshot(ctx context.Context) (v jsontext.
 	return oldValue.Snapshot, nil
 }
 
-// AppendSnapshot adds j to the "snapshot" field.
-func (m *SupplyImportItemMutation) AppendSnapshot(j jsontext.Value) {
-	m.appendsnapshot = append(m.appendsnapshot, j...)
+// AppendSnapshot adds jm to the "snapshot" field.
+func (m *SupplyImportItemMutation) AppendSnapshot(jm json.RawMessage) {
+	m.appendsnapshot = append(m.appendsnapshot, jm...)
 }
 
 // AppendedSnapshot returns the list of values that were appended to the "snapshot" field in this mutation.
-func (m *SupplyImportItemMutation) AppendedSnapshot() (jsontext.Value, bool) {
+func (m *SupplyImportItemMutation) AppendedSnapshot() (json.RawMessage, bool) {
 	if len(m.appendsnapshot) == 0 {
 		return nil, false
 	}
@@ -115956,7 +115956,7 @@ func (m *SupplyImportItemMutation) SetField(name string, value ent.Value) error 
 		m.SetName(v)
 		return nil
 	case supplyimportitem.FieldSnapshot:
-		v, ok := value.(jsontext.Value)
+		v, ok := value.(json.RawMessage)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
@@ -119470,8 +119470,8 @@ type SupplySyncTaskMutation struct {
 	force_reprice           *bool
 	request_key             *string
 	request_hash            *string
-	import_payload          *jsontext.Value
-	appendimport_payload    jsontext.Value
+	import_payload          *json.RawMessage
+	appendimport_payload    json.RawMessage
 	status                  *supplysynctask.Status
 	total_count             *int32
 	addtotal_count          *int32
@@ -119957,13 +119957,13 @@ func (m *SupplySyncTaskMutation) ResetRequestHash() {
 }
 
 // SetImportPayload sets the "import_payload" field.
-func (m *SupplySyncTaskMutation) SetImportPayload(j jsontext.Value) {
-	m.import_payload = &j
+func (m *SupplySyncTaskMutation) SetImportPayload(jm json.RawMessage) {
+	m.import_payload = &jm
 	m.appendimport_payload = nil
 }
 
 // ImportPayload returns the value of the "import_payload" field in the mutation.
-func (m *SupplySyncTaskMutation) ImportPayload() (r jsontext.Value, exists bool) {
+func (m *SupplySyncTaskMutation) ImportPayload() (r json.RawMessage, exists bool) {
 	v := m.import_payload
 	if v == nil {
 		return
@@ -119974,7 +119974,7 @@ func (m *SupplySyncTaskMutation) ImportPayload() (r jsontext.Value, exists bool)
 // OldImportPayload returns the old "import_payload" field's value of the SupplySyncTask entity.
 // If the SupplySyncTask object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *SupplySyncTaskMutation) OldImportPayload(ctx context.Context) (v jsontext.Value, err error) {
+func (m *SupplySyncTaskMutation) OldImportPayload(ctx context.Context) (v json.RawMessage, err error) {
 	if !m.op.Is(OpUpdateOne) {
 		return v, errors.New("OldImportPayload is only allowed on UpdateOne operations")
 	}
@@ -119988,13 +119988,13 @@ func (m *SupplySyncTaskMutation) OldImportPayload(ctx context.Context) (v jsonte
 	return oldValue.ImportPayload, nil
 }
 
-// AppendImportPayload adds j to the "import_payload" field.
-func (m *SupplySyncTaskMutation) AppendImportPayload(j jsontext.Value) {
-	m.appendimport_payload = append(m.appendimport_payload, j...)
+// AppendImportPayload adds jm to the "import_payload" field.
+func (m *SupplySyncTaskMutation) AppendImportPayload(jm json.RawMessage) {
+	m.appendimport_payload = append(m.appendimport_payload, jm...)
 }
 
 // AppendedImportPayload returns the list of values that were appended to the "import_payload" field in this mutation.
-func (m *SupplySyncTaskMutation) AppendedImportPayload() (jsontext.Value, bool) {
+func (m *SupplySyncTaskMutation) AppendedImportPayload() (json.RawMessage, bool) {
 	if len(m.appendimport_payload) == 0 {
 		return nil, false
 	}
@@ -121260,7 +121260,7 @@ func (m *SupplySyncTaskMutation) SetField(name string, value ent.Value) error {
 		m.SetRequestHash(v)
 		return nil
 	case supplysynctask.FieldImportPayload:
-		v, ok := value.(jsontext.Value)
+		v, ok := value.(json.RawMessage)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}

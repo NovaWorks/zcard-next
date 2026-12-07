@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -209,13 +209,13 @@ func (_u *PaymentUpdate) ClearGatewayOrderRef() *PaymentUpdate {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (_u *PaymentUpdate) SetGatewayContext(v jsontext.Value) *PaymentUpdate {
+func (_u *PaymentUpdate) SetGatewayContext(v json.RawMessage) *PaymentUpdate {
 	_u.mutation.SetGatewayContext(v)
 	return _u
 }
 
 // AppendGatewayContext appends value to the "gateway_context" field.
-func (_u *PaymentUpdate) AppendGatewayContext(v jsontext.Value) *PaymentUpdate {
+func (_u *PaymentUpdate) AppendGatewayContext(v json.RawMessage) *PaymentUpdate {
 	_u.mutation.AppendGatewayContext(v)
 	return _u
 }
@@ -414,13 +414,13 @@ func (_u *PaymentUpdate) AddFee(v int64) *PaymentUpdate {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (_u *PaymentUpdate) SetPricingSnapshot(v jsontext.Value) *PaymentUpdate {
+func (_u *PaymentUpdate) SetPricingSnapshot(v json.RawMessage) *PaymentUpdate {
 	_u.mutation.SetPricingSnapshot(v)
 	return _u
 }
 
 // AppendPricingSnapshot appends value to the "pricing_snapshot" field.
-func (_u *PaymentUpdate) AppendPricingSnapshot(v jsontext.Value) *PaymentUpdate {
+func (_u *PaymentUpdate) AppendPricingSnapshot(v json.RawMessage) *PaymentUpdate {
 	_u.mutation.AppendPricingSnapshot(v)
 	return _u
 }
@@ -466,13 +466,13 @@ func (_u *PaymentUpdate) ClearPaidAt() *PaymentUpdate {
 }
 
 // SetRaw sets the "raw" field.
-func (_u *PaymentUpdate) SetRaw(v jsontext.Value) *PaymentUpdate {
+func (_u *PaymentUpdate) SetRaw(v json.RawMessage) *PaymentUpdate {
 	_u.mutation.SetRaw(v)
 	return _u
 }
 
 // AppendRaw appends value to the "raw" field.
-func (_u *PaymentUpdate) AppendRaw(v jsontext.Value) *PaymentUpdate {
+func (_u *PaymentUpdate) AppendRaw(v json.RawMessage) *PaymentUpdate {
 	_u.mutation.AppendRaw(v)
 	return _u
 }
@@ -986,13 +986,13 @@ func (_u *PaymentUpdateOne) ClearGatewayOrderRef() *PaymentUpdateOne {
 }
 
 // SetGatewayContext sets the "gateway_context" field.
-func (_u *PaymentUpdateOne) SetGatewayContext(v jsontext.Value) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) SetGatewayContext(v json.RawMessage) *PaymentUpdateOne {
 	_u.mutation.SetGatewayContext(v)
 	return _u
 }
 
 // AppendGatewayContext appends value to the "gateway_context" field.
-func (_u *PaymentUpdateOne) AppendGatewayContext(v jsontext.Value) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) AppendGatewayContext(v json.RawMessage) *PaymentUpdateOne {
 	_u.mutation.AppendGatewayContext(v)
 	return _u
 }
@@ -1191,13 +1191,13 @@ func (_u *PaymentUpdateOne) AddFee(v int64) *PaymentUpdateOne {
 }
 
 // SetPricingSnapshot sets the "pricing_snapshot" field.
-func (_u *PaymentUpdateOne) SetPricingSnapshot(v jsontext.Value) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) SetPricingSnapshot(v json.RawMessage) *PaymentUpdateOne {
 	_u.mutation.SetPricingSnapshot(v)
 	return _u
 }
 
 // AppendPricingSnapshot appends value to the "pricing_snapshot" field.
-func (_u *PaymentUpdateOne) AppendPricingSnapshot(v jsontext.Value) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) AppendPricingSnapshot(v json.RawMessage) *PaymentUpdateOne {
 	_u.mutation.AppendPricingSnapshot(v)
 	return _u
 }
@@ -1243,13 +1243,13 @@ func (_u *PaymentUpdateOne) ClearPaidAt() *PaymentUpdateOne {
 }
 
 // SetRaw sets the "raw" field.
-func (_u *PaymentUpdateOne) SetRaw(v jsontext.Value) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) SetRaw(v json.RawMessage) *PaymentUpdateOne {
 	_u.mutation.SetRaw(v)
 	return _u
 }
 
 // AppendRaw appends value to the "raw" field.
-func (_u *PaymentUpdateOne) AppendRaw(v jsontext.Value) *PaymentUpdateOne {
+func (_u *PaymentUpdateOne) AppendRaw(v json.RawMessage) *PaymentUpdateOne {
 	_u.mutation.AppendRaw(v)
 	return _u
 }

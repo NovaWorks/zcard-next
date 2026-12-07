@@ -20,6 +20,7 @@ import (
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 )
 
 type workspaceGateway struct {
@@ -94,24 +95,24 @@ func TestSocialWorkspaceGuestAndMemberBatchJourney(t *testing.T) {
 				ids = append(ids, quote.QuoteId)
 			}
 			req := &storefrontv1.SocialRetailBuyRequest{ProductId: p.ID, QuoteIds: ids, PageSlug: "workspace", RequestId: uuid.NewString(), GuestContact: "guest@example.test"}
-			bad := *req
+			bad := proto.Clone(req).(*storefrontv1.SocialRetailBuyRequest)
 			bad.QuoteIds = []string{ids[0], ids[0]}
 			bad.RequestId = uuid.NewString()
-			if _, e = store.Buy(ctx, &bad); e == nil || d.Client.Order.Query().CountX(ctx) != 0 {
+			if _, e = store.Buy(ctx, bad); e == nil || d.Client.Order.Query().CountX(ctx) != 0 {
 				t.Fatal("duplicate quote accepted", e)
 			}
 			if guest {
-				bad = *req
+				bad = proto.Clone(req).(*storefrontv1.SocialRetailBuyRequest)
 				bad.GuestContact = ""
-				if _, e = store.Buy(ctx, &bad); e == nil {
+				if _, e = store.Buy(ctx, bad); e == nil {
 					t.Fatal("guest recovery email missing")
 				}
 			}
 			expires := d.Client.SocialQuote.GetX(ctx, ids[1]).ExpiresAt
 			d.Client.SocialQuote.UpdateOneID(ids[1]).SetExpiresAt(0).ExecX(ctx)
-			expired := *req
+			expired := proto.Clone(req).(*storefrontv1.SocialRetailBuyRequest)
 			expired.RequestId = uuid.NewString()
-			if _, e = store.Buy(ctx, &expired); e == nil || d.Client.Order.Query().CountX(ctx) != 0 || d.Client.SocialQuote.GetX(ctx, ids[0]).ConsumedBy != "" {
+			if _, e = store.Buy(ctx, expired); e == nil || d.Client.Order.Query().CountX(ctx) != 0 || d.Client.SocialQuote.GetX(ctx, ids[0]).ConsumedBy != "" {
 				t.Fatal("batch was not atomic on expired quote", e)
 			}
 			d.Client.SocialQuote.UpdateOneID(ids[1]).SetExpiresAt(expires).ExecX(ctx)
@@ -123,9 +124,9 @@ func TestSocialWorkspaceGuestAndMemberBatchJourney(t *testing.T) {
 			if e != nil || again.OrderNo != result.OrderNo || again.OrderAccessToken != result.OrderAccessToken || d.Client.Order.Query().CountX(ctx) != 1 {
 				t.Fatal("response loss replay", again, e)
 			}
-			bad = *req
+			bad = proto.Clone(req).(*storefrontv1.SocialRetailBuyRequest)
 			bad.QuoteIds = []string{ids[1], ids[0]}
-			if _, e = store.Buy(ctx, &bad); e == nil {
+			if _, e = store.Buy(ctx, bad); e == nil {
 				t.Fatal("changed batch reused purchase ID")
 			}
 			detailSvc := order.NewStoreOrderService(uc, nil)

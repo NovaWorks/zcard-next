@@ -6,6 +6,7 @@ import (
 	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/paymentchannel"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/orderaccess"
+	"google.golang.org/protobuf/proto"
 	"testing"
 	"time"
 
@@ -115,9 +116,9 @@ func TestSocialGuestOnlinePaymentUsesOrderCredentialAndConfirmedFee(t *testing.T
 	d.Client.PaymentChannel.UpdateOneID(ch.ID).SetFee(30).SetFeeType(paymentchannel.FeeTypeFixed).SetFeeBearer(paymentchannel.FeeBearerUser).ExecX(ctx)
 	svc := NewStorePaymentService(r, d)
 	qr := &storefrontv1.PaymentQuoteRequest{OrderNo: no, Channel: "epay", OrderAccessToken: token}
-	noProof := *qr
+	noProof := proto.Clone(qr).(*storefrontv1.PaymentQuoteRequest)
 	noProof.OrderAccessToken = ""
-	if _, e = svc.QuotePayment(ctx, &noProof); e == nil {
+	if _, e = svc.QuotePayment(ctx, noProof); e == nil {
 		t.Fatal("guest payment quote missing credential")
 	}
 	quote, e := svc.QuotePayment(ctx, qr)
@@ -125,9 +126,9 @@ func TestSocialGuestOnlinePaymentUsesOrderCredentialAndConfirmedFee(t *testing.T
 		t.Fatal("online quote", quote, e)
 	}
 	req := &storefrontv1.CreatePaymentRequest{OrderNo: no, Channel: "epay", QuoteKey: quote.QuoteKey, OrderAccessToken: token}
-	wrong := *req
+	wrong := proto.Clone(req).(*storefrontv1.CreatePaymentRequest)
 	wrong.OrderAccessToken = "wrong"
-	if _, e = svc.CreatePayment(ctx, &wrong); e == nil {
+	if _, e = svc.CreatePayment(ctx, wrong); e == nil {
 		t.Fatal("guest payment accepted a foreign credential")
 	}
 	created, e := svc.CreatePayment(ctx, req)

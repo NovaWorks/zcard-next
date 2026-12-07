@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -64,7 +64,7 @@ func (_c *SettingCreate) SetKey(v string) *SettingCreate {
 }
 
 // SetValue sets the "value" field.
-func (_c *SettingCreate) SetValue(v jsontext.Value) *SettingCreate {
+func (_c *SettingCreate) SetValue(v json.RawMessage) *SettingCreate {
 	_c.mutation.SetValue(v)
 	return _c
 }
@@ -289,7 +289,7 @@ func (u *SettingUpsert) UpdateKey() *SettingUpsert {
 }
 
 // SetValue sets the "value" field.
-func (u *SettingUpsert) SetValue(v jsontext.Value) *SettingUpsert {
+func (u *SettingUpsert) SetValue(v json.RawMessage) *SettingUpsert {
 	u.Set(setting.FieldValue, v)
 	return u
 }
@@ -394,7 +394,7 @@ func (u *SettingUpsertOne) UpdateKey() *SettingUpsertOne {
 }
 
 // SetValue sets the "value" field.
-func (u *SettingUpsertOne) SetValue(v jsontext.Value) *SettingUpsertOne {
+func (u *SettingUpsertOne) SetValue(v json.RawMessage) *SettingUpsertOne {
 	return u.Update(func(s *SettingUpsert) {
 		s.SetValue(v)
 	})
@@ -667,7 +667,7 @@ func (u *SettingUpsertBulk) UpdateKey() *SettingUpsertBulk {
 }
 
 // SetValue sets the "value" field.
-func (u *SettingUpsertBulk) SetValue(v jsontext.Value) *SettingUpsertBulk {
+func (u *SettingUpsertBulk) SetValue(v json.RawMessage) *SettingUpsertBulk {
 	return u.Update(func(s *SettingUpsert) {
 		s.SetValue(v)
 	})

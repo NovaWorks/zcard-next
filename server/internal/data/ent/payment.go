@@ -4,7 +4,6 @@ package ent
 
 import (
 	"encoding/json"
-	"encoding/json/jsontext"
 	"fmt"
 	"strings"
 	"time"
@@ -43,7 +42,7 @@ type Payment struct {
 	// 支付尝试的稳定网关订单号；旧流水保持 NULL
 	GatewayOrderRef string `json:"gateway_order_ref,omitempty"`
 	// 非敏感网关请求快照、租约及收银台地址
-	GatewayContext jsontext.Value `json:"gateway_context,omitempty"`
+	GatewayContext json.RawMessage `json:"gateway_context,omitempty"`
 	// 网关单号（回调时回填）
 	ChannelOrderNo string `json:"channel_order_no,omitempty"`
 	// 应收（分，基础货币）
@@ -63,13 +62,13 @@ type Payment struct {
 	// 用户支付手续费（分）
 	Fee int64 `json:"fee,omitempty"`
 	// 支付本金、费率、承担方及方式快照；空为历史流水
-	PricingSnapshot jsontext.Value `json:"pricing_snapshot,omitempty"`
+	PricingSnapshot json.RawMessage `json:"pricing_snapshot,omitempty"`
 	// Status holds the value of the "status" field.
 	Status payment.Status `json:"status,omitempty"`
 	// PaidAt holds the value of the "paid_at" field.
 	PaidAt time.Time `json:"paid_at,omitempty"`
 	// 回调原文（审计；不含敏感凭据）
-	Raw jsontext.Value `json:"raw,omitempty"`
+	Raw json.RawMessage `json:"raw,omitempty"`
 	// 业务幂等键（写接口 Idempotency-Key 头）
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.

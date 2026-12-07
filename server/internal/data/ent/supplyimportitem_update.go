@@ -4,7 +4,7 @@ package ent
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -86,13 +86,13 @@ func (_u *SupplyImportItemUpdate) SetNillableName(v *string) *SupplyImportItemUp
 }
 
 // SetSnapshot sets the "snapshot" field.
-func (_u *SupplyImportItemUpdate) SetSnapshot(v jsontext.Value) *SupplyImportItemUpdate {
+func (_u *SupplyImportItemUpdate) SetSnapshot(v json.RawMessage) *SupplyImportItemUpdate {
 	_u.mutation.SetSnapshot(v)
 	return _u
 }
 
 // AppendSnapshot appends value to the "snapshot" field.
-func (_u *SupplyImportItemUpdate) AppendSnapshot(v jsontext.Value) *SupplyImportItemUpdate {
+func (_u *SupplyImportItemUpdate) AppendSnapshot(v json.RawMessage) *SupplyImportItemUpdate {
 	_u.mutation.AppendSnapshot(v)
 	return _u
 }
@@ -501,13 +501,13 @@ func (_u *SupplyImportItemUpdateOne) SetNillableName(v *string) *SupplyImportIte
 }
 
 // SetSnapshot sets the "snapshot" field.
-func (_u *SupplyImportItemUpdateOne) SetSnapshot(v jsontext.Value) *SupplyImportItemUpdateOne {
+func (_u *SupplyImportItemUpdateOne) SetSnapshot(v json.RawMessage) *SupplyImportItemUpdateOne {
 	_u.mutation.SetSnapshot(v)
 	return _u
 }
 
 // AppendSnapshot appends value to the "snapshot" field.
-func (_u *SupplyImportItemUpdateOne) AppendSnapshot(v jsontext.Value) *SupplyImportItemUpdateOne {
+func (_u *SupplyImportItemUpdateOne) AppendSnapshot(v json.RawMessage) *SupplyImportItemUpdateOne {
 	_u.mutation.AppendSnapshot(v)
 	return _u
 }
