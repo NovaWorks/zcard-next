@@ -34,7 +34,13 @@ PRIVATE_FILES = {
     "scripts/test_plugin_driver_integration.py",  # 计划 P6：从私有仓库运行
     "scripts/bench_plugin_driver.py",  # 计划 P6：从私有仓库运行
     "scripts/fixtures/mock_telegram.py",  # 商业插件的模拟服务器
+    # 商业插件的宿主侧单元测试（私有仓库保留）
+    "server/internal/platform/pluginruntime/routetest/telegram_support_test.go",
+    "server/internal/platform/pluginruntime/routetest/telegram_support_r27_test.go",
+    "server/internal/platform/pluginruntime/routetest/telegram_support_manifest_test.go",
 }
+# 注意：scripts/load_plugin_ui_polling.py 两仓同名不同内容——开源版用最小插件 plugin-poll，私有版压测客服插件。
+# 开源版合法，不能按路径禁止；该路径不得在两仓间按路径同步。
 
 # 任何 PEM 私钥都不得入库。
 PRIVATE_KEY = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----")
@@ -90,7 +96,11 @@ def self_test():
                  "examples/plugins/telegram-support/main.js", "examples/plugins/telegram-support/ui/chat.js",
                  "plugins", "plugins/README.md", "plugins/telegram-support/manifest.json", "plugins/x/ui/a/b.js",
                  "scripts/test_plugin_telegram_support.py", "scripts/test_plugin_telegram_support.cjs",
-                 "scripts/test_plugin_telegram_support.js", "scripts/fixtures/mock_telegram.py"):
+                 "scripts/test_plugin_telegram_support.js", "scripts/fixtures/mock_telegram.py",
+                 "plugins/telegram-support/ui/chat.js", "plugins/x/main.js",
+                 "server/internal/platform/pluginruntime/routetest/telegram_support_test.go",
+                 "server/internal/platform/pluginruntime/routetest/telegram_support_r27_test.go",
+                 "server/internal/platform/pluginruntime/routetest/telegram_support_manifest_test.go"):
         assert forbidden(name), name
     # 反例：开源示例与测试夹具、非顶层的 plugins 目录、商城自带的 Telegram 通知功能、名字相近的其他文件。
     for name in ("examples/plugins/sdk/ui-skeleton/manifest.json", "examples/plugins/inject-demo/main.js",
@@ -102,7 +112,12 @@ def self_test():
                  "admin/src/views/settings/components/telegram-settings.vue", "scripts/test_telegram_settings.cjs",
                  "scripts/test_member_telegram_ui.cjs", "scripts/test_ticket_telegram_ui.cjs",
                  "server/migrations/sqlite/20260924090000_telegram_delivery.sql", "docs/releases/v1.2.110-telegram.txt",
-                 "scripts/test_plugin_telegram_support/x.py", "scripts/fixtures/mock_telegram.pyc", "x/scripts/fixtures/mock_telegram.py"):
+                 "scripts/test_plugin_telegram_support/x.py", "scripts/fixtures/mock_telegram.pyc", "x/scripts/fixtures/mock_telegram.py",
+                 "examples/plugins/sdk/zcard-bridge.js", "examples/plugins/inject-demo/manifest.json",
+                 "docs/plugins/x.md", "server/plugins/x.go", "scripts/test_plugin_examples.cjs",
+                 "scripts/load_plugin_ui_polling.py",
+                 "server/internal/platform/pluginruntime/routetest/examples_test.go",
+                 "server/internal/platform/pluginruntime/routetest/bridge_test.go"):
         assert not forbidden(name), name
     # 私钥内容扫描：样本拼接生成，避免本脚本自身命中。
     begin, end = b"-----BEGIN ", b" PRIVATE KEY-----"
