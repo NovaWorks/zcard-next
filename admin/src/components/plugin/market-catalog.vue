@@ -118,6 +118,8 @@ const props = defineProps<{
   disabled: boolean;
   advanced?: boolean;
   accountId?: string;
+  // 市场标签当前是否可见（组件用 v-show 常驻，切到其他标签时仍挂载）。
+  active?: boolean;
 }>();
 const emit = defineEmits<{
   account: [];
@@ -356,11 +358,13 @@ function returnToPage() {
   )
     void refresh();
 }
-// 挂载时父页面若仍在加载（disabled），首次刷新会被跳过；解除后立即补拉一次目录。
+// 挂载时父页面若仍在加载（disabled），首次刷新会被跳过；市场标签可见且解除后补拉一次目录。
+// 只在市场标签可见时补拉：刷新期间 busy 会挡住其他标签里的本地上传与升级，
+// 市场离线时目录始终为空，否则父页面每次解除忙碌都会重拉一遍。
 watch(
-  () => props.disabled,
-  (disabled) => {
-    if (!disabled && !products.value && savedOrigin.value) void refresh();
+  () => !props.disabled && !!props.active,
+  (ready) => {
+    if (ready && !products.value && savedOrigin.value) void refresh();
   },
 );
 let refreshTimer: ReturnType<typeof setInterval> | undefined;

@@ -769,6 +769,7 @@ onBeforeUnmount(() => {
       :key="marketRevision"
       v-if="canManage"
       v-show="tab === 'market'"
+      :active="tab === 'market'"
       :advanced="advanced"
       :account-id="marketAccountId"
       @account="selectTab('account')"
