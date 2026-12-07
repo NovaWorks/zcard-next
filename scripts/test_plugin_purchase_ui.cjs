@@ -489,8 +489,10 @@ function fakePage(route) {
       await p.context().close();
       const list = await http(MARKET_API + '/acquisitions', { token });
       assert.equal(list.status, 403, `${who}：意向列表 ${list.text}`);
+      assert.equal(list.body?.reason, 'authz.PERMISSION_DENIED', `${who}：意向列表原因码 ${list.text}`);
       const create = await http(MARKET_API + '/acquisitions', { method: 'POST', token, body: { pluginId: PAID, version: '1.2.0', digest: '', approvedScopes: [], returnOrigin: base, kind: 'purchase' } });
       assert.equal(create.status, 403, `${who}：创建意向 ${create.text}`);
+      assert.equal(create.body?.reason, 'authz.PERMISSION_DENIED', `${who}：创建意向原因码 ${create.text}`);
       pass(`${who}：直接打开 ?tab=market 仍无“插件市场”标签头（0 个）、无购买按钮、不请求市场接口；真实实例意向列表与创建接口均 403（${list.body?.reason}）`);
     }
     const rootList = await http(MARKET_API + '/acquisitions', { token: rootToken });

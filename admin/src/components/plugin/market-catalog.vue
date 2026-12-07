@@ -100,11 +100,19 @@ function permanentlyLicensed(id: string) {
       l.expiresAt === 253402300799,
   );
 }
+// 目录刷新进行中点“详情”时先记下，刷新结束后补开一次（只记最后一个）。
+let pendingDetailId = "";
 async function showDetail(id: string) {
-  if (busy.value || props.disabled) return;
+  if (props.disabled) return;
+  if (busy.value) {
+    pendingDetailId = id;
+    return;
+  }
   running(true);
   const r = await fetchMarketProduct(id);
   running(false);
+  // 目录仍为空（如从“更新”标签直接跳详情）：补拉一次；仅由用户主动点详情触发，不会循环。
+  if (!products.value && props.active && savedOrigin.value) void refresh();
   if (!r.data) {
     failure.value = $t("plugin.marketOffline");
     return;
@@ -261,6 +269,9 @@ async function refresh() {
   } else syncedAt.value = Date.now();
   page.value = 1;
   busy.value = false;
+  const pending = pendingDetailId;
+  pendingDetailId = "";
+  if (pending) void showDetail(pending);
 }
 async function inspect(entry: MarketEntry) {
   if (busy.value || props.disabled) return;
