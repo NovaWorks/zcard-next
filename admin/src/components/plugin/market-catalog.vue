@@ -229,7 +229,9 @@ async function acquisitionEnabled() {
 }
 async function refresh() {
   if (busy.value || props.disabled) return;
-  running(true);
+  // 目录刷新是只读的，且会被挂载、补拉、定时与切回窗口自动触发：只置本组件忙状态，
+  // 不上报父页面，免得市场离线重试的几秒里挡住已安装标签的本地上传与升级。
+  busy.value = true;
   failure.value = "";
   clearPreview();
   searchedFilters.value = filterQuery();
@@ -258,7 +260,7 @@ async function refresh() {
     } else failure.value = $t("plugin.marketOffline");
   } else syncedAt.value = Date.now();
   page.value = 1;
-  running(false);
+  busy.value = false;
 }
 async function inspect(entry: MarketEntry) {
   if (busy.value || props.disabled) return;
