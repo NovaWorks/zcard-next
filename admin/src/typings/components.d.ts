@@ -13,6 +13,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AccountSecurity: typeof import('./../components/security/account-security.vue')['default']
+    AcquisitionProgress: typeof import('./../components/plugin/acquisition-progress.vue')['default']
     AppProvider: typeof import('./../components/common/app-provider.vue')['default']
     BetterScroll: typeof import('./../components/custom/better-scroll.vue')['default']
     ButtonIcon: typeof import('./../components/custom/button-icon.vue')['default']
@@ -38,7 +39,9 @@ declare module 'vue' {
     LookForward: typeof import('./../components/custom/look-forward.vue')['default']
     MarketAccount: typeof import('./../components/plugin/market-account.vue')['default']
     MarketAccountSession: typeof import('./../components/plugin/market-account-session.vue')['default']
+    MarketAcquisitions: typeof import('./../components/plugin/market-acquisitions.vue')['default']
     MarketCatalog: typeof import('./../components/plugin/market-catalog.vue')['default']
+    MarketPurchaseDialog: typeof import('./../components/plugin/market-purchase-dialog.vue')['default']
     MarketSettings: typeof import('./../components/plugin/market-settings.vue')['default']
     MarketUpdates: typeof import('./../components/plugin/market-updates.vue')['default']
     MdHtmlEditor: typeof import('./../components/common/md-html-editor/index.vue')['default']
@@ -131,6 +134,7 @@ declare module 'vue' {
 // For TSX support
 declare global {
   const AccountSecurity: typeof import('./../components/security/account-security.vue')['default']
+  const AcquisitionProgress: typeof import('./../components/plugin/acquisition-progress.vue')['default']
   const AppProvider: typeof import('./../components/common/app-provider.vue')['default']
   const BetterScroll: typeof import('./../components/custom/better-scroll.vue')['default']
   const ButtonIcon: typeof import('./../components/custom/button-icon.vue')['default']
@@ -156,7 +160,9 @@ declare global {
   const LookForward: typeof import('./../components/custom/look-forward.vue')['default']
   const MarketAccount: typeof import('./../components/plugin/market-account.vue')['default']
   const MarketAccountSession: typeof import('./../components/plugin/market-account-session.vue')['default']
+  const MarketAcquisitions: typeof import('./../components/plugin/market-acquisitions.vue')['default']
   const MarketCatalog: typeof import('./../components/plugin/market-catalog.vue')['default']
+  const MarketPurchaseDialog: typeof import('./../components/plugin/market-purchase-dialog.vue')['default']
   const MarketSettings: typeof import('./../components/plugin/market-settings.vue')['default']
   const MarketUpdates: typeof import('./../components/plugin/market-updates.vue')['default']
   const MdHtmlEditor: typeof import('./../components/common/md-html-editor/index.vue')['default']

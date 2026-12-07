@@ -46,18 +46,32 @@ import { scopeLines } from "@/components/plugin/scopes";
 defineOptions({ name: "PluginManagement" });
 const route = useRoute(),
   router = useRouter();
-const tab = computed(() =>
-  ["market", "installed", "account", "updates", "settings"].includes(
-    String(route.query.tab),
-  )
-    ? String(route.query.tab)
-    : // 没有插件管理权限的人（如客服）默认看已安装列表，插件页面入口在那里。
-      checkAuth("plugin:manage")
-      ? "market"
-      : "installed",
+const loading = ref(false),
+  busy = ref(false),
+  loadError = ref(false),
+  loaded = ref(false),
+  managementAllowed = ref(false);
+// 市场标签只给能管理插件的人：首次加载完成前按权限码预判，之后以 canManage 为准。
+const marketVisible = computed(
+  () =>
+    checkAuth("plugin:manage") &&
+    !loadError.value &&
+    (managementAllowed.value || !loaded.value),
 );
+const tab = computed(() => {
+  const requested = String(route.query.tab);
+  if (
+    ["installed", "account", "updates", "settings"].includes(requested) ||
+    (requested === "market" && marketVisible.value)
+  )
+    return requested;
+  // 没有插件管理权限的人（如运营、客服）默认看已安装列表，插件页面入口在那里。
+  return marketVisible.value ? "market" : "installed";
+});
 function tabKey(event: KeyboardEvent, value: string) {
-  const tabs = ["market", "installed", "account", "updates", "settings"];
+  const tabs = ["market", "installed", "account", "updates", "settings"].filter(
+    (name) => name !== "market" || marketVisible.value,
+  );
   let next = value;
   if (event.key === "ArrowRight")
     next = tabs[(tabs.indexOf(value) + 1) % tabs.length];
@@ -82,10 +96,6 @@ const driverImpactView = ref<{ id: string; reason: string; data: PluginDriverImp
 // 每个插件的渠道影响范围（接口不读安装包，对非驱动返回空列表），包缺失时也能取到。
 const driverImpacts = ref<Record<string, PluginDriverImpact>>({});
 const impacts = ref<Record<string, PluginImpact>>({});
-const loading = ref(false),
-  busy = ref(false),
-  loadError = ref(false),
-  managementAllowed = ref(false);
 const marketBusy = ref(false);
 const licenseBusy = ref(false);
 const accountBusy = ref(false);
@@ -259,6 +269,7 @@ async function refresh() {
     plugins.value = result.data.plugins || [];
     managementAllowed.value = result.data.instance_management_allowed;
     loadError.value = false;
+    loaded.value = true;
     loadSettingsFlags();
     await Promise.all([loadPluginPages(), loadInjectEligibility()]);
     impacts.value = {};
@@ -648,6 +659,7 @@ onBeforeUnmount(() => {
         @update:value="selectTab"
       >
         <NTab
+          v-if="marketVisible"
           name="market"
           id="plugin-tab-market"
           role="tab"
@@ -764,6 +776,7 @@ onBeforeUnmount(() => {
       :disabled="busy || loading || !!pending || licenseBusy || accountBusy"
       @busy="(value) => (marketBusy = value)"
       @pending="persistPending"
+      @installed="refresh"
       @done="
         async (result) => {
           if (result) resultMessage(result);

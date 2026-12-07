@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { formatMarketCents } from "@/utils/money";
 import { $t } from "@/locales";
 import { scopeLines } from "@/components/plugin/scopes";
 import ScopeWarnings from "@/components/plugin/scope-warnings.vue";
+import MarketPurchaseDialog, {
+  type PurchaseRequest,
+} from "@/components/plugin/market-purchase-dialog.vue";
+import MarketAcquisitions from "@/components/plugin/market-acquisitions.vue";
 import {
   fetchMarketConfig,
   fetchPluginEntitlements,
@@ -19,6 +23,9 @@ import {
   type PluginPackage,
   type PluginStatus,
   type PluginOperation,
+  type AcquisitionCreated,
+  type AcquisitionKind,
+  type PluginAcquisition,
 } from "@/service/api/plugin";
 import {
   fetchMarketProducts,
@@ -60,6 +67,9 @@ function billing(product: MarketProduct) {
   if (product.billingMode === "free") return $t("plugin.freePlugins");
   const seconds = product.price?.durationSeconds;
   if (!seconds) return $t("plugin.paidPlugins");
+  return duration(seconds);
+}
+function duration(seconds: number) {
   if (seconds % 86400 === 0) return `${seconds / 86400} ${$t("plugin.days")}`;
   if (seconds % 3600 === 0) return `${seconds / 3600} ${$t("plugin.hours")}`;
   if (seconds % 60 === 0) return `${seconds / 60} ${$t("plugin.minutes")}`;
@@ -90,13 +100,6 @@ function permanentlyLicensed(id: string) {
       l.expiresAt === 253402300799,
   );
 }
-function purchaseURL(id: string) {
-  const q = new URLSearchParams({
-    plugin: id,
-    instance: binding.value?.instanceId || licenses.value?.instanceId || "",
-  });
-  return savedOrigin.value + "/shop?" + q.toString();
-}
 async function showDetail(id: string) {
   if (busy.value || props.disabled) return;
   running(true);
@@ -121,6 +124,7 @@ const emit = defineEmits<{
   pending: [id: string];
   done: [operation: PluginOperation | undefined];
   busy: [value: boolean];
+  installed: [];
 }>();
 const savedOrigin = ref(""),
   busy = ref(false),
@@ -150,6 +154,77 @@ function clearPreview() {
   approved.value = false;
   paidApproved.value = false;
 }
+// 本实例对该插件的购买状态，来自已同步的签名许可。
+type LicenseState = "none" | "owned" | "renewable" | "expired";
+function licenseState(id: string): LicenseState {
+  const rows = licenses.value?.licenses?.filter((l) => l.pluginId === id) || [];
+  if (rows.some((l) => l.status === "active"))
+    return permanentlyLicensed(id) ? "owned" : "renewable";
+  if (rows.some((l) => l.status === "entitlement_expired")) return "expired";
+  return "none";
+}
+const licenseStateText: Record<LicenseState, App.I18n.I18nKey> = {
+  none: "plugin.acqStateNone",
+  owned: "plugin.acqStateOwned",
+  renewable: "plugin.acqStateRenewable",
+  expired: "plugin.acqStateExpired",
+};
+// 卡片上的权限提示取已验签目录里该商品最新版本的清单（未绑定时只有免费条目）。
+const signed = ref<MarketCatalog>();
+function signedScopes(product: MarketProduct) {
+  const version = product.versions[0]?.version;
+  return signed.value?.catalog.entries.find(
+    (e) =>
+      e.descriptor.pluginId === product.pluginId &&
+      e.descriptor.version === version,
+  )?.manifest.scopes;
+}
+// 后台内购买：确认对话框 → 获取意向 → 结账小窗与进度（见 market-acquisitions.vue）。
+const purchase = ref<PurchaseRequest>();
+const acquisitions = ref<InstanceType<typeof MarketAcquisitions>>();
+const bound = computed(() => binding.value?.state === "bound");
+function startPurchase(
+  product: MarketProduct,
+  version: string,
+  type: AcquisitionKind,
+) {
+  if (busy.value || props.disabled || !version) return;
+  detail.value = undefined;
+  const period =
+    type === "trial"
+      ? duration(product.price?.trialSeconds || 0)
+      : billing(product);
+  purchase.value = { product, version, kind: type, period };
+}
+function started(created: AcquisitionCreated, popup: Window | null) {
+  purchase.value = undefined;
+  acquisitions.value?.track(created, popup);
+}
+async function reconfirm(a: PluginAcquisition) {
+  if (busy.value || props.disabled) return;
+  running(true);
+  const r = await fetchMarketProduct(a.pluginId);
+  running(false);
+  if (!r.data) {
+    failure.value = $t("plugin.marketOffline");
+    return;
+  }
+  // 仅绑定意向绑定后（scopes_unconfirmed）：此时已绑定，按锁定版本与原类型重新打开确认对话框，
+  // 权限取自签名目录、勾选授予后打开第二个小窗付款（若恰好已有许可则走已拥有路径）。
+  // 其他原因可改用新版本重新确认。
+  if (a.reason === "scopes_unconfirmed")
+    startPurchase(r.data, a.version, a.kind);
+  else startPurchase(r.data, a.newerVersion || a.version, a.kind);
+}
+async function acquisitionEnabled() {
+  const [rights, site] = await Promise.all([
+    fetchPluginEntitlements(),
+    fetchMarketBinding(),
+  ]);
+  if (rights.data) licenses.value = rights.data;
+  if (site.data) binding.value = site.data;
+  emit("installed");
+}
 async function refresh() {
   if (busy.value || props.disabled) return;
   running(true);
@@ -161,12 +236,14 @@ async function refresh() {
     fetchMarketFacets(),
   ]);
   if (f.data) facets.value = f.data;
-  const [rights, site] = await Promise.all([
+  const [rights, site, signedCatalog] = await Promise.all([
     fetchPluginEntitlements(),
     fetchMarketBinding(),
+    fetchMarketCatalog(),
   ]);
   licenses.value = rights.data || undefined;
   binding.value = site.data || undefined;
+  signed.value = signedCatalog.data || undefined;
   products.value = r.data || undefined;
   catalog.value = undefined;
   if (r.error || !r.data) {
@@ -279,6 +356,13 @@ function returnToPage() {
   )
     void refresh();
 }
+// 挂载时父页面若仍在加载（disabled），首次刷新会被跳过；解除后立即补拉一次目录。
+watch(
+  () => props.disabled,
+  (disabled) => {
+    if (!disabled && !products.value && savedOrigin.value) void refresh();
+  },
+);
 let refreshTimer: ReturnType<typeof setInterval> | undefined;
 onUnmounted(() => {
   clearInterval(refreshTimer);
@@ -302,6 +386,12 @@ defineExpose({ showDetail, refresh });
     <NAlert v-if="!busy && !savedOrigin" type="info" class="mt-12px">{{
       $t("plugin.marketUnconfigured")
     }}</NAlert>
+    <MarketAcquisitions
+      v-if="savedOrigin"
+      ref="acquisitions"
+      @enabled="acquisitionEnabled"
+      @reconfirm="reconfirm"
+    />
 
     <div class="catalog-toolbar">
       <div class="price-filters" :aria-label="$t('plugin.priceFilter')">
@@ -491,11 +581,26 @@ defineExpose({ showDetail, refresh });
             :bordered="false"
             >{{ $t("plugin.licenseValid") }}</NTag
           ><NTag
+            v-if="product.billingMode !== 'free'"
+            size="small"
+            :type="
+              licenseState(product.pluginId) === 'expired'
+                ? 'warning'
+                : licenseState(product.pluginId) === 'none'
+                  ? 'default'
+                  : 'success'
+            "
+            :bordered="false"
+            >{{ $t(licenseStateText[licenseState(product.pluginId)]) }}</NTag
+          ><NTag
             v-if="!product.sellable && product.billingMode !== 'free'"
             size="small"
             :bordered="false"
             >{{ $t("plugin.marketUnavailable") }}</NTag
           >
+        </div>
+        <div class="product-scopes">
+          <ScopeWarnings :scopes="signedScopes(product)" />
         </div>
         <div class="product-actions">
           <NButton
@@ -654,33 +759,47 @@ defineExpose({ showDetail, refresh });
             type="warning"
             >{{ $t("plugin.accountMismatch") }}</NAlert
           >
+          <p v-if="!bound">{{ $t("plugin.acqUnboundHint") }}</p>
+          <NSpace
+            v-if="detail.sellable && licenseState(detail.pluginId) !== 'owned'"
+            class="mt-12px"
+          >
+            <NButton
+              type="primary"
+              :disabled="busy || disabled || !selectedVersion"
+              @click="
+                startPurchase(
+                  detail,
+                  selectedVersion,
+                  licenseState(detail.pluginId) === 'none'
+                    ? 'purchase'
+                    : 'renew',
+                )
+              "
+              >{{
+                licenseState(detail.pluginId) === "none"
+                  ? $t("plugin.acqPurchase")
+                  : $t("plugin.acqRenew")
+              }}</NButton
+            >
+            <NButton
+              v-if="
+                (detail.price?.trialSeconds || 0) > 0 &&
+                licenseState(detail.pluginId) === 'none'
+              "
+              :disabled="busy || disabled || !selectedVersion"
+              @click="startPurchase(detail, selectedVersion, 'trial')"
+              >{{ $t("plugin.acqTrial") }}</NButton
+            >
+          </NSpace>
           <NButton
-            v-if="!accountId || binding?.state !== 'bound'"
-            type="primary"
+            v-if="!bound"
+            class="mt-12px"
             @click="
               detail = undefined;
               emit('account');
             "
             >{{ $t("plugin.accountSetup") }}</NButton
-          >
-          <a
-            v-else-if="
-              detail.sellable &&
-              accountId === binding?.accountId &&
-              !(
-                detail.billingMode === 'perpetual' &&
-                permanentlyLicensed(detail.pluginId)
-              )
-            "
-            :href="purchaseURL(detail.pluginId)"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-primary"
-            >{{
-              licensed(detail.pluginId) && detail.billingMode !== "perpetual"
-                ? $t("plugin.licenseRenew")
-                : $t("plugin.purchase")
-            }}</a
           >
           <NButton
             v-if="
@@ -704,15 +823,33 @@ defineExpose({ showDetail, refresh });
           "
           class="mt-16px"
         >
-          <NButton
-            type="primary"
-            :disabled="busy || disabled || !selectedVersion"
-            @click="inspectProduct(detail, selectedVersion)"
-            >{{ $t("plugin.marketPreview") }}</NButton
-          >
+          <NSpace>
+            <NButton
+              type="primary"
+              :disabled="busy || disabled || !selectedVersion"
+              @click="startPurchase(detail, selectedVersion, 'purchase')"
+              >{{ $t("plugin.acqInstall") }}</NButton
+            >
+            <NButton
+              :disabled="busy || disabled || !selectedVersion"
+              @click="inspectProduct(detail, selectedVersion)"
+              >{{ $t("plugin.marketPreview") }}</NButton
+            >
+          </NSpace>
         </div>
       </template>
     </NModal>
+    <MarketPurchaseDialog
+      :request="purchase"
+      :bound="bound"
+      :disabled="disabled"
+      @started="started"
+      @close="purchase = undefined"
+      @account="
+        purchase = undefined;
+        emit('account');
+      "
+    />
     <NModal
       :show="!!preview"
       preset="card"
@@ -936,6 +1073,9 @@ defineExpose({ showDetail, refresh });
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+  padding: 0 20px;
+}
+.product-scopes {
   padding: 0 20px;
 }
 .product-actions {

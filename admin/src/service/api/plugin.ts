@@ -415,3 +415,96 @@ export const pluginUIPath = (p: PluginUIPlugin, entry: string) =>
 // 插件后台接口地址。调用不走共用的 request（见 components/plugin/route-call.ts）。
 export const adminPluginRoutePath = (id: string, route: string) =>
   `${root}/plugins/${segment(id)}/routes/${segment(route)}`;
+
+// ── 后台内购买：获取意向（服务端 acquisition.go；要求主站超管 + plugin:manage） ──
+
+export type AcquisitionKind = "purchase" | "renew" | "trial";
+export type AcquisitionPhase =
+  | "awaiting_payment"
+  | "installing"
+  | "enabled"
+  | "needs_confirmation"
+  | "failed"
+  | "expired";
+// 进度对象只来自服务端；阶段只看这里，小窗消息不改变阶段。
+export interface PluginAcquisition {
+  id: string;
+  kind: AcquisitionKind;
+  pluginId: string;
+  version: string;
+  digest: string;
+  approvedScopes: string[];
+  free: boolean;
+  priceRevision?: string;
+  phase: AcquisitionPhase;
+  reason?: string;
+  newerVersion?: string;
+  // 仅绑定意向（未绑定时发起，裁定 R29）绑定后解析出的该版本权限，只作展示。
+  requiredScopes?: string[];
+  // 仅绑定意向：小窗只登录与绑定，绑定后停在 scopes_unconfirmed，永不付款或安装。
+  bindOnly?: boolean;
+  orderIds?: string[];
+  createdAt: number;
+  expiresAt: number;
+  updatedAt: number;
+  bindingState?: string;
+  accountName?: string;
+}
+// 未绑定实例的付费购买或试用不带摘要、权限与价格修订（digest 为空串、approvedScopes 为空）：
+// 服务端返回“仅绑定”结账地址（bind=1），绑定后只解析权限并停在待确认（scopes_unconfirmed），
+// 管理员确认后另建带摘要与权限的意向付款（裁定 R29）。
+export interface AcquisitionRequest {
+  pluginId: string;
+  version: string;
+  digest: string;
+  approvedScopes: string[];
+  priceRevision?: string;
+  returnOrigin: string;
+  kind: AcquisitionKind;
+}
+// checkoutUrl 可能带配对码片段：只交给小窗，不写日志、不存储。
+export interface AcquisitionCreated {
+  acquisition: PluginAcquisition;
+  checkoutUrl?: string;
+  nonce?: string;
+  owned?: boolean;
+}
+const acquisitionRoot = `${marketRoot}/acquisitions`;
+// 创建、查进度、重试都会在服务端推进一次（最长约 2 分钟），超时放宽。
+const acquisitionTimeout = 130000;
+export const createAcquisition = (data: AcquisitionRequest) =>
+  request<AcquisitionCreated>({
+    url: acquisitionRoot,
+    method: "post",
+    data,
+    timeout: acquisitionTimeout,
+    silentError: true,
+  });
+export const fetchAcquisitions = () =>
+  request<{ items: PluginAcquisition[] }>({
+    url: acquisitionRoot,
+    silentError: true,
+  });
+export const fetchAcquisition = (id: string) =>
+  request<PluginAcquisition>({
+    url: `${acquisitionRoot}/${segment(id)}`,
+    timeout: acquisitionTimeout,
+    silentError: true,
+  });
+export const retryAcquisition = (id: string, orderId?: string) =>
+  request<PluginAcquisition>({
+    url: `${acquisitionRoot}/${segment(id)}/retry`,
+    method: "post",
+    data: orderId ? { orderId } : {},
+    timeout: acquisitionTimeout,
+    silentError: true,
+  });
+/** 结账小窗关闭后核对一次：等待付款时服务端越过同步节流，不重置失败或待确认的意向。 */
+export const checkAcquisitionAfterPopup = (id: string) =>
+  request<PluginAcquisition>({
+    url: `${acquisitionRoot}/${segment(id)}/retry`,
+    method: "post",
+    data: { popupClosed: true },
+    timeout: acquisitionTimeout,
+    silentError: true,
+  });
