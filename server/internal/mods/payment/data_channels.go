@@ -679,7 +679,8 @@ func (r *PaymentRepoImpl) CreateRechargePayment(ctx context.Context, rechargeOrd
 		return nil, fmt.Errorf("payment.CHANNEL_CONFIG_INVALID: %w", err)
 	}
 	snap := price.Charge
-	// 回跳/回调绝对化（同订单支付口径）：return 回充值 tab——曾不传，
+	// 回跳/回调绝对化（同订单支付口径）：return 回充值 tab（调用方可经
+	// port.WithRechargeReturnPath 指定同站相对路径）——曾不传，
 	// 网关回跳空地址即 404；notify 走 site/url 或请求 Host
 	info, err := r.dispatchPayment(ctx, p, provider, port.CreatePaymentRequest{
 		OrderNo: p.GatewayOrderRef, GatewayOrderRef: p.GatewayOrderRef,
@@ -687,7 +688,7 @@ func (r *PaymentRepoImpl) CreateRechargePayment(ctx context.Context, rechargeOrd
 		Amount:       money.Cents(p.Amount),
 		Subject:      "余额充值",
 		ChargedUnits: snap.Units, ChargedCurrency: snap.Currency,
-		ReturnURL:     absolutePayURL(ctx, "/member?tab=recharge"),
+		ReturnURL:     absolutePayURL(ctx, port.RechargeReturnPath(ctx)),
 		NotifyBaseURL: absolutePayURL(ctx, r.callbackURLFor(ctx, ch)),
 		Config:        cfg,
 		MethodCode:    methodCode, MethodParams: methodParams,

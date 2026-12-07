@@ -60,6 +60,22 @@ type statusError struct{ code int }
 
 func (e statusError) Error() string { return fmt.Sprintf("market returned HTTP %d", e.code) }
 
+// transientError 标记网络层失败（请求未完成、读响应中断），可以稍后重试。
+type transientError string
+
+func (e transientError) Error() string { return string(e) }
+
+// Transient 判断失败是否值得稍后重试：只有网络错误、读响应中断与 5xx、408、429。
+// 摘要或大小不符、工件路径非法、超过大小上限与其他状态码（401/403/404 等）都是永久失败。
+func Transient(e error) bool {
+	var s statusError
+	if errors.As(e, &s) {
+		return s.code >= 500 || s.code == http.StatusRequestTimeout || s.code == http.StatusTooManyRequests
+	}
+	var t transientError
+	return errors.As(e, &t)
+}
+
 func isNotFound(e error) bool {
 	var s statusError
 	return errors.As(e, &s) && s.code == http.StatusNotFound
@@ -99,7 +115,7 @@ func (c *Client) get(ctx context.Context, path string, limit int64) ([]byte, err
 	}
 	resp, e := c.http.Do(req)
 	if e != nil {
-		return nil, fmt.Errorf("market request failed")
+		return nil, transientError("market request failed")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -107,7 +123,7 @@ func (c *Client) get(ctx context.Context, path string, limit int64) ([]byte, err
 	}
 	raw, e := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if e != nil {
-		return nil, fmt.Errorf("market download interrupted")
+		return nil, transientError("market download interrupted")
 	}
 	if int64(len(raw)) > limit {
 		return nil, fmt.Errorf("market response size limit")

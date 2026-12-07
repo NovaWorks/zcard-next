@@ -129,7 +129,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			amount = ro.Amount
 			scope = scene
 			a.Subject = "余额充值"
-			a.ReturnURL = absolutePayURL(ctx, "/member?tab=recharge")
+			a.ReturnURL = absolutePayURL(ctx, port.RechargeReturnPath(ctx))
 			if ch.Driver == "upay" && ro.Target == rechargeorder.TargetSupply {
 				a.ReturnURL = absolutePayURL(ctx, "/member?tab=supplier")
 			}

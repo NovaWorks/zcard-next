@@ -390,6 +390,9 @@ func (m *Manager) startEntitlementSync(initial, interval time.Duration) func() {
 				if e == nil && (view.State == "bound" || view.State == "rotating") {
 					_, _ = m.bindingOperation(child, bindingAction{Action: "sync"}, LocalActor())
 				}
+				if m.acquisitionWorker != nil {
+					m.acquisitionWorker(child)
+				}
 				stop()
 				if view.State == "rotating" {
 					timer.Reset(min(30*time.Second, interval))

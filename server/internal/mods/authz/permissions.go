@@ -44,6 +44,11 @@ func init() {
 		Perm{Code: "plugin:manage", Desc: "插件市场：检查更新", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/GetMarketUpdates", Method: "GET", Path: "/api/v1/admin/plugins/market/updates"},
 		Perm{Code: "plugin:manage", Desc: "插件市场：InspectMarketPlugin", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/InspectMarketPlugin", Method: "POST", Path: "/api/v1/admin/plugins/market/inspect"},
 		Perm{Code: "plugin:manage", Desc: "插件市场：InstallMarketPlugin", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/InstallMarketPlugin", Method: "POST", Path: "/api/v1/admin/plugins/market/install"},
+		// 后台内购买：获取意向（创建、列表、进度、重试），处理器另要求主站超管。
+		Perm{Code: "plugin:manage", Desc: "插件市场：创建获取意向", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/CreateMarketAcquisition", Method: "POST", Path: "/api/v1/admin/plugins/market/acquisitions"},
+		Perm{Code: "plugin:manage", Desc: "插件市场：获取意向列表", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/ListMarketAcquisitions", Method: "GET", Path: "/api/v1/admin/plugins/market/acquisitions"},
+		Perm{Code: "plugin:manage", Desc: "插件市场：获取意向进度", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/GetMarketAcquisition", Method: "GET", Path: "/api/v1/admin/plugins/market/acquisitions/{id}"},
+		Perm{Code: "plugin:manage", Desc: "插件市场：重试获取意向", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/RetryMarketAcquisition", Method: "POST", Path: "/api/v1/admin/plugins/market/acquisitions/{id}/retry"},
 		Perm{Code: "plugin:manage", Desc: "插件管理：ImportPlugin", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/ImportPlugin", Method: "POST", Path: "/api/v1/admin/plugins/import"},
 		Perm{Code: "plugin:manage", Desc: "插件管理：InspectPlugin", Domain: "plugin", AdminOnly: true, Op: "zcard.api.admin.v1.AdminPluginService/InspectPlugin", Method: "POST", Path: "/api/v1/admin/plugins/inspect"},
 		Perm{Code: "plugin:read", Desc: "插件管理：ListContributions", Domain: "plugin", AdminOnly: false, Op: "zcard.api.admin.v1.AdminPluginService/ListContributions", Method: "GET", Path: "/api/v1/admin/plugins/contributions"},

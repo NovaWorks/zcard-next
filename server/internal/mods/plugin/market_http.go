@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -166,6 +167,63 @@ func (s *AdminPluginService) RegisterMarket(srv *khttp.Server) {
 			return c.Result(200, out)
 		})
 	}
+	s.registerAcquisitions(srv)
+}
+
+// registerAcquisitions 注册获取意向接口（创建、列表、进度、重试）：主站超管且有 plugin:manage，授权先于读取请求体。
+func (s *AdminPluginService) registerAcquisitions(srv *khttp.Server) {
+	for _, spec := range []struct{ method, path, op string }{{"POST", "", "CreateMarketAcquisition"}, {"GET", "", "ListMarketAcquisitions"}, {"GET", "/{id}", "GetMarketAcquisition"}, {"POST", "/{id}/retry", "RetryMarketAcquisition"}} {
+		route := spec
+		srv.Route("/").Handle(route.method, marketPrefix+"/acquisitions"+route.path, func(c khttp.Context) error {
+			khttp.SetOperation(c, "/zcard.api.admin.v1.AdminPluginService/"+route.op)
+			out, e := c.Middleware(func(ctx context.Context, _ any) (any, error) {
+				actor, e := s.authorize(ctx, "plugin:manage", true, false)
+				if e != nil {
+					return nil, e
+				}
+				ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+				defer cancel()
+				decode := func(out any, optional bool) error {
+					raw, err := io.ReadAll(io.LimitReader(c.Request().Body, (64<<10)+1))
+					if err != nil || len(raw) > 64<<10 {
+						return errors.BadRequest("plugin.INVALID_ACQUISITION", "请求格式不正确")
+					}
+					if optional && len(raw) == 0 {
+						return nil
+					}
+					decoder := json.NewDecoder(bytes.NewReader(raw))
+					decoder.DisallowUnknownFields()
+					if decoder.Decode(out) != nil {
+						return errors.BadRequest("plugin.INVALID_ACQUISITION", "请求格式不正确")
+					}
+					return nil
+				}
+				switch route.op {
+				case "CreateMarketAcquisition":
+					var in acquisitionRequest
+					if e = decode(&in, false); e != nil {
+						return nil, e
+					}
+					return s.createAcquisition(ctx, in, actor)
+				case "ListMarketAcquisitions":
+					items, e := s.listAcquisitions(ctx)
+					return map[string]any{"items": items}, e
+				case "GetMarketAcquisition":
+					return s.acquisitionProgress(ctx, c.Vars().Get("id"))
+				default:
+					var in acquisitionRetry
+					if e = decode(&in, true); e != nil {
+						return nil, e
+					}
+					return s.retryAcquisition(ctx, c.Vars().Get("id"), in, actor)
+				}
+			})(c, nil)
+			if e != nil {
+				return e
+			}
+			return c.Result(200, out)
+		})
+	}
 }
 func (s *AdminPluginService) marketInstall(ctx context.Context, body io.Reader, origin string, inspect bool) (any, error) {
 	var in marketSelection
@@ -188,104 +246,125 @@ func (s *AdminPluginService) marketInstall(ctx context.Context, body io.Reader, 
 	if command.Action != "import" && command.Action != "upgrade" {
 		return nil, errors.BadRequest("plugin.INVALID_COMMAND", "市场仅支持安装和升级")
 	}
+	op, preview, e := s.installFromMarket(ctx, origin, in.Version, command, inspect)
+	if e != nil {
+		return nil, e
+	}
+	if inspect {
+		return preview, nil
+	}
+	return s.operationPB(ctx, op), nil
+}
+
+// installFromMarket 从已验签的目录下载命令锁定的版本（插件、版本、摘要三者精确匹配）并安装；
+// inspect 为真时只暂存并返回预览。后台“安装”按钮与获取意向的流水线共用这一段（DRY）。
+// 调用方已完成授权与 validateCommand；返回的错误已转换为接口错误。
+func (s *AdminPluginService) installFromMarket(ctx context.Context, origin, version string, command Command, inspect bool) (Operation, *adminv1.PluginPackageReply, error) {
 	if !inspect {
 		if _, found, e := s.manager.repo.completedMarketOperation(ctx, command); e != nil {
-			return nil, apiError(e)
+			return Operation{}, nil, apiError(e)
 		} else if found {
 			v, e := s.manager.Operate(ctx, command)
 			if e != nil {
-				return nil, apiError(e)
+				return v, nil, apiError(e)
 			}
-			return s.operationPB(ctx, v), nil
+			return v, nil, nil
 		}
 	}
 	env, e := s.catalog(ctx, origin)
 	if e != nil {
-		return nil, errors.New(503, "plugin.MARKET_UNAVAILABLE", "目录不可用或校验失败")
+		return Operation{}, nil, errors.New(503, "plugin.MARKET_UNAVAILABLE", "目录不可用或校验失败")
 	}
 	var selected *mc.Entry
 	for _, entry := range env.Catalog.Entries {
-		if entry.Descriptor.PluginID == command.PluginID && entry.Descriptor.Version == in.Version && entry.Descriptor.ArchiveSHA256 == command.TargetDigest {
+		if entry.Descriptor.PluginID == command.PluginID && entry.Descriptor.Version == version && entry.Descriptor.ArchiveSHA256 == command.TargetDigest {
 			selected = &entry
 			break
 		}
 	}
 	if selected == nil {
-		return nil, errors.New(409, "plugin.MARKET_VERSION_WITHDRAWN", "版本已撤回或目录已更新，请刷新")
+		return Operation{}, nil, errors.New(409, "plugin.MARKET_VERSION_WITHDRAWN", "版本已撤回或目录已更新，请刷新")
 	}
 	if command.Action == "upgrade" {
 		state, e := s.manager.Status(ctx, command.PluginID)
 		if e != nil {
-			return nil, apiError(e)
+			return Operation{}, nil, apiError(e)
 		}
 		if state.DesiredDigest != "" && state.DesiredDigest != command.TargetDigest {
 			previous, r, e := s.manager.packages.Open(ctx, state.DesiredDigest)
 			if e != nil {
-				return nil, apiError(e)
+				return Operation{}, nil, apiError(e)
 			}
 			r.Close()
 			if semver.Compare("v"+selected.Descriptor.Version, "v"+previous.Manifest.Version) <= 0 {
-				return nil, errors.New(409, "plugin.MARKET_DOWNGRADE", "市场升级必须选择更高版本；主动回滚请使用已验证的本地回滚流程")
+				return Operation{}, nil, errors.New(409, "plugin.MARKET_DOWNGRADE", "市场升级必须选择更高版本；主动回滚请使用已验证的本地回滚流程")
 			}
 		}
 	}
 	client, e := s.marketClient(origin)
 	if e != nil {
-		return nil, e
+		return Operation{}, nil, e
 	}
 	defer client.Close()
 	if env.Catalog.APIVersion == "2" || env.Catalog.APIVersion == "4" {
 		token, e := s.manager.marketCredential(ctx, origin)
 		if e != nil || token == "" {
-			return nil, errors.BadRequest("plugin.BINDING_REQUIRED", "请先恢复市场绑定")
+			return Operation{}, nil, errors.BadRequest("plugin.BINDING_REQUIRED", "请先恢复市场绑定")
 		}
 		client.WithCredential(token)
 	}
 	archive, e := client.Download(ctx, *selected)
 	if e != nil {
-		return nil, errors.New(503, "plugin.MARKET_DOWNLOAD_FAILED", "工件下载中断或校验失败，请重试")
+		if marketclient.Transient(e) {
+			return Operation{}, nil, errors.New(503, "plugin.MARKET_DOWNLOAD_FAILED", "工件下载中断或市场暂时不可用，请稍后重试")
+		}
+		// 摘要或大小不符、路径非法、超过大小上限、市场拒绝下载（401/403/404 等）：重试不会变好。
+		return Operation{}, nil, errors.New(502, "plugin.MARKET_ARTIFACT_INVALID", "市场拒绝下载或工件校验失败，请检查市场绑定或联系市场运营方")
 	}
 	descriptor, _ := json.Marshal(selected.Descriptor)
-	req := &adminv1.ImportPluginRequest{Command: cmd, DescriptorJson: descriptor, Signature: selected.Signature, Archive: archive}
-	preview, e := s.InspectPlugin(ctx, req)
+	preview, e := s.stagePackage(ctx, command, descriptor, selected.Signature, archive)
 	if e != nil {
-		return nil, e
+		return Operation{}, nil, e
 	}
 	// The ZIP manifest is independently signed; reject any catalog metadata mismatch.
 	artifact, reader, e := s.manager.packages.Open(ctx, command.TargetDigest)
 	if e != nil {
-		return nil, apiError(e)
+		return Operation{}, nil, apiError(e)
 	}
 	reader.Close()
 	actual, _ := json.Marshal(artifact.Manifest)
 	advertised, _ := json.Marshal(selected.Manifest)
 	if string(actual) != string(advertised) {
-		return nil, errors.New(409, "plugin.MARKET_MANIFEST_MISMATCH", "目录与工件声明不一致")
+		return Operation{}, nil, errors.New(409, "plugin.MARKET_MANIFEST_MISMATCH", "目录与工件声明不一致")
 	}
 	if inspect {
-		return preview, nil
+		return Operation{}, preview, nil
 	}
 	// Refresh after download so withdrawn versions cannot be installed using an old UI.
 	fresh, e := s.catalog(ctx, origin)
 	if e != nil {
-		return nil, errors.New(503, "plugin.MARKET_UNAVAILABLE", "安装前目录复核失败")
+		return Operation{}, nil, errors.New(503, "plugin.MARKET_UNAVAILABLE", "安装前目录复核失败")
 	}
 	found := false
 	for _, entry := range fresh.Catalog.Entries {
-		if entry.Descriptor.ArchiveSHA256 == command.TargetDigest && entry.Descriptor.PluginID == command.PluginID && entry.Descriptor.Version == in.Version {
+		if entry.Descriptor.ArchiveSHA256 == command.TargetDigest && entry.Descriptor.PluginID == command.PluginID && entry.Descriptor.Version == version {
 			found = true
 		}
 	}
 	if !found {
-		return nil, errors.New(409, "plugin.MARKET_VERSION_WITHDRAWN", "版本已撤回，请刷新目录")
+		return Operation{}, nil, errors.New(409, "plugin.MARKET_VERSION_WITHDRAWN", "版本已撤回，请刷新目录")
 	}
 	// Serialize the last checkpoint/config comparison with configuration writes.
 	s.manager.repo.marketMu.Lock()
 	defer s.manager.repo.marketMu.Unlock()
 	if e = s.manager.repo.acceptCatalogLocked(ctx, fresh.Catalog); e != nil {
-		return nil, errors.New(409, "plugin.MARKET_CHANGED", "目录已变化，请重新确认")
+		return Operation{}, nil, errors.New(409, "plugin.MARKET_CHANGED", "目录已变化，请重新确认")
 	}
-	return s.ImportPlugin(ctx, req)
+	v, e := s.manager.Import(ctx, command, descriptor, selected.Signature, bytes.NewReader(archive))
+	if e != nil {
+		return v, nil, apiError(e)
+	}
+	return v, nil, nil
 }
 
 // Updates are computed from verified distribution data and the installed package,

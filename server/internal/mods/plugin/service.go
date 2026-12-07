@@ -7,6 +7,8 @@ import (
 	stderrors "errors"
 	"slices"
 	"strconv"
+	"sync"
+	"time"
 
 	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
 	authzport "github.com/NovaWorks/zcard-next/server/internal/mods/authz/port"
@@ -28,13 +30,21 @@ type AdminPluginService struct {
 	routeLimit   *rateLimiter
 	ipLimit      *rateLimiter
 	visitorLimit *rateLimiter
+	// now 是获取意向的时钟（测试可替换）；acquisitionMu 串行化意向的创建、推进与重试。
+	now           func() time.Time
+	acquisitionMu sync.Mutex
+	// syncEvery 是推进意向时向市场 sync 的最短间隔（按已落库的上次同步时间节流）。
+	syncEvery time.Duration
 }
 
 func NewAdminPluginService(m *Manager, az authzport.Authorizer) *AdminPluginService {
-	return &AdminPluginService{manager: m, az: az,
+	s := &AdminPluginService{manager: m, az: az,
 		routeLimit:   newRateLimiter(routeRatePerSecond, routeBurst, rateLimitMaxKeys),
 		ipLimit:      newRateLimiter(routeIPRatePerSecond, routeIPBurst, rateLimitMaxKeys),
-		visitorLimit: newRateLimiter(visitorRatePerSecond, visitorBurst, rateLimitMaxKeys)}
+		visitorLimit: newRateLimiter(visitorRatePerSecond, visitorBurst, rateLimitMaxKeys), now: time.Now, syncEvery: 20 * time.Second}
+	// 授权同步循环每轮同步之后接着推进获取意向（进程重启后也由它接着装完）。
+	m.acquisitionWorker = s.advanceAcquisitions
+	return s
 }
 func (s *AdminPluginService) authorize(ctx context.Context, permission string, instance, product bool) (port.Actor, error) {
 	claims := authn.ClaimsFromContext(ctx)
@@ -186,16 +196,21 @@ func (s *AdminPluginService) InspectPlugin(ctx context.Context, in *adminv1.Impo
 	if e != nil {
 		return nil, e
 	}
-	if e = validateCommand(c); e != nil {
+	return s.stagePackage(ctx, c, in.DescriptorJson, in.Signature, in.Archive)
+}
+
+// stagePackage 验签并暂存安装包，返回预览；不改变期望状态、不批准权限。调用方已完成授权。
+func (s *AdminPluginService) stagePackage(ctx context.Context, c Command, descriptor, signature, archive []byte) (*adminv1.PluginPackageReply, error) {
+	if e := validateCommand(c); e != nil {
 		return nil, apiError(e)
 	}
 	if s.manager.coordinator.readOnly {
 		return nil, apiError(contractError(pc.Unavailable, "single-process mode required"))
 	}
-	if e = s.manager.prunePackages(ctx, c.TargetDigest); e != nil {
+	if e := s.manager.prunePackages(ctx, c.TargetDigest); e != nil {
 		return nil, apiError(e)
 	}
-	a, e := s.manager.packages.Stage(ctx, in.DescriptorJson, in.Signature, bytes.NewReader(in.Archive))
+	a, e := s.manager.packages.Stage(ctx, descriptor, signature, bytes.NewReader(archive))
 	if e != nil {
 		return nil, apiError(e)
 	}

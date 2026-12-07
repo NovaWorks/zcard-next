@@ -72,6 +72,8 @@ type Manager struct {
 	routeView *routeView
 	// uiView 缓存前台、后台界面清单（uiManifestTTL）。
 	uiView *routeView
+	// acquisitionWorker 推进获取意向，由后台服务构造时接上；授权同步循环每轮同步后调用。
+	acquisitionWorker func(context.Context)
 }
 
 func NewManager(repo *Repo, packages port.PackageStore, loader port.RuntimeLoader) *Manager {
