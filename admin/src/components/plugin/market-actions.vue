@@ -19,11 +19,11 @@ export function billing(product: MarketProduct) {
   if (!seconds) return $t("plugin.paidPlugins");
   return duration(seconds);
 }
-// 价格摘要：免费 / ¥x / 周期 / ¥x 买断；市场列表卡片与插件详情页共用。
+// 价格摘要：免费 / 金额 币种 / 周期 / 金额 币种 买断；市场列表卡片与插件详情页共用。
 export function priceSummary(product: MarketProduct) {
   if (product.billingMode === "free") return $t("plugin.freePlugins");
   if (!product.price) return $t("plugin.paidPlugins");
-  const price = formatMarketCents(product.price.amount);
+  const price = `${formatMarketCents(product.price.amount)} ${product.price.currency}`;
   return product.billingMode === "perpetual"
     ? $t("plugin.detailPerpetualPrice", { price })
     : $t("plugin.detailTermPrice", { price, period: billing(product) });

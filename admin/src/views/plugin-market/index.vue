@@ -181,7 +181,7 @@ const priceText = computed(() =>
 const licenseText = computed(() => {
   const p = product.value;
   if (!p?.price || p.billingMode === "free") return "";
-  const price = formatMarketCents(p.price.amount);
+  const price = `${formatMarketCents(p.price.amount)} ${p.price.currency}`;
   return p.billingMode === "perpetual"
     ? $t("plugin.detailPerpetualLicense", { price })
     : $t("plugin.detailTermLicense", { price, period: billing(p) });
