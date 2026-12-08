@@ -22,6 +22,11 @@
     "csrfToken": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     "expiresAt": 1790000000,
     "captchaEnabled": true,
+    "captchaScenes": {
+      "login": false,
+      "register": true,
+      "reset": false
+    },
     "captchaId": "Example",
     "captchaImage": ""
   },

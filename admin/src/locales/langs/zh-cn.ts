@@ -243,6 +243,7 @@ const local: App.I18n.Schema = {
     ticket: "工单管理",
     plugin: "插件市场",
     "plugin-page": "插件页面",
+    "plugin-market": "插件详情",
   },
   page: {
     login: {

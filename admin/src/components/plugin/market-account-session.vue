@@ -30,7 +30,6 @@ const {
   syncedAt,
   busy,
   start,
-  poll,
   confirm,
   refresh,
   logout,
@@ -48,32 +47,57 @@ const loginURL = computed(
     "#" +
     loginMode.value,
 );
-async function openLogin(mode: "login" | "register" = "login") {
-  if (busy.value || props.disabled) return;
-  loginMode.value = mode;
-  loginOpen.value = true;
-  // Open synchronously from the user gesture. No market password or session enters the host.
+// 从用户点击同步打开市场小窗；市场密码与会话不进入后台。
+function openPopup(): Window | null {
   if (loginWindow && !loginWindow.closed) loginWindow.close();
   const popup = window.open(
     "about:blank",
     "_blank",
     `popup,width=480,height=760,left=${Math.max(0, window.screenX + (window.outerWidth - 480) / 2)},top=${Math.max(0, window.screenY + (window.outerHeight - 760) / 2)}`,
   );
-  if (popup) {
-    popup.opener = null;
-    loginWindow = popup;
-  }
-  if (
-    !!failure.value ||
-    !proof.value ||
-    proof.value.expiresAt * 1000 <= Date.now() ||
-    (status.value && !["pending", "approved"].includes(status.value.status))
-  )
-    await start();
+  if (popup) popup.opener = null;
+  loginWindow = popup;
+  return popup;
+}
+// 当前授权码是否还能继续使用（未失败、未过期、状态仍为等待或已通过）。
+function proofUsable() {
+  return (
+    !failure.value &&
+    !!proof.value &&
+    proof.value.expiresAt * 1000 > Date.now() &&
+    (!status.value || ["pending", "approved"].includes(status.value.status))
+  );
+}
+async function openLogin(mode: "login" | "register" = "login") {
+  if (busy.value || props.disabled) return;
+  loginMode.value = mode;
+  loginOpen.value = true;
+  const popup = openPopup();
+  if (!proofUsable()) await start();
   if (popup && !popup.closed) {
     if (proof.value) popup.location.replace(loginURL.value);
     else popup.close();
   }
+}
+// 重新打开窗口（应对弹窗被拦截或被关闭）：授权码仍有效时沿用，否则重新发起。
+function reopenWindow() {
+  if (proofUsable()) {
+    const popup = openPopup();
+    if (popup) popup.location.replace(loginURL.value);
+    return;
+  }
+  void openLogin(loginMode.value);
+}
+function cancelLogin() {
+  loginOpen.value = false;
+  if (loginWindow && !loginWindow.closed) loginWindow.close();
+  loginWindow = null;
+  void logout();
+}
+// 顶部「登录」按钮：打开小窗后切到账户标签，让内联卡片可见。
+function openLoginFromHeader() {
+  void openLogin("login");
+  emit("navigate");
 }
 watch(status, (value) => {
   if (value?.status === "approved") loginOpen.value = true;
@@ -221,7 +245,7 @@ async function publishChallenge() {
         v-if="!profile"
         class="market-login-button"
         :disabled="disabled || busy"
-        @click="openLogin('login')"
+        @click="openLoginFromHeader"
       >
         <span class="account-avatar" aria-hidden="true"
           ><svg
@@ -313,6 +337,59 @@ async function publishChallenge() {
           ></NSpace
         ></template
       >
+      <section v-else-if="loginOpen" class="market-login-card" role="region">
+        <template v-if="status?.status === 'approved' && status.customer">
+          <strong>{{ $t("plugin.accountCheckTitle") }}</strong>
+          <p class="login-account">
+            {{ status.customer.displayName }} ·
+            {{ status.customer.emailMasked }} · {{ $t("plugin.accountId") }}
+            {{ status.customer.accountId }}
+          </p>
+          <NCheckbox v-model:checked="confirmed">{{
+            $t("plugin.accountConfirmHelp")
+          }}</NCheckbox>
+          <NSpace class="mt-12px">
+            <NButton
+              type="primary"
+              :disabled="!confirmed || busy || disabled"
+              @click="confirm(status.customer!.accountId)"
+              >{{ $t("plugin.accountConfirm") }}</NButton
+            >
+            <NButton :disabled="busy" @click="cancelLogin">{{
+              $t("plugin.cancel")
+            }}</NButton>
+          </NSpace>
+        </template>
+        <template v-else>
+          <strong>{{
+            loginMode === "register"
+              ? $t("plugin.registerOpened")
+              : $t("plugin.loginOpened")
+          }}</strong>
+          <p class="login-hint">{{ $t("plugin.popupHelp") }}</p>
+          <p v-if="proof" class="login-code-line">
+            {{ $t("plugin.accountCode") }}:
+            <code class="login-code">{{ proof.userCode }}</code>
+          </p>
+          <NAlert
+            v-if="status && !['pending', 'approved'].includes(status.status)"
+            type="warning"
+            >{{ $t("plugin.accountRestart") }} · {{ status.status }}</NAlert
+          >
+          <NSpace class="mt-12px">
+            <NButton :disabled="busy || disabled" @click="reopenWindow">{{
+              $t("plugin.reopenWindow")
+            }}</NButton>
+            <NButton :disabled="!proof" @click="copy(loginURL)">{{
+              $t("plugin.copyLink")
+            }}</NButton>
+            <NButton :disabled="busy" @click="cancelLogin">{{
+              $t("plugin.cancel")
+            }}</NButton>
+          </NSpace>
+          <p v-if="copied" role="status">{{ $t("plugin.copied") }}</p>
+        </template>
+      </section>
       <template v-else
         ><p>{{ $t("plugin.authWelcome") }}</p>
         <NSpace
@@ -332,86 +409,6 @@ async function publishChallenge() {
         >{{ $t("plugin.accountUnavailable") }} · {{ failure }}</NAlert
       >
     </NCard>
-    <NModal
-      v-model:show="loginOpen"
-      preset="card"
-      :title="$t('plugin.marketSignIn')"
-      style="width: min(460px, calc(100vw - 32px))"
-      :mask-closable="!busy"
-    >
-      <p class="auth-title">{{ $t("plugin.authWelcome") }}</p>
-      <NSpace v-if="status?.status !== 'approved'" class="my-12px"
-        ><NButton
-          :type="loginMode === 'login' ? 'primary' : 'default'"
-          @click="openLogin('login')"
-          >{{ $t("plugin.loginShort") }}</NButton
-        ><NButton
-          :type="loginMode === 'register' ? 'primary' : 'default'"
-          @click="openLogin('register')"
-          >{{ $t("plugin.registerShort") }}</NButton
-        ></NSpace
-      >
-      <p class="break-all">{{ origin }}</p>
-      <NAlert v-if="failure" type="error" role="alert"
-        >{{ $t("plugin.accountUnavailable") }} · {{ failure }}</NAlert
-      >
-      <NSpace class="my-12px">
-        <NButton
-          v-if="proof && status?.status !== 'approved'"
-          :disabled="disabled || busy"
-          @click="poll"
-          >{{ $t("plugin.accountPoll") }}</NButton
-        >
-        <NButton
-          :disabled="busy"
-          @click="
-            logout();
-            loginOpen = false;
-          "
-          >{{ $t("plugin.cancel") }}</NButton
-        >
-      </NSpace>
-      <section v-if="proof && !profile">
-        <p>
-          {{ $t("plugin.accountCode") }}:
-          <strong>{{ proof.userCode }}</strong> · {{ date(proof.expiresAt) }}
-        </p>
-        <NSpace>
-          <a
-            :href="loginURL"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-primary"
-            >{{ $t("plugin.accountOpen") }}</a
-          >
-          <NButton @click="copy(proof.userCode)">{{
-            $t("plugin.copyCode")
-          }}</NButton>
-          <NButton @click="copy(loginURL)">{{ $t("plugin.copyLink") }}</NButton>
-        </NSpace>
-        <p>{{ $t("plugin.popupHelp") }}</p>
-        <p v-if="copied" role="status">{{ $t("plugin.copied") }}</p>
-        <div v-if="status?.status === 'approved' && status.customer">
-          <p>
-            {{ status.customer.displayName }} ·
-            {{ status.customer.emailMasked }} · {{ status.customer.accountId }}
-          </p>
-          <NCheckbox v-model:checked="confirmed">{{
-            $t("plugin.accountConfirmHelp")
-          }}</NCheckbox>
-          <NButton
-            :disabled="!confirmed || busy || disabled"
-            @click="confirm(status.customer!.accountId)"
-            >{{ $t("plugin.accountConfirm") }}</NButton
-          >
-        </div>
-        <NAlert
-          v-else-if="status && !['pending', 'approved'].includes(status.status)"
-          type="warning"
-          >{{ $t("plugin.accountRestart") }} · {{ status.status }}</NAlert
-        >
-      </section>
-    </NModal>
     <NCard :title="$t('plugin.currentSiteConnection')">
       <PluginMarketBinding
         :disabled="disabled"
@@ -569,9 +566,20 @@ async function publishChallenge() {
   max-width: calc(100vw - 56px);
   overflow-wrap: anywhere;
 }
-.auth-title {
-  font-size: 18px;
-  font-weight: 600;
+.market-login-card {
+  padding: 14px 16px;
+  border: 1px solid var(--n-border-color);
+  border-radius: 8px;
+  max-width: 520px;
+}
+.login-hint,
+.login-code-line {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.login-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.04em;
 }
 
 .account-grid {

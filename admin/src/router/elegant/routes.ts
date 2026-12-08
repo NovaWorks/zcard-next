@@ -160,7 +160,21 @@ export const generatedRoutes: GeneratedRoute[] = [
       title: 'plugin',
       i18nKey: 'route.plugin',
       icon: 'mdi:puzzle-outline',
-      order: 10.5
+      order: 10.5,
+      keepAlive: true
+    }
+  },
+  {
+    name: 'plugin-market',
+    path: '/plugin-market/:pluginId',
+    component: 'layout.base$view.plugin-market',
+    props: true,
+    meta: {
+      title: 'plugin-market',
+      i18nKey: 'route.plugin-market',
+      hideInMenu: true,
+      activeMenu: 'plugin',
+      icon: 'mdi:puzzle-outline'
     }
   },
   {

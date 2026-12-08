@@ -30,6 +30,11 @@ export function setupElegantRouter() {
         return "/plugin-page/:pluginId/:pageId";
       }
 
+      // 市场插件详情：每个插件一个后台标签（标签按完整路径区分）
+      if (key === "plugin-market") {
+        return "/plugin-market/:pluginId";
+      }
+
       return routePath;
     },
     onRouteMetaGen(routeName) {
@@ -49,11 +54,17 @@ export function setupElegantRouter() {
       if (key === "plugin") {
         meta.icon = "mdi:puzzle-outline";
         meta.order = 10.5;
+        // 缓存插件页：从插件详情标签回来时保留市场筛选与已加载列表，也不整页重拉市场数据。
+        meta.keepAlive = true;
       }
 
-      if (key === "plugin-page") {
+      if (key === "plugin-page" || key === "plugin-market") {
         meta.hideInMenu = true;
         meta.activeMenu = "plugin";
+      }
+
+      if (key === "plugin-market") {
+        meta.icon = "mdi:puzzle-outline";
       }
 
       return meta;

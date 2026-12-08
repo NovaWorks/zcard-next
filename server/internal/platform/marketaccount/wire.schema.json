@@ -202,6 +202,26 @@
         "captchaEnabled": {
           "$ref": "#/$defs/Bool"
         },
+        "captchaScenes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "login": {
+              "$ref": "#/$defs/Bool"
+            },
+            "register": {
+              "$ref": "#/$defs/Bool"
+            },
+            "reset": {
+              "$ref": "#/$defs/Bool"
+            }
+          },
+          "required": [
+            "login",
+            "register",
+            "reset"
+          ]
+        },
         "captchaId": {
           "$ref": "#/$defs/Text"
         },
@@ -215,6 +235,7 @@
         "csrfToken",
         "expiresAt",
         "captchaEnabled",
+        "captchaScenes",
         "captchaId",
         "captchaImage"
       ]

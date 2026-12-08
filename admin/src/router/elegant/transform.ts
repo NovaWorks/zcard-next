@@ -177,6 +177,7 @@ const routeMap: RouteMap = {
   "order": "/order",
   "payment-channel": "/payment-channel",
   "plugin": "/plugin",
+  "plugin-market": "/plugin-market/:pluginId",
   "plugin-page": "/plugin-page/:pluginId/:pageId",
   "product": "/product",
   "settings": "/settings",

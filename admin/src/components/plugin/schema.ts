@@ -71,3 +71,10 @@ export function validPluginConfig(config: PluginConfig) {
 export function errorReason(error: unknown): string {
   return (error as { response?: { data?: { reason?: string } } })?.response?.data?.reason || "";
 }
+// 市场按来源地址限制目录读取频率：超限时返回 429 与 market.RATE_LIMITED，提示稍后再试而不是市场不可用。
+export function marketRateLimited(error: unknown): boolean {
+  return (
+    errorReason(error) === "market.RATE_LIMITED" ||
+    (error as { response?: { status?: number } })?.response?.status === 429
+  );
+}

@@ -31,6 +31,7 @@ declare module "@elegant-router/types" {
     "order": "/order";
     "payment-channel": "/payment-channel";
     "plugin": "/plugin";
+    "plugin-market": "/plugin-market/:pluginId";
     "plugin-page": "/plugin-page/:pluginId/:pageId";
     "product": "/product";
     "settings": "/settings";
@@ -83,6 +84,7 @@ declare module "@elegant-router/types" {
     | "order"
     | "payment-channel"
     | "plugin"
+    | "plugin-market"
     | "plugin-page"
     | "product"
     | "settings"
@@ -119,6 +121,7 @@ declare module "@elegant-router/types" {
     | "marketing"
     | "order"
     | "payment-channel"
+    | "plugin-market"
     | "plugin-page"
     | "plugin"
     | "product"

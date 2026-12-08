@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, onMounted, ref } from "vue";
+import {
+  computed,
+  h,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  ref,
+} from "vue";
 import { NCheckbox } from "naive-ui";
 import { onBeforeRouteLeave, useRoute, useRouter } from "vue-router";
 import { $t } from "@/locales";
 import { checkAuth } from "@/directives";
-import { useAuthStore } from "@/store/modules/auth";
 import { request } from "@/service/request";
 import {
   fetchAdminPluginUI,
   fetchInjectEligibility,
-  fetchPlugins,
   fetchPluginDrivers,
   fetchPluginSettings,
   fetchPluginDriverImpact,
   fetchPluginImpact,
-  fetchPluginOperation,
   importPlugin,
   inspectPlugin,
   operatePlugin,
@@ -25,7 +30,6 @@ import {
   type PluginFiles,
   type PluginImpact,
   type PluginInjectEligibility,
-  type PluginOperation,
   type PluginPackage,
   type PluginStatus,
   type PluginUIPage,
@@ -42,15 +46,36 @@ import PluginSettings from "@/components/plugin/plugin-settings.vue";
 import ScopeWarnings from "@/components/plugin/scope-warnings.vue";
 import { errorReason } from "@/components/plugin/schema";
 import { scopeLines } from "@/components/plugin/scopes";
+import { usePluginOperation } from "@/hooks/business/plugin-operation";
 
-defineOptions({ name: "PluginManagement" });
+// 组件名与路由名一致：路由 meta.keepAlive 后，KeepAlive 按组件名缓存本页，
+// 从插件详情标签回来时市场筛选、已加载列表与各标签状态都保留。
+defineOptions({ name: "plugin" });
 const route = useRoute(),
   router = useRouter();
-const loading = ref(false),
-  busy = ref(false),
-  loadError = ref(false),
-  loaded = ref(false),
-  managementAllowed = ref(false);
+const marketBusy = ref(false);
+const licenseBusy = ref(false);
+const accountBusy = ref(false);
+// 插件列表与进行中的操作（与插件详情页共用）；渠道驱动影响范围等本页专属的加载放在 afterLoad 里。
+const {
+  plugins,
+  managementAllowed,
+  pending,
+  outcome,
+  message,
+  refresh,
+  persistPending,
+  queryOperation,
+  restorePending,
+  resultMessage,
+  loading,
+  busy,
+  loadError,
+  loaded,
+} = usePluginOperation({
+  blocked: () => marketBusy.value || accountBusy.value || licenseBusy.value,
+  afterLoad: loadPageExtras,
+});
 // 市场标签只给能管理插件的人：首次加载完成前按权限码预判，之后以 canManage 为准。
 const marketVisible = computed(
   () =>
@@ -89,22 +114,11 @@ const marketCatalog = ref<InstanceType<typeof MarketCatalog>>();
 const marketRevision = ref(0);
 const advanced = ref(false);
 const marketAccountId = ref("");
-const auth = useAuthStore();
-const plugins = ref<PluginStatus[]>([]);
 const drivers = ref<PluginDriver[]>([]);
 const driverImpactView = ref<{ id: string; reason: string; data: PluginDriverImpact }>();
 // 每个插件的渠道影响范围（接口不读安装包，对非驱动返回空列表），包缺失时也能取到。
 const driverImpacts = ref<Record<string, PluginDriverImpact>>({});
 const impacts = ref<Record<string, PluginImpact>>({});
-const marketBusy = ref(false);
-const licenseBusy = ref(false);
-const accountBusy = ref(false);
-const message = ref("");
-const storageKey = computed(
-  () => `zcard.plugin.operation:${location.host}:${auth.userInfo.userId}`,
-);
-const pending = ref("");
-const outcome = ref<PluginOperation>();
 const canManage = computed(
   () =>
     managementAllowed.value && checkAuth("plugin:manage") && !loadError.value,
@@ -216,15 +230,6 @@ function confirmPurge(row: PluginStatus) {
     },
   });
 }
-function persistPending(id: string) {
-  pending.value = id;
-  try {
-    if (id) sessionStorage.setItem(storageKey.value, id);
-    else sessionStorage.removeItem(storageKey.value);
-  } catch {
-    /* The operation ID is also visible and copyable. */
-  }
-}
 function stateText(row: PluginStatus) {
   if (row.reconciliation_pending) return $t("plugin.pending");
   if (row.uninstalled) return $t("plugin.uninstalled");
@@ -250,49 +255,28 @@ function reasonText(reason: string) {
   };
   return names[reason] ? $t(names[reason]) : reason;
 }
-async function refresh() {
-  if (
-    loading.value ||
-    busy.value ||
-    marketBusy.value ||
-    accountBusy.value ||
-    licenseBusy.value
-  )
-    return;
-  loading.value = true;
-  try {
-    const result = await fetchPlugins();
-    if (result.error || !result.data) {
-      loadError.value = true;
-      return;
-    }
-    plugins.value = result.data.plugins || [];
-    managementAllowed.value = result.data.instance_management_allowed;
-    loadError.value = false;
-    loaded.value = true;
-    loadSettingsFlags();
-    await Promise.all([loadPluginPages(), loadInjectEligibility()]);
-    impacts.value = {};
-    driverImpacts.value = {};
-    // 渠道驱动列表只用于补充提示，取不到时按空处理。
-    const driverResult = managementAllowed.value ? await fetchPluginDrivers() : undefined;
-    drivers.value = driverResult?.data?.drivers || [];
-    if (managementAllowed.value)
-      await Promise.all(
-        plugins.value.map(async (row) => {
-          const [response, driverImpact] = await Promise.all([
-            fetchPluginImpact(row.plugin_id),
-            fetchPluginDriverImpact(row.plugin_id),
-          ]);
-          if (!response.error && response.data)
-            impacts.value[row.plugin_id] = response.data;
-          if (!driverImpact.error && driverImpact.data)
-            driverImpacts.value[row.plugin_id] = driverImpact.data;
-        }),
-      );
-  } finally {
-    loading.value = false;
-  }
+// 插件列表加载成功后本页专属的加载：设置入口、插件页面、注入资格、影响范围与渠道驱动。
+async function loadPageExtras() {
+  loadSettingsFlags();
+  await Promise.all([loadPluginPages(), loadInjectEligibility()]);
+  impacts.value = {};
+  driverImpacts.value = {};
+  // 渠道驱动列表只用于补充提示，取不到时按空处理。
+  const driverResult = managementAllowed.value ? await fetchPluginDrivers() : undefined;
+  drivers.value = driverResult?.data?.drivers || [];
+  if (managementAllowed.value)
+    await Promise.all(
+      plugins.value.map(async (row) => {
+        const [response, driverImpact] = await Promise.all([
+          fetchPluginImpact(row.plugin_id),
+          fetchPluginDriverImpact(row.plugin_id),
+        ]);
+        if (!response.error && response.data)
+          impacts.value[row.plugin_id] = response.data;
+        if (!driverImpact.error && driverImpact.data)
+          driverImpacts.value[row.plugin_id] = driverImpact.data;
+      }),
+    );
 }
 const driverOf = (id: string) => drivers.value.find((d) => d.plugin_id === id);
 // 不执行驱动的阻断原因（安全撤销、包缺失、不兼容、加载失败）；驱动列表里没有它（包缺失、列表取不到）时看插件自身的阻断原因。
@@ -318,31 +302,6 @@ async function viewDriverImpact(row: PluginStatus) {
   }
   driverImpacts.value[row.plugin_id] = result.data;
   driverImpactView.value = { id: row.plugin_id, reason: driverBlockReason(row), data: result.data };
-}
-function resultMessage(result: PluginOperation) {
-  outcome.value = result;
-  if (result.phase === "reconciled" || result.phase === "failed") {
-    persistPending("");
-    message.value = $t(
-      result.phase === "failed"
-        ? "plugin.operationFailed"
-        : "plugin.operationDone",
-    );
-  } else message.value = $t("plugin.unknown");
-}
-async function queryOperation() {
-  if (!pending.value || busy.value) return;
-  busy.value = true;
-  const result = await fetchPluginOperation(pending.value);
-  busy.value = false;
-  if (result.error || !result.data)
-    message.value = $t(
-      errorReason(result.error) === "plugin.OPERATION_NOT_FOUND"
-        ? "plugin.notFoundOperation"
-        : "plugin.unknown",
-    );
-  else resultMessage(result.data);
-  await refresh();
 }
 function clearOperation() {
   if (busy.value || loading.value || loadError.value) return;
@@ -624,21 +583,35 @@ function beforeUnload(event: BeforeUnloadEvent) {
     event.returnValue = "";
   }
 }
+let listening = false;
+function listen(on: boolean) {
+  if (on === listening) return;
+  listening = on;
+  const method = on ? "addEventListener" : "removeEventListener";
+  window[method]("focus", refresh);
+  window[method]("beforeunload", beforeUnload);
+}
 onMounted(() => {
-  try {
-    pending.value = sessionStorage.getItem(storageKey.value) || "";
-  } catch {
-    /* Storage can be unavailable. */
-  }
+  restorePending();
   void refresh();
   if (pending.value) void queryOperation();
-  window.addEventListener("focus", refresh);
-  window.addEventListener("beforeunload", beforeUnload);
+  listen(true);
 });
-onBeforeUnmount(() => {
-  window.removeEventListener("focus", refresh);
-  window.removeEventListener("beforeunload", beforeUnload);
+// 页面被缓存（keepAlive）时：离开后停止监听窗口焦点；回来时重新读取进行中的操作
+// （可能在插件详情页发起）并刷新插件列表。首次挂载时 onActivated 紧随 onMounted，跳过。
+let activated = false;
+onActivated(() => {
+  if (!activated) {
+    activated = true;
+    return;
+  }
+  listen(true);
+  if (!busy.value) restorePending();
+  void refresh();
+  if (pending.value) void queryOperation();
 });
+onDeactivated(() => listen(false));
+onBeforeUnmount(() => listen(false));
 </script>
 
 <template>
@@ -757,12 +730,7 @@ onBeforeUnmount(() => {
         busy || loading || !!pending || marketBusy || licenseBusy || accountBusy
       "
       @busy="(value) => (accountBusy = value)"
-      @detail="
-        (id) => {
-          selectTab('market');
-          marketCatalog?.showDetail(id);
-        }
-      "
+      @detail="(id) => marketCatalog?.showDetail(id)"
     />
     <MarketCatalog
       ref="marketCatalog"

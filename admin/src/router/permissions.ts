@@ -24,6 +24,8 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   plugin: ["plugin:read"],
   // 插件后台页面（隐藏路由，入口在插件页）：需要 plugin:use
   "plugin-page": ["plugin:use"],
+  // 市场插件详情（隐藏路由，入口在插件市场）：与“插件市场”标签相同，需要 plugin:manage
+  "plugin-market": ["plugin:manage"],
 };
 
 /**

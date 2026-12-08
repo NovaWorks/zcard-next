@@ -51,12 +51,20 @@ type Captcha struct {
 	ID   string `json:"captchaId"`
 	Code string `json:"captchaCode"`
 }
+
+// CaptchaScenes 按场景下发图形验证码开关，供前端只在需要的表单上展示验证码。
+type CaptchaScenes struct {
+	Login    bool `json:"login"`
+	Register bool `json:"register"`
+	Reset    bool `json:"reset"`
+}
 type Bootstrap struct {
-	CSRFToken      string `json:"csrfToken"`
-	ExpiresAt      int64  `json:"expiresAt"`
-	CaptchaEnabled bool   `json:"captchaEnabled"`
-	CaptchaID      string `json:"captchaId"`
-	CaptchaImage   string `json:"captchaImage"`
+	CSRFToken      string        `json:"csrfToken"`
+	ExpiresAt      int64         `json:"expiresAt"`
+	CaptchaEnabled bool          `json:"captchaEnabled"`
+	CaptchaScenes  CaptchaScenes `json:"captchaScenes"`
+	CaptchaID      string        `json:"captchaId"`
+	CaptchaImage   string        `json:"captchaImage"`
 }
 type CodeRequest struct {
 	RequestID string `json:"requestId"`

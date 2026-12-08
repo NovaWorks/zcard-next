@@ -250,6 +250,7 @@ const local: App.I18n.Schema = {
     ticket: "Tickets",
     plugin: "Plugin marketplace",
     "plugin-page": "Plugin page",
+    "plugin-market": "Plugin details",
   },
   page: {
     login: {
