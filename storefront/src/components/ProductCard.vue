@@ -142,7 +142,7 @@ const stockShown=computed(()=>props.showStock !== false && props.p.stock_visible
 }
 .pc-stock-free { color: #16a34a; }
 .pc-stock-reference { color: #475569; }
-.pc-buy { align-items: center; line-height: 1.2; flex-shrink: 0; display: none; margin-top: 8px; width: 100%; justify-content: center; }
+.pc-buy { align-items: center; line-height: 1.2; flex-shrink: 0; display: inline-flex; margin-top: 8px; width: 100%; justify-content: center; }
 
 /* 列表视图 */
 .product-card.list-mode { flex-direction: row; align-items: center; gap: 14px; padding: 12px; }
@@ -155,10 +155,12 @@ const stockShown=computed(()=>props.showStock !== false && props.p.stock_visible
 .list-mode .pc-name { min-height: auto; flex: 1; -webkit-line-clamp: 1; min-width: 0; }
 .list-mode .pc-price { font-size: 16px; }
 .list-mode .pc-meta { margin-top: 0; gap: 12px; }
-.list-mode .pc-buy { display: inline-flex; width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
+.list-mode .pc-buy { width: auto; margin-top: 0; padding: 6px 14px; font-size: 13px; }
 
-@media (min-width: 640px) {
-  .grid-mode:hover .pc-buy { display: flex; }
+@media (hover: hover) and (pointer: fine) {
+  .grid-mode .pc-buy { opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  .grid-mode:hover .pc-buy,
+  .grid-mode:focus-within .pc-buy { opacity: 1; pointer-events: auto; }
 }
 
 /* 移动端双列窄卡：收紧留白，字号保持 ≥14px */
