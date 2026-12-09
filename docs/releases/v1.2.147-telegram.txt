@@ -1,0 +1,7 @@
+ZCard v1.2.147 已发布
+
+• 失效货源可先到「商品映射」解绑，再删除渠道。
+• UPAY PRO 过期待核对单可在网关确认未到账后关闭，保留流水。
+• 前台显示货币独立设置，切换结算币种时会提示具体拦截项。
+
+https://github.com/NovaWorks/zcard-next/releases/tag/v1.2.147

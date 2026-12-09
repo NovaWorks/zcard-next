@@ -21,6 +21,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -275,6 +276,48 @@ func TestUpayExpiredCheckoutAndLatePayment(t *testing.T) {
 	got := d.Client.Payment.GetX(ctx, p.ID)
 	if rec.Code != 200 || got.Status != payment.StatusSuccess || got.ReviewReason == "" || len(life.markPaidCalls) != 0 {
 		t.Fatal("late payment not held for review")
+	}
+}
+
+func TestUpayCloseUnpaidPreservesLateReceipt(t *testing.T) {
+	d, repo, _, _, life, _ := newCallbackEnv(t)
+	ctx := context.Background()
+	ch := upTestChannel(t, repo, "https://pay.test")
+	o, p := seedPendingOrder(t, d, ch.Code, 1000)
+	p = d.Client.Payment.UpdateOne(p).SetChannelID(ch.ID).SetDriverSnapshot("upay").
+		SetGatewayOrderRef("UP-review").SetReviewReason("下单结果待核对").
+		SetExpiresAt(time.Now().Add(time.Minute)).SaveX(ctx)
+	admin := NewAdminPaymentService(repo, d)
+	req := &adminv1.CloseUnpaidPaymentRequest{Id: p.ID}
+	if _, err := admin.CloseUnpaidPayment(ctx, req); err == nil {
+		t.Fatal("unexpired payment was closed")
+	}
+	d.Client.Payment.UpdateOne(p).SetExpiresAt(time.Now().Add(-time.Minute)).ExecX(ctx)
+	other := tenancy.WithContext(ctx, tenancy.Context{SubsiteID: 9})
+	if _, err := admin.CloseUnpaidPayment(other, req); err == nil {
+		t.Fatal("another tenant's payment was closed")
+	}
+	list, err := admin.ListPayments(ctx, &adminv1.ListPaymentsRequest{ReviewOnly: true})
+	if err != nil || len(list.GetPayments()) != 1 || !list.Payments[0].CanCloseUnpaid || list.Payments[0].CaptureSupported {
+		t.Fatalf("unexpected review actions: %v, %v", list, err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := admin.CloseUnpaidPayment(ctx, req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	closed := d.Client.Payment.GetX(ctx, p.ID)
+	if closed.Status != payment.StatusFailed || closed.ReviewReason != "" || closed.GatewayOrderRef != p.GatewayOrderRef ||
+		d.Client.Order.GetX(ctx, o.ID).Status != order.StatusPendingPayment {
+		t.Fatalf("unexpected closed payment: %+v", closed)
+	}
+	rec := beServeCallback(d, repo, ch, upTestCallback(closed.GatewayOrderRef, "T-review", 10, 2))
+	got := d.Client.Payment.GetX(ctx, p.ID)
+	if rec.Code != 200 || got.Status != payment.StatusSuccess || got.ReviewReason == "" || len(life.markPaidCalls) != 0 {
+		t.Fatalf("late receipt was not retained for review: %d %+v", rec.Code, got)
+	}
+	if _, err := admin.CloseUnpaidPayment(ctx, req); err == nil {
+		t.Fatal("received payment was closed")
 	}
 }
 

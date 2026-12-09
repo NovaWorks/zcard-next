@@ -138,7 +138,10 @@ const columns: DataTableColumns<any> = [
     render: (row) =>
       h("div", { class: "flex flex-wrap gap-4px" }, [
         checkAuth("settings:update") && row.code !== baseCurrency.value
-          ? h(NButton, { size: "tiny", disabled: !row.enabled || !baseCurrency.value || !!settingDefault.value, loading: settingDefault.value === row.code, onClick: () => setDefaultCurrency(row) }, { default: () => "设为默认结算" })
+          ? h(NPopconfirm, { onPositiveClick: () => setDefaultCurrency(row), positiveText: "确认切换" }, {
+              trigger: () => h(NButton, { size: "tiny", disabled: !row.enabled || !baseCurrency.value || !!settingDefault.value, loading: settingDefault.value === row.code }, { default: () => "设为默认结算" }),
+              default: () => `将实际结算币种设为 ${row.code}？仅空站可直接切换。`,
+            })
           : null,
         canWrite()
           ? h(NButton, { size: "tiny", onClick: () => openEdit(row) }, { default: () => "编辑" })

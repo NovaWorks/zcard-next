@@ -19,6 +19,7 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationAdminPaymentServiceCapturePayment = "/zcard.api.admin.v1.AdminPaymentService/CapturePayment"
+const OperationAdminPaymentServiceCloseUnpaidPayment = "/zcard.api.admin.v1.AdminPaymentService/CloseUnpaidPayment"
 const OperationAdminPaymentServiceCreateChannel = "/zcard.api.admin.v1.AdminPaymentService/CreateChannel"
 const OperationAdminPaymentServiceCreateRefund = "/zcard.api.admin.v1.AdminPaymentService/CreateRefund"
 const OperationAdminPaymentServiceDeleteChannel = "/zcard.api.admin.v1.AdminPaymentService/DeleteChannel"
@@ -33,6 +34,8 @@ const OperationAdminPaymentServiceUpdateChannel = "/zcard.api.admin.v1.AdminPaym
 type AdminPaymentServiceHTTPServer interface {
 	// CapturePayment CapturePayment 补单（主动拉网关状态复走回调管线）。
 	CapturePayment(context.Context, *CapturePaymentRequest) (*Payment, error)
+	// CloseUnpaidPayment CloseUnpaidPayment closes an expired attempt after reconciliation at the gateway.
+	CloseUnpaidPayment(context.Context, *CloseUnpaidPaymentRequest) (*emptypb.Empty, error)
 	CreateChannel(context.Context, *CreateChannelRequest) (*Channel, error)
 	// CreateRefund ── 退款 ──
 	CreateRefund(context.Context, *CreateRefundRequest) (*RefundOrder, error)
@@ -62,6 +65,7 @@ func RegisterAdminPaymentServiceHTTPServer(s *http.Server, srv AdminPaymentServi
 	r.Handle("GET", "/api/v1/admin/payments", _AdminPaymentService_ListPayments0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/admin/payments/{id}", _AdminPaymentService_GetPayment0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/admin/payments/{id}/capture", _AdminPaymentService_CapturePayment0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/admin/payments/{id}/close-unpaid", _AdminPaymentService_CloseUnpaidPayment0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/admin/refunds", _AdminPaymentService_CreateRefund0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/admin/refunds", _AdminPaymentService_ListRefunds0_HTTP_Handler(srv))
 }
@@ -252,6 +256,28 @@ func _AdminPaymentService_CapturePayment0_HTTP_Handler(srv AdminPaymentServiceHT
 	}
 }
 
+func _AdminPaymentService_CloseUnpaidPayment0_HTTP_Handler(srv AdminPaymentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in CloseUnpaidPaymentRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAdminPaymentServiceCloseUnpaidPayment)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.CloseUnpaidPayment(ctx, req.(*CloseUnpaidPaymentRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*emptypb.Empty)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _AdminPaymentService_CreateRefund0_HTTP_Handler(srv AdminPaymentServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in CreateRefundRequest
@@ -293,6 +319,8 @@ func _AdminPaymentService_ListRefunds0_HTTP_Handler(srv AdminPaymentServiceHTTPS
 type AdminPaymentServiceHTTPClient interface {
 	// CapturePayment CapturePayment 补单（主动拉网关状态复走回调管线）。
 	CapturePayment(ctx context.Context, req *CapturePaymentRequest, opts ...http.CallOption) (rsp *Payment, err error)
+	// CloseUnpaidPayment CloseUnpaidPayment closes an expired attempt after reconciliation at the gateway.
+	CloseUnpaidPayment(ctx context.Context, req *CloseUnpaidPaymentRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	CreateChannel(ctx context.Context, req *CreateChannelRequest, opts ...http.CallOption) (rsp *Channel, err error)
 	// CreateRefund ── 退款 ──
 	CreateRefund(ctx context.Context, req *CreateRefundRequest, opts ...http.CallOption) (rsp *RefundOrder, err error)
@@ -328,6 +356,24 @@ func (c *AdminPaymentServiceHTTPClientImpl) CapturePayment(ctx context.Context, 
 		http.Accept("application/protojson"),
 		http.ContentType("application/protojson"),
 		http.Operation(OperationAdminPaymentServiceCapturePayment),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// CloseUnpaidPayment CloseUnpaidPayment closes an expired attempt after reconciliation at the gateway.
+func (c *AdminPaymentServiceHTTPClientImpl) CloseUnpaidPayment(ctx context.Context, in *CloseUnpaidPaymentRequest, opts ...http.CallOption) (*emptypb.Empty, error) {
+	var out emptypb.Empty
+	pattern := "/api/v1/admin/payments/{id}/close-unpaid"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAdminPaymentServiceCloseUnpaidPayment),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)

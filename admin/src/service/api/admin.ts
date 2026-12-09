@@ -229,6 +229,10 @@ export function capturePayment(id: number) {
   return request({ url: `/api/v1/admin/payments/${id}/capture`, method: "post", data: {} });
 }
 
+export function closeUnpaidPayment(id: number) {
+  return request({ url: `/api/v1/admin/payments/${id}/close-unpaid`, method: "post", data: {} });
+}
+
 export function fetchDrivers() {
   return request({ url: "/api/v1/admin/payment/drivers" });
 }

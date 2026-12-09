@@ -133,9 +133,15 @@ func (r *RepoImpl) ensureDefaultMonetarySettings(ctx context.Context, changes []
 			}
 			def, _ := g.DefaultJSON(key)
 			var actual, expected any
-			if json.Unmarshal(raw, &actual) != nil || json.Unmarshal([]byte(def), &expected) != nil || !reflect.DeepEqual(actual, expected) {
-				return errors.Conflict("settings.CURRENCY_CHANGE_LOCKED", "已有自定义金额设置（"+g.Desc+"），请先恢复默认值后再切换基础货币，避免金额含义改变")
+			if json.Unmarshal(raw, &actual) == nil && json.Unmarshal([]byte(def), &expected) == nil {
+				if tiers, ok := actual.([]any); key == "gift_tiers" && ok && len(tiers) == 0 {
+					actual = nil
+				}
+				if reflect.DeepEqual(actual, expected) {
+					continue
+				}
 			}
+			return errors.Conflict("settings.CURRENCY_CHANGE_LOCKED", "已有自定义金额设置（"+g.Desc+" / "+g.Labels[key]+"），默认值为 "+def+"，请先核对后再切换基础货币")
 		}
 	}
 	return nil

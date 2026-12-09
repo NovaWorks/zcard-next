@@ -3392,6 +3392,28 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/zcard.api.admin.v1.Payment'
+    /api/v1/admin/payments/{id}/close-unpaid:
+        post:
+            tags:
+                - AdminPaymentService
+            description: CloseUnpaidPayment closes an expired attempt after reconciliation at the gateway.
+            operationId: AdminPaymentService_CloseUnpaidPayment
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/zcard.api.admin.v1.CloseUnpaidPaymentRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content: {}
     /api/v1/admin/plugins:
         get:
             tags:
@@ -9313,6 +9335,13 @@ components:
                     type: object
                     additionalProperties:
                         type: string
+        zcard.api.admin.v1.CloseUnpaidPaymentRequest:
+            required:
+                - id
+            type: object
+            properties:
+                id:
+                    type: string
         zcard.api.admin.v1.ConfigField:
             type: object
             properties:
@@ -12057,6 +12086,10 @@ components:
                     type: string
                 driverSnapshot:
                     type: string
+                captureSupported:
+                    type: boolean
+                canCloseUnpaid:
+                    type: boolean
             description: Payment 支付单。
         zcard.api.admin.v1.PendingOrder:
             type: object

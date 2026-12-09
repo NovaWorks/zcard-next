@@ -307,8 +307,7 @@ func (s *AdminPaymentService) ListPayments(ctx context.Context, req *adminv1.Lis
 	}
 	reply := &adminv1.ListPaymentsReply{}
 	for _, p := range rows {
-		orderNo := s.getOrderNo(ctx, p.OrderID)
-		reply.Payments = append(reply.Payments, ToPaymentPB(p, orderNo))
+		reply.Payments = append(reply.Payments, s.adminPayment(ctx, p))
 	}
 	if len(rows) == int(limit) {
 		reply.NextCursor = rows[len(rows)-1].ID
@@ -325,7 +324,56 @@ func (s *AdminPaymentService) GetPayment(ctx context.Context, req *adminv1.GetPa
 	if err != nil {
 		return nil, errors.InternalServer("payment.GET_FAILED", "查询失败")
 	}
-	return ToPaymentPB(p, s.getOrderNo(ctx, p.OrderID)), nil
+	return s.adminPayment(ctx, p), nil
+}
+
+func (s *AdminPaymentService) adminPayment(ctx context.Context, p *ent.Payment) *adminv1.Payment {
+	out := ToPaymentPB(p, s.getOrderNo(ctx, p.OrderID))
+	if p.Status != payment.StatusPending {
+		return out
+	}
+	if ch, err := s.repo.channelForPayment(ctx, p); err == nil {
+		if provider, err := s.repo.reg.Provider(ch.Driver); err == nil {
+			_, out.CaptureSupported = provider.(port.Capturer)
+		}
+	}
+	out.CanCloseUnpaid = canCloseUnpaid(p, time.Now())
+	return out
+}
+
+func canCloseUnpaid(p *ent.Payment, now time.Time) bool {
+	return p.DriverSnapshot == "upay" && p.GatewayOrderRef != "" &&
+		p.Status == payment.StatusPending && p.ReviewReason != "" &&
+		p.PaidAt.IsZero() && p.ChargedAmount == 0 &&
+		!p.ExpiresAt.IsZero() && !p.ExpiresAt.After(now)
+}
+
+// CloseUnpaidPayment retains the attempt and its reference for any late callback.
+func (s *AdminPaymentService) CloseUnpaidPayment(ctx context.Context, req *adminv1.CloseUnpaidPaymentRequest) (*emptypb.Empty, error) {
+	subsiteID := tenancy.FromContext(ctx).SubsiteID
+	err := data.Tx(ctx, s.data, func(txCtx context.Context) error {
+		p, err := s.repo.lockBepusdtPayment(txCtx, req.GetId())
+		if ent.IsNotFound(err) {
+			return errors.NotFound("payment.NOT_FOUND", "支付单不存在")
+		}
+		if err != nil {
+			return err
+		}
+		if p.SubsiteID != subsiteID {
+			return errors.NotFound("payment.NOT_FOUND", "支付单不存在")
+		}
+		if p.DriverSnapshot == "upay" && p.Status == payment.StatusFailed && p.ReviewReason == "" {
+			return nil
+		}
+		if !canCloseUnpaid(p, time.Now()) {
+			return errors.Conflict("payment.CANNOT_CLOSE_UNPAID", "仅可关闭已过期、待核对且未入账的 UPAY PRO 支付单")
+		}
+		return data.Client(txCtx, s.data).Payment.UpdateOneID(p.ID).SetStatus(payment.StatusFailed).SetReviewReason("").Exec(txCtx)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &emptypb.Empty{}, nil
 }
 
 // CapturePayment 补单（M1a 框架——真实渠道拉取 接入）。

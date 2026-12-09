@@ -246,6 +246,9 @@ func (s *AdminSupplyService) DeleteConnection(ctx context.Context, req *adminv1.
 		}
 		return data.BindSocialPageRoute(ctx, s.repo.entClient(ctx), conn, nil)
 	})
+	if err == ErrHasMappings {
+		return nil, kerrors.Conflict("supply.HAS_MAPPINGS", "渠道仍有商品映射，请在「商品映射」中解除后再删除")
+	}
 	if err != nil {
 		return nil, err
 	}

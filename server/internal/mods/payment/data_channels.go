@@ -840,6 +840,9 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			}
 			fact.OrderNo = o.OrderNo
 		}
+		if p.DriverSnapshot == "upay" && p.Status == payment.StatusFailed {
+			reviewReason = "支付单已人工确认未到账并关闭，收到迟到付款，请重新核对"
+		}
 		// 4) 幂等第二层 + 分流推进（支付单 CAS pending→success）
 		now := time.Now().UTC()
 		affected, err := client.Payment.Update().

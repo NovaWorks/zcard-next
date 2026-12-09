@@ -20,17 +20,18 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AdminPaymentService_ListChannels_FullMethodName   = "/zcard.api.admin.v1.AdminPaymentService/ListChannels"
-	AdminPaymentService_ListDrivers_FullMethodName    = "/zcard.api.admin.v1.AdminPaymentService/ListDrivers"
-	AdminPaymentService_FieldOptions_FullMethodName   = "/zcard.api.admin.v1.AdminPaymentService/FieldOptions"
-	AdminPaymentService_CreateChannel_FullMethodName  = "/zcard.api.admin.v1.AdminPaymentService/CreateChannel"
-	AdminPaymentService_UpdateChannel_FullMethodName  = "/zcard.api.admin.v1.AdminPaymentService/UpdateChannel"
-	AdminPaymentService_DeleteChannel_FullMethodName  = "/zcard.api.admin.v1.AdminPaymentService/DeleteChannel"
-	AdminPaymentService_ListPayments_FullMethodName   = "/zcard.api.admin.v1.AdminPaymentService/ListPayments"
-	AdminPaymentService_GetPayment_FullMethodName     = "/zcard.api.admin.v1.AdminPaymentService/GetPayment"
-	AdminPaymentService_CapturePayment_FullMethodName = "/zcard.api.admin.v1.AdminPaymentService/CapturePayment"
-	AdminPaymentService_CreateRefund_FullMethodName   = "/zcard.api.admin.v1.AdminPaymentService/CreateRefund"
-	AdminPaymentService_ListRefunds_FullMethodName    = "/zcard.api.admin.v1.AdminPaymentService/ListRefunds"
+	AdminPaymentService_ListChannels_FullMethodName       = "/zcard.api.admin.v1.AdminPaymentService/ListChannels"
+	AdminPaymentService_ListDrivers_FullMethodName        = "/zcard.api.admin.v1.AdminPaymentService/ListDrivers"
+	AdminPaymentService_FieldOptions_FullMethodName       = "/zcard.api.admin.v1.AdminPaymentService/FieldOptions"
+	AdminPaymentService_CreateChannel_FullMethodName      = "/zcard.api.admin.v1.AdminPaymentService/CreateChannel"
+	AdminPaymentService_UpdateChannel_FullMethodName      = "/zcard.api.admin.v1.AdminPaymentService/UpdateChannel"
+	AdminPaymentService_DeleteChannel_FullMethodName      = "/zcard.api.admin.v1.AdminPaymentService/DeleteChannel"
+	AdminPaymentService_ListPayments_FullMethodName       = "/zcard.api.admin.v1.AdminPaymentService/ListPayments"
+	AdminPaymentService_GetPayment_FullMethodName         = "/zcard.api.admin.v1.AdminPaymentService/GetPayment"
+	AdminPaymentService_CapturePayment_FullMethodName     = "/zcard.api.admin.v1.AdminPaymentService/CapturePayment"
+	AdminPaymentService_CloseUnpaidPayment_FullMethodName = "/zcard.api.admin.v1.AdminPaymentService/CloseUnpaidPayment"
+	AdminPaymentService_CreateRefund_FullMethodName       = "/zcard.api.admin.v1.AdminPaymentService/CreateRefund"
+	AdminPaymentService_ListRefunds_FullMethodName        = "/zcard.api.admin.v1.AdminPaymentService/ListRefunds"
 )
 
 // AdminPaymentServiceClient is the client API for AdminPaymentService service.
@@ -54,6 +55,8 @@ type AdminPaymentServiceClient interface {
 	GetPayment(ctx context.Context, in *GetPaymentRequest, opts ...grpc.CallOption) (*Payment, error)
 	// CapturePayment 补单（主动拉网关状态复走回调管线）。
 	CapturePayment(ctx context.Context, in *CapturePaymentRequest, opts ...grpc.CallOption) (*Payment, error)
+	// CloseUnpaidPayment closes an expired attempt after reconciliation at the gateway.
+	CloseUnpaidPayment(ctx context.Context, in *CloseUnpaidPaymentRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// ── 退款 ──
 	CreateRefund(ctx context.Context, in *CreateRefundRequest, opts ...grpc.CallOption) (*RefundOrder, error)
 	ListRefunds(ctx context.Context, in *ListRefundsRequest, opts ...grpc.CallOption) (*ListRefundsReply, error)
@@ -157,6 +160,16 @@ func (c *adminPaymentServiceClient) CapturePayment(ctx context.Context, in *Capt
 	return out, nil
 }
 
+func (c *adminPaymentServiceClient) CloseUnpaidPayment(ctx context.Context, in *CloseUnpaidPaymentRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, AdminPaymentService_CloseUnpaidPayment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *adminPaymentServiceClient) CreateRefund(ctx context.Context, in *CreateRefundRequest, opts ...grpc.CallOption) (*RefundOrder, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RefundOrder)
@@ -198,6 +211,8 @@ type AdminPaymentServiceServer interface {
 	GetPayment(context.Context, *GetPaymentRequest) (*Payment, error)
 	// CapturePayment 补单（主动拉网关状态复走回调管线）。
 	CapturePayment(context.Context, *CapturePaymentRequest) (*Payment, error)
+	// CloseUnpaidPayment closes an expired attempt after reconciliation at the gateway.
+	CloseUnpaidPayment(context.Context, *CloseUnpaidPaymentRequest) (*emptypb.Empty, error)
 	// ── 退款 ──
 	CreateRefund(context.Context, *CreateRefundRequest) (*RefundOrder, error)
 	ListRefunds(context.Context, *ListRefundsRequest) (*ListRefundsReply, error)
@@ -237,6 +252,9 @@ func (UnimplementedAdminPaymentServiceServer) GetPayment(context.Context, *GetPa
 }
 func (UnimplementedAdminPaymentServiceServer) CapturePayment(context.Context, *CapturePaymentRequest) (*Payment, error) {
 	return nil, status.Error(codes.Unimplemented, "method CapturePayment not implemented")
+}
+func (UnimplementedAdminPaymentServiceServer) CloseUnpaidPayment(context.Context, *CloseUnpaidPaymentRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method CloseUnpaidPayment not implemented")
 }
 func (UnimplementedAdminPaymentServiceServer) CreateRefund(context.Context, *CreateRefundRequest) (*RefundOrder, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateRefund not implemented")
@@ -427,6 +445,24 @@ func _AdminPaymentService_CapturePayment_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AdminPaymentService_CloseUnpaidPayment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CloseUnpaidPaymentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminPaymentServiceServer).CloseUnpaidPayment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminPaymentService_CloseUnpaidPayment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminPaymentServiceServer).CloseUnpaidPayment(ctx, req.(*CloseUnpaidPaymentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AdminPaymentService_CreateRefund_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CreateRefundRequest)
 	if err := dec(in); err != nil {
@@ -505,6 +541,10 @@ var AdminPaymentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CapturePayment",
 			Handler:    _AdminPaymentService_CapturePayment_Handler,
+		},
+		{
+			MethodName: "CloseUnpaidPayment",
+			Handler:    _AdminPaymentService_CloseUnpaidPayment_Handler,
 		},
 		{
 			MethodName: "CreateRefund",

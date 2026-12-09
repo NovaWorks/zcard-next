@@ -44,6 +44,10 @@ service AdminPaymentService {
   rpc CapturePayment(CapturePaymentRequest) returns (Payment) {
     option (google.api.http) = { post: "/api/v1/admin/payments/{id}/capture" body: "*" };
   }
+  // CloseUnpaidPayment closes an expired attempt after reconciliation at the gateway.
+  rpc CloseUnpaidPayment(CloseUnpaidPaymentRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = { post: "/api/v1/admin/payments/{id}/close-unpaid" body: "*" };
+  }
 
   // ── 退款 ──
   rpc CreateRefund(CreateRefundRequest) returns (RefundOrder) {
@@ -191,6 +195,10 @@ message CapturePaymentRequest {
   uint64 id = 1 [(google.api.field_behavior) = REQUIRED];
 }
 
+message CloseUnpaidPaymentRequest {
+  uint64 id = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
 // Payment 支付单。
 message Payment {
   uint64 id = 1;
@@ -207,6 +215,8 @@ message Payment {
   string review_reason = 12;
   int64 expires_at = 13;
   string driver_snapshot = 14;
+  bool capture_supported = 15;
+  bool can_close_unpaid = 16;
 }
 
 message CreateRefundRequest {

@@ -297,6 +297,8 @@ func init() {
 			Op: "zcard.api.admin.v1.AdminPaymentService/GetPayment", Method: "GET", Path: "/api/v1/admin/payments/{id}"},
 		Perm{Code: "payment:capture", Desc: "补单（超管）", Domain: "payment", AdminOnly: true,
 			Op: "zcard.api.admin.v1.AdminPaymentService/CapturePayment", Method: "POST", Path: "/api/v1/admin/payments/{id}/capture"},
+		Perm{Code: "payment:capture", Desc: "确认未到账并关闭支付单（超管）", Domain: "payment", AdminOnly: true,
+			Op: "zcard.api.admin.v1.AdminPaymentService/CloseUnpaidPayment", Method: "POST", Path: "/api/v1/admin/payments/{id}/close-unpaid"},
 		Perm{Code: "order:refund", Desc: "创建退款", Domain: "payment", AdminOnly: true,
 			Op: "zcard.api.admin.v1.AdminPaymentService/CreateRefund", Method: "POST", Path: "/api/v1/admin/refunds"},
 		Perm{Code: "order:refund", Desc: "查看退款", Domain: "payment",

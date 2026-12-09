@@ -8,7 +8,6 @@ import type { TemplateItem } from "@/service/api";
 import { NCheckbox, NCheckboxGroup, NRadioButton, NRadioGroup, NSpace, NTabs as OuterTabs, NTabPane as OuterTabPane } from "naive-ui";
 import { checkAuth } from "@/directives";
 import { resolveMediaUrl } from "@/utils/media";
-import { initCurrency } from "@/utils/money";
 import EmailTest from "./components/email-test.vue";
 import TelegramSettings from "./components/telegram-settings.vue";
 import CurrencyTab from "./components/currency-tab.vue";
@@ -71,7 +70,6 @@ onBeforeRouteLeave(async () => !saving.value && !telegramSaving.value && (!hasDi
 const currencyOptions = ref<{ label: string; value: string }[]>([]);
 const currenciesLoading = ref(false);
 const currencyLoadError = ref("");
-const currencyVersion = ref(0);
 const localeOptions = [
   { label: "简体中文", value: "zh_CN" },
   { label: "English", value: "en" },
@@ -426,10 +424,6 @@ async function saveAll() {
     if (!error) {
       window.$message?.success("设置已保存");
       dirtyKeys.value.clear();
-      if (pending.some((it) => it.group === "i18n" && it.key === "base_currency")) {
-        await Promise.all([initCurrency(true), loadCurrencies()]);
-        currencyVersion.value += 1;
-      }
       if (data?.admin_base_path) window.location.replace(`${data.admin_base_path}/settings`);
     }
   } finally {
@@ -580,7 +574,13 @@ onMounted(() => {
                       <p class="mt-6px text-12px text-gray-500">启用两种语言后，默认主题显示语言切换器；默认语言用于首次访问。</p>
                     </div>
                   </template>
-                  <template v-else-if="item.group === 'i18n' && (item.key === 'base_currency' || item.key === 'display_currency')">
+                  <template v-else-if="item.group === 'i18n' && item.key === 'base_currency'">
+                    <div class="min-w-0 flex-1">
+                      <span>{{ getVal(item) }}</span>
+                      <p class="mt-6px text-12px text-gray-500">商品及资金使用此币种结算。空站可在「货币」页修改，已有业务数据时需要先迁移。</p>
+                    </div>
+                  </template>
+                  <template v-else-if="item.group === 'i18n' && item.key === 'display_currency'">
                     <div class="min-w-0 flex-1">
                       <NSelect
                         :value="String(getVal(item) ?? '')"
@@ -588,14 +588,13 @@ onMounted(() => {
                         :loading="currenciesLoading"
                         :disabled="currenciesLoading || !!currencyLoadError"
                         :input-props="{ 'aria-label': labelOf(item) }"
-                        :options="item.key === 'display_currency' ? [{ label: '跟随基础货币（结算币）', value: '' }, ...currencyOptions] : currencyOptions"
+                        :options="[{ label: '跟随基础货币（结算币）', value: '' }, ...currencyOptions]"
                         @update:value="(v: string) => setVal(item, v)"
                       />
                       <div v-if="currencyLoadError" role="alert" class="mt-6px flex flex-wrap items-center gap-8px text-12px text-red-600">
                         <span>{{ currencyLoadError }}</span><NButton size="tiny" @click="loadCurrencies">重试</NButton>
                       </div>
-                      <p v-if="item.key === 'base_currency'" class="mt-6px text-12px text-gray-500">基础货币也是默认结算货币。已有商品、订单或资金记录时禁止直接切换，现有价格与余额需要专门迁移。</p>
-                      <p v-else class="mt-6px text-12px text-gray-500">仅换算前台显示金额，实际结算使用基础货币。</p>
+                      <p class="mt-6px text-12px text-gray-500">按汇率换算前台展示价格。订单和资金仍按基础货币结算。</p>
                     </div>
                   </template>
                   <template v-else-if="item.options?.length">
@@ -675,7 +674,7 @@ onMounted(() => {
           </template>
         </OuterTabPane>
         <OuterTabPane v-if="checkAuth('settings:currency_read')" name="currency" tab="货币">
-          <CurrencyTab :key="currencyVersion" @updated="currenciesUpdated" />
+          <CurrencyTab @updated="currenciesUpdated" />
         </OuterTabPane>
         <OuterTabPane v-if="checkAuth('audit:read')" name="audit" tab="审计日志">
           <AuditTab />

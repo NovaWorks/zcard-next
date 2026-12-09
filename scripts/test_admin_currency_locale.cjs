@@ -92,13 +92,16 @@ async function screenshot(page, path) {
       await page.goto(`${origin}/admin/settings`);
       await page.getByText('语言货币', { exact: true }).click();
       const base = field(page, '基础货币 / 默认结算货币');
+      const display = field(page, '前端显示货币');
       const defaultLocale = field(page, '默认语言');
       const enabledLocales = field(page, '启用语言列表');
-      await expect(base.locator('.n-base-selection')).toBeVisible();
-      await openSelect(base);
+      await expect(base).toContainText('CNY');
+      await expect(base.locator('.n-base-selection')).toHaveCount(0);
+      await openSelect(display);
       await expect(page.locator('.n-base-select-option:visible').filter({ hasText: /^CNY（¥）$/ })).toBeVisible();
       await expect(page.locator('.n-base-select-option:visible').filter({ hasText: /^AUD（A\$）$/ })).toBeVisible();
       await expect(page.locator('.n-base-select-option:visible').filter({ hasText: /^USD/ })).toHaveCount(0);
+      await option(page, 'AUD（A\\$）');
       await closeSelect(page);
       await openSelect(defaultLocale);
       await expect(page.locator('.n-base-select-option:visible').filter({ hasText: /^简体中文$/ })).toBeVisible();
@@ -121,6 +124,9 @@ async function screenshot(page, path) {
       assert.deepEqual(values.enabled_locales, ['zh_CN']);
       assert.equal(values.default_locale, 'zh_CN');
       const batch = writes[0].body.items;
+      assert.equal(JSON.parse(batch.find(i => i.key === 'display_currency').value_json), 'AUD');
+      assert.equal(batch.some(i => i.key === 'base_currency'), false);
+      assert.equal(values.base_currency, 'CNY');
       assert.equal(JSON.parse(batch.find(i => i.key === 'default_locale').value_json), 'zh_CN');
       assert.deepEqual(JSON.parse(batch.find(i => i.key === 'enabled_locales').value_json), ['zh_CN']);
       await screenshot(page, `/tmp/zcard-admin-locale-${width}.png`);
@@ -146,6 +152,7 @@ async function screenshot(page, path) {
       await page.getByText('货币', { exact: true }).click();
       const audRow = page.locator('.n-data-table-tr').filter({ has: page.locator('.n-data-table-td').getByText('AUD', { exact: true }) });
       await audRow.getByRole('button', { name: '设为默认结算', exact: true }).click();
+      await page.getByRole('button', { name: '确认切换', exact: true }).click();
       await expect.poll(() => values.base_currency).toBe('AUD');
       await expect(audRow).toContainText('默认结算');
       assert.equal(writes.at(-1).path, '/api/v1/admin/settings/i18n/base_currency');
@@ -166,14 +173,14 @@ async function screenshot(page, path) {
       failCurrencyReads = true;
       await page.getByText('站点基础', { exact: true }).click();
       await page.getByText('语言货币', { exact: true }).click();
-      await expect(base.getByRole('alert')).toContainText('货币列表加载失败');
-      await expect(base.locator('.n-base-selection')).toHaveClass(/n-base-selection--disabled/);
+      await expect(display.getByRole('alert')).toContainText('货币列表加载失败');
+      await expect(display.locator('.n-base-selection')).toHaveClass(/n-base-selection--disabled/);
       assert.ok(failedReads > 0);
       await screenshot(page, `/tmp/zcard-admin-currency-retry-${width}.png`);
       failCurrencyReads = false;
-      await base.getByRole('button', { name: '重试', exact: true }).click();
-      await expect(base.getByRole('alert')).toHaveCount(0);
-      await openSelect(base);
+      await display.getByRole('button', { name: '重试', exact: true }).click();
+      await expect(display.getByRole('alert')).toHaveCount(0);
+      await openSelect(display);
       await expect(page.locator('.n-base-select-option:visible').filter({ hasText: /^AUD（A\$）$/ })).toBeVisible();
       await closeSelect(page);
       if (width === 1440) {

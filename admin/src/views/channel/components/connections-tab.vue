@@ -6,12 +6,13 @@
 import { computed, defineAsyncComponent, h, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import {
   NButton, NDataTable, NDropdown, NInput, NInputNumber, NModal, NForm, NFormItem,
-  NSelect, NSpace, NSwitch, NTag, NDrawer, NAlert,
+  NSelect, NSpace, NSwitch, NTag, NDrawer, NAlert, NPopconfirm,
 } from "naive-ui";
 import type { DataTableColumns, DropdownOption } from "naive-ui";
 import {
   fetchSupplyConnections, createSupplyConnection, updateSupplyConnection, deleteSupplyConnection,
   pingSupplyConnection, createSupplySyncTask, fetchSupplySyncTasks, cancelSupplySyncTask, fetchCategories,
+  fetchSupplyMappings, deleteSupplyMapping,
 } from "@/service/api";
 import { checkAuth } from "@/directives";
 import { $t } from "@/locales";
@@ -740,7 +741,7 @@ function rateCol(t: TableTier) {
 
 // 操作列：full/mid 为「测试 + 同步▾ + 任务 + 更多▾」；compact 收进单个「操作▾」（功能不减）
 function moreMenu(row: any): DropdownOption[] {
-  const opts: DropdownOption[] = [{ label: "⏰ 定时计划", key: "schedule" }];
+  const opts: DropdownOption[] = [{ label: "⏰ 定时计划", key: "schedule" }, { label: "商品映射", key: "mappings" }];
   if (canWrite())
     opts.push(
       { label: "导入商品", key: "import", disabled: !!rowProblem(row) },
@@ -755,7 +756,7 @@ function compactMenu(row: any): DropdownOption[] {
   const blocked = !!rowProblem(row);
   const opts: DropdownOption[] = [{ label: "测试连接", key: "ping", disabled: blocked }];
   if (canWrite()) opts.push({ label: "同步", key: "sync", children: syncActions(row) });
-  opts.push({ label: "同步任务", key: "tasks" }, { label: "⏰ 定时计划", key: "schedule" });
+  opts.push({ label: "同步任务", key: "tasks" }, { label: "⏰ 定时计划", key: "schedule" }, { label: "商品映射", key: "mappings" });
   if (canWrite())
     opts.push(
       { label: "导入商品", key: "import", disabled: blocked },
@@ -783,6 +784,9 @@ function onRowAction(row: any, key: string) {
     case "schedule":
       openSchedule(row);
       break;
+    case "mappings":
+      openMappings(row);
+      break;
     case "import":
       openImport(row);
       break;
@@ -792,7 +796,7 @@ function onRowAction(row: any, key: string) {
     case "delete":
       window.$dialog?.warning({
         title: "删除渠道",
-        content: "存在商品映射时不可删除，确定删除？",
+        content: "请先在「商品映射」中解除关联。确定删除此渠道？",
         positiveText: "删除",
         negativeText: "取消",
         onPositiveClick: () => handleDelete(row.id),
@@ -875,6 +879,75 @@ const columns = computed<DataTableColumns<any>>(() => {
 });
 
 const tableScrollWidth = computed(() => tier.value === "compact" ? 340 : tier.value === "mid" ? 1040 : 1350);
+
+const showMappings = ref(false);
+const mappingConnection = ref({ id: 0, name: "" });
+const mappings = ref<any[]>([]);
+const mappingsLoading = ref(false);
+const mappingLoadFailed = ref(false);
+const mappingPage = ref(1);
+const mappingTotal = ref(0);
+const mappingPageSize = 20;
+const removingMapping = ref<number | null>(null);
+let mappingRequest = 0;
+
+function openMappings(row: any) {
+  mappingConnection.value = { id: row.id, name: row.name };
+  mappings.value = [];
+  mappingPage.value = 1;
+  mappingTotal.value = 0;
+  showMappings.value = true;
+  void loadMappings(1);
+}
+
+async function loadMappings(page: number) {
+  const request = ++mappingRequest;
+  mappingsLoading.value = true;
+  mappingLoadFailed.value = false;
+  try {
+    const { data, error } = await fetchSupplyMappings({
+      connection_id: mappingConnection.value.id, page, page_size: mappingPageSize,
+    });
+    if (request !== mappingRequest) return;
+    if (error || !data) {
+      mappingLoadFailed.value = true;
+      return;
+    }
+    const result = data as any;
+    mappingPage.value = page;
+    mappingTotal.value = Number(result.total || 0);
+    mappings.value = result.mappings || [];
+  } finally {
+    if (request === mappingRequest) mappingsLoading.value = false;
+  }
+}
+
+async function unlinkMapping(id: number) {
+  if (removingMapping.value !== null) return;
+  const connection = mappingConnection.value.id;
+  removingMapping.value = id;
+  try {
+    const { error } = await deleteSupplyMapping(id);
+    if (!error) {
+      window.$message?.success("已解除映射");
+      if (mappingConnection.value.id === connection) {
+        await loadMappings(mappings.value.length === 1 ? Math.max(1, mappingPage.value - 1) : mappingPage.value);
+      }
+    }
+  } finally {
+    removingMapping.value = null;
+  }
+}
+
+const mappingColumns: DataTableColumns<any> = [
+  { title: "上游商品 / SKU", key: "upstream_product", ellipsis: { tooltip: true }, render: row => [row.upstream_product, row.upstream_sku].filter(Boolean).join(" / ") || "—" },
+  { title: "本地商品 / SKU ID", key: "local_product_id", render: row => [row.local_product_id, row.local_sku_id].filter(value => Number(value) > 0).join(" / ") || "—" },
+  { title: "分类映射", key: "upstream_category", ellipsis: { tooltip: true }, render: row => [row.upstream_category, Number(row.local_category_id) > 0 ? row.local_category_id : ""].filter(Boolean).join(" → ") || "—" },
+  { title: "操作", key: "actions", width: 90, render: row => canWrite() ? h(NPopconfirm, { onPositiveClick: () => unlinkMapping(row.id) }, {
+    trigger: () => h(NButton, { size: "tiny", loading: removingMapping.value === row.id, disabled: mappingsLoading.value || removingMapping.value !== null }, { default: () => "解绑" }),
+    default: () => "解除此映射？本地商品和历史订单会保留。",
+  }) : null },
+];
 
 async function handleDelete(id: number) {
   const { error } = await deleteSupplyConnection(id);
@@ -1120,6 +1193,24 @@ onMounted(loadDrivers);
 
     <!-- 交互式导入 -->
     <ImportModal v-if="showImport" v-model:show="showImport" :connection="importConn" @imported="load" @task-created="id => { openTasks(importConn.id); selectedImportTask = id; }" />
+
+    <NDrawer v-model:show="showMappings" width="min(760px, 100%)">
+      <NDrawerContent :title="`商品映射 · ${mappingConnection.name}`" closable>
+        <p class="mb-12px text-13px text-gray-500">删除渠道前需解除映射。在售或启用自动上架的关联商品需先下架并关闭自动上架。</p>
+        <NAlert v-if="mappingLoadFailed" type="error" class="mb-12px">
+          映射读取失败 <NButton size="tiny" @click="loadMappings(mappingPage)">重试</NButton>
+        </NAlert>
+        <NDataTable
+          remote
+          :columns="mappingColumns"
+          :data="mappings"
+          :loading="mappingsLoading"
+          :row-key="row => row.id"
+          :scroll-x="520"
+          :pagination="{ page: mappingPage, pageSize: mappingPageSize, itemCount: mappingTotal, onUpdatePage: loadMappings }"
+        />
+      </NDrawerContent>
+    </NDrawer>
 
     <!-- 同步任务抽屉：桌面端加宽到 960 让全列一屏可见；小屏回退 100%，窄屏内部横向滚动 -->
     <NDrawer v-model:show="showTasks" width="min(960px, 100%)">

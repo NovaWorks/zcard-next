@@ -13,6 +13,8 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/procurementorder"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/product"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplyconnection"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplymapping"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplysynctask"
@@ -210,6 +212,9 @@ func (r *SupplyRepoImpl) DeleteConnection(ctx context.Context, id uint64) error 
 		if n > 0 {
 			return ErrHasMappings
 		}
+		if err := guardSupplyRemoval(ctx, c, c.Product.Query().Where(product.UpstreamSourceID(id)), id); err != nil {
+			return err
+		}
 		return c.SupplyConnection.DeleteOneID(id).Exec(ctx)
 	})
 }
@@ -333,13 +338,59 @@ func (r *SupplyRepoImpl) ListMappings(ctx context.Context, connectionID uint64, 
 	return ms, total, err
 }
 
-// DeleteMapping 删除映射。
+// DeleteMapping removes an unused mapping without changing products or order history.
 func (r *SupplyRepoImpl) DeleteMapping(ctx context.Context, id uint64) error {
-	err := data.Client(ctx, r.data).SupplyMapping.DeleteOneID(id).Exec(ctx)
+	err := data.Tx(ctx, r.data, func(ctx context.Context) error {
+		c := data.Client(ctx, r.data)
+		m, err := c.SupplyMapping.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := c.SupplyConnection.UpdateOneID(m.ConnectionID).AddRetryMax(0).Exec(ctx); err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		m, err = c.SupplyMapping.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if running, err := r.HasRunningTask(ctx, m.ConnectionID); err != nil {
+			return err
+		} else if running {
+			return kerrors.Conflict("supply.TASK_RUNNING", "货源仍有未完成任务，请先停止任务后再解绑")
+		}
+		products := c.Product.Query().Where(product.Or(
+			product.ID(m.LocalProductID),
+			product.And(product.UpstreamSourceID(m.ConnectionID), product.UpstreamProductCode(m.UpstreamProduct)),
+		))
+		if err := guardSupplyRemoval(ctx, c, products, m.ConnectionID); err != nil {
+			return err
+		}
+		return c.SupplyMapping.DeleteOneID(id).Exec(ctx)
+	})
 	if err != nil && ent.IsNotFound(err) {
 		return ErrNotFound
 	}
 	return err
+}
+
+func guardSupplyRemoval(ctx context.Context, c *ent.Client, products *ent.ProductQuery, connectionID uint64) error {
+	active, err := products.Where(product.StatusGTE(0), product.Or(product.StatusGT(0), product.AutoListing(true))).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if active {
+		return kerrors.Conflict("supply.PRODUCTS_ACTIVE", "仍有关联商品在售或启用自动上架，请先下架并关闭自动上架")
+	}
+	pending, err := c.ProcurementOrder.Query().Where(procurementorder.ConnectionID(connectionID),
+		procurementorder.StatusIn(procurementorder.StatusPending, procurementorder.StatusSubmitted,
+			procurementorder.StatusPolling, procurementorder.StatusRefunding, procurementorder.StatusManual)).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if pending {
+		return kerrors.Conflict("supply.PROCUREMENT_PENDING", "货源仍有待处理采购，请先完成处理")
+	}
+	return nil
 }
 
 // GetMapping 按上游键查映射（同步 upsert 判据）。

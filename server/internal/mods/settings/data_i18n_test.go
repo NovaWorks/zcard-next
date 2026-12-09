@@ -185,6 +185,22 @@ func TestBaseCurrencySwitchProtectsCustomAmountSettings(t *testing.T) {
 	}
 }
 
+func TestBaseCurrencySwitchAcceptsHistoricalEmptyGiftTiers(t *testing.T) {
+	ctx := context.Background()
+	_, s, cs := i18nTestData(t)
+	if _, err := cs.CreateCurrency(ctx, &adminv1.CreateCurrencyRequest{Code: "AUD", Symbol: "$", Precision: 2, RateJson: "0.2"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, group := range []string{"recharge", "supplier_recharge"} {
+		if _, err := s.UpdateSetting(ctx, &adminv1.UpdateSettingRequest{Group: group, Key: "gift_tiers", ValueJson: "[]"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.UpdateSetting(ctx, &adminv1.UpdateSettingRequest{Group: "i18n", Key: "base_currency", ValueJson: `"AUD"`}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestBaseCurrencySwitchRollsBackAllRates(t *testing.T) {
 	ctx := context.Background()
 	d, s, cs := i18nTestData(t)

@@ -145,10 +145,13 @@ func TestConnectionCRUD(t *testing.T) {
 		t.Fatalf("重配凭据未生效: %s", plain)
 	}
 
+	p := d.Client.Product.Create().SetName("上游商品").SetSlug("upstream-p1").SetUpstreamSourceID(conn.ID).
+		SetUpstreamProductCode("P1").SetStatus(1).SaveX(ctx)
 	// 有映射 → 删除拒绝
 	err = r.UpsertMapping(ctx, &ent.SupplyMapping{
 		ConnectionID:    conn.ID,
 		UpstreamProduct: "P1",
+		LocalProductID:  p.ID,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -158,11 +161,22 @@ func TestConnectionCRUD(t *testing.T) {
 	}
 	// 删映射后可删
 	ms, _, _ := r.ListMappings(ctx, conn.ID, 1, 10)
+	if err := r.DeleteMapping(ctx, ms[0].ID); err == nil {
+		t.Fatal("在售商品的映射被移除")
+	}
+	d.Client.Product.UpdateOne(p).SetStatus(0).SetAutoListing(true).ExecX(ctx)
+	if err := r.DeleteMapping(ctx, ms[0].ID); err == nil {
+		t.Fatal("可自动上架的商品映射被移除")
+	}
+	d.Client.Product.UpdateOne(p).SetAutoListing(false).ExecX(ctx)
 	if err := r.DeleteMapping(ctx, ms[0].ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.DeleteConnection(ctx, conn.ID); err != nil {
 		t.Fatalf("删除连接失败: %v", err)
+	}
+	if got := d.Client.Product.GetX(ctx, p.ID); got.Status != 0 {
+		t.Fatal("商品数据未保留")
 	}
 }
 
