@@ -127,6 +127,8 @@ message Product {
   FlashOffer flash_sale = 20;
   bool category_recommend = 23;
   bool category_pinned = 24;
+  // 商品详情图集，按后台设置顺序返回，仅在详情接口下发。
+  repeated string images = 25;
   google.protobuf.Struct social_schema = 55;
 
 }

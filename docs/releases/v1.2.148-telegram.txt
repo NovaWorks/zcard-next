@@ -1,0 +1,7 @@
+ZCard v1.2.148 已发布
+
+• 商品详情支持展示后台图集，可切换缩略图和浏览大图。
+• 默认结算币种切换前可预检，查看拦截原因及当前金额。
+• 修复前台商品卡片悬停抖动。
+
+https://github.com/NovaWorks/zcard-next/releases/tag/v1.2.148

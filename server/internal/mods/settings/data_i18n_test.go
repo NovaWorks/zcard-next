@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -198,6 +200,77 @@ func TestBaseCurrencySwitchAcceptsHistoricalEmptyGiftTiers(t *testing.T) {
 	}
 	if _, err := s.UpdateSetting(ctx, &adminv1.UpdateSettingRequest{Group: "i18n", Key: "base_currency", ValueJson: `"AUD"`}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestBaseCurrencyChangePreviewListsAllBlockersWithoutWrites(t *testing.T) {
+	ctx := context.Background()
+	d, settings, currencies := i18nTestData(t)
+	usd, err := currencies.CreateCurrency(ctx, &adminv1.CreateCurrencyRequest{Code: "USD", Symbol: "$", Precision: 2, RateJson: "0.149"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []*adminv1.UpdateSettingRequest{
+		{Group: "recharge", Key: "min_amount", ValueJson: "500"},
+		{Group: "withdraw", Key: "min_amount", ValueJson: `"1000"`},
+		{Group: "recharge", Key: "gift_tiers", ValueJson: "[]"},
+	} {
+		if _, err := settings.UpdateSetting(ctx, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.Client.Order.Create().SetOrderNo("preview-order").SetTotalAmount(200).SaveX(ctx)
+	d.Client.WalletAccount.Create().SetUserID(7).SetCurrency("CNY").SaveX(ctx)
+	d.Client.Currency.Create().SetCode("EUR").SetSymbol("€").SetRate(0).SetEnabled(false).SaveX(ctx)
+	repo := NewRepoImpl(d)
+	before, err := repo.List(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := &adminv1.PreviewBaseCurrencyChangeRequest{Code: "USD"}
+	preview, err := currencies.PreviewBaseCurrencyChange(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if preview.GetCanSwitch() || preview.GetCurrentCode() != "CNY" || preview.GetTargetCode() != "USD" ||
+		!slices.Equal(preview.GetBusinessBlockers(), []string{"订单", "钱包账户"}) ||
+		!slices.Equal(preview.GetCurrencyErrors(), []string{"EUR 的汇率无效或为零，请先修正"}) {
+		t.Fatalf("unexpected preview: %v", preview)
+	}
+	got := preview.GetSettings()
+	if len(got) != 2 ||
+		!proto.Equal(got[0], &adminv1.MonetarySettingBlocker{Group: "recharge", GroupLabel: "充值", Key: "min_amount",
+			Label: "最小充值金额（分）", CurrentValueJson: "500", DefaultValueJson: "1000"}) ||
+		!proto.Equal(got[1], &adminv1.MonetarySettingBlocker{Group: "withdraw", GroupLabel: "提现", Key: "min_amount",
+			Label: "最小提现金额（分）", CurrentValueJson: `"1000"`, DefaultValueJson: "1000"}) {
+		t.Fatalf("unexpected setting blockers: %v", got)
+	}
+	after, err := repo.List(ctx, "")
+	if err != nil || !reflect.DeepEqual(before, after) ||
+		d.Client.Currency.Query().Where(currency.Code(usd.Code)).OnlyX(ctx).Rate != 0.149 {
+		t.Fatal("preview changed settings or rates")
+	}
+}
+
+func TestBaseCurrencyChangePreviewDoesNotAuthorizeLaterWrites(t *testing.T) {
+	ctx := context.Background()
+	d, settings, currencies := i18nTestData(t)
+	if _, err := currencies.CreateCurrency(ctx, &adminv1.CreateCurrencyRequest{Code: "USD", Symbol: "$", Precision: 2, RateJson: "0.149"}); err != nil {
+		t.Fatal(err)
+	}
+	req := &adminv1.PreviewBaseCurrencyChangeRequest{Code: "USD"}
+	preview, err := currencies.PreviewBaseCurrencyChange(ctx, req)
+	if err != nil || !preview.GetCanSwitch() {
+		t.Fatalf("empty site was blocked: %v, %v", preview, err)
+	}
+	d.Client.WalletAccount.Create().SetUserID(7).SetCurrency("CNY").SaveX(ctx)
+	_, err = settings.UpdateSetting(ctx, &adminv1.UpdateSettingRequest{Group: "i18n", Key: "base_currency", ValueJson: `"USD"`})
+	if errors.FromError(err).Reason != "settings.CURRENCY_CHANGE_LOCKED" || baseCurrencyCode(ctx, d) != "CNY" {
+		t.Fatalf("save accepted a stale preview: %v", err)
+	}
+	if _, err := settings.UpdateSetting(ctx, &adminv1.UpdateSettingRequest{Group: "i18n", Key: "display_currency", ValueJson: `"USD"`}); err != nil {
+		t.Fatalf("business data blocked display-only change: %v", err)
 	}
 }
 

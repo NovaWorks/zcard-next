@@ -20,10 +20,11 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AdminCurrencyService_ListCurrencies_FullMethodName = "/zcard.api.admin.v1.AdminCurrencyService/ListCurrencies"
-	AdminCurrencyService_CreateCurrency_FullMethodName = "/zcard.api.admin.v1.AdminCurrencyService/CreateCurrency"
-	AdminCurrencyService_UpdateCurrency_FullMethodName = "/zcard.api.admin.v1.AdminCurrencyService/UpdateCurrency"
-	AdminCurrencyService_DeleteCurrency_FullMethodName = "/zcard.api.admin.v1.AdminCurrencyService/DeleteCurrency"
+	AdminCurrencyService_ListCurrencies_FullMethodName            = "/zcard.api.admin.v1.AdminCurrencyService/ListCurrencies"
+	AdminCurrencyService_PreviewBaseCurrencyChange_FullMethodName = "/zcard.api.admin.v1.AdminCurrencyService/PreviewBaseCurrencyChange"
+	AdminCurrencyService_CreateCurrency_FullMethodName            = "/zcard.api.admin.v1.AdminCurrencyService/CreateCurrency"
+	AdminCurrencyService_UpdateCurrency_FullMethodName            = "/zcard.api.admin.v1.AdminCurrencyService/UpdateCurrency"
+	AdminCurrencyService_DeleteCurrency_FullMethodName            = "/zcard.api.admin.v1.AdminCurrencyService/DeleteCurrency"
 )
 
 // AdminCurrencyServiceClient is the client API for AdminCurrencyService service.
@@ -34,6 +35,8 @@ const (
 type AdminCurrencyServiceClient interface {
 	// ListCurrencies 全部货币（含停用）。
 	ListCurrencies(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (*CurrencyList, error)
+	// PreviewBaseCurrencyChange checks whether a settlement currency change is available.
+	PreviewBaseCurrencyChange(ctx context.Context, in *PreviewBaseCurrencyChangeRequest, opts ...grpc.CallOption) (*BaseCurrencyChangePreview, error)
 	// CreateCurrency 新增货币（code 唯一）。
 	CreateCurrency(ctx context.Context, in *CreateCurrencyRequest, opts ...grpc.CallOption) (*Currency, error)
 	// UpdateCurrency 修改货币（rate/precision/symbol/启停）。
@@ -54,6 +57,16 @@ func (c *adminCurrencyServiceClient) ListCurrencies(ctx context.Context, in *emp
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CurrencyList)
 	err := c.cc.Invoke(ctx, AdminCurrencyService_ListCurrencies_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminCurrencyServiceClient) PreviewBaseCurrencyChange(ctx context.Context, in *PreviewBaseCurrencyChangeRequest, opts ...grpc.CallOption) (*BaseCurrencyChangePreview, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BaseCurrencyChangePreview)
+	err := c.cc.Invoke(ctx, AdminCurrencyService_PreviewBaseCurrencyChange_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +111,8 @@ func (c *adminCurrencyServiceClient) DeleteCurrency(ctx context.Context, in *Del
 type AdminCurrencyServiceServer interface {
 	// ListCurrencies 全部货币（含停用）。
 	ListCurrencies(context.Context, *emptypb.Empty) (*CurrencyList, error)
+	// PreviewBaseCurrencyChange checks whether a settlement currency change is available.
+	PreviewBaseCurrencyChange(context.Context, *PreviewBaseCurrencyChangeRequest) (*BaseCurrencyChangePreview, error)
 	// CreateCurrency 新增货币（code 唯一）。
 	CreateCurrency(context.Context, *CreateCurrencyRequest) (*Currency, error)
 	// UpdateCurrency 修改货币（rate/precision/symbol/启停）。
@@ -116,6 +131,9 @@ type UnimplementedAdminCurrencyServiceServer struct{}
 
 func (UnimplementedAdminCurrencyServiceServer) ListCurrencies(context.Context, *emptypb.Empty) (*CurrencyList, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListCurrencies not implemented")
+}
+func (UnimplementedAdminCurrencyServiceServer) PreviewBaseCurrencyChange(context.Context, *PreviewBaseCurrencyChangeRequest) (*BaseCurrencyChangePreview, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewBaseCurrencyChange not implemented")
 }
 func (UnimplementedAdminCurrencyServiceServer) CreateCurrency(context.Context, *CreateCurrencyRequest) (*Currency, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateCurrency not implemented")
@@ -161,6 +179,24 @@ func _AdminCurrencyService_ListCurrencies_Handler(srv interface{}, ctx context.C
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AdminCurrencyServiceServer).ListCurrencies(ctx, req.(*emptypb.Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminCurrencyService_PreviewBaseCurrencyChange_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewBaseCurrencyChangeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminCurrencyServiceServer).PreviewBaseCurrencyChange(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminCurrencyService_PreviewBaseCurrencyChange_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminCurrencyServiceServer).PreviewBaseCurrencyChange(ctx, req.(*PreviewBaseCurrencyChangeRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -229,6 +265,10 @@ var AdminCurrencyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListCurrencies",
 			Handler:    _AdminCurrencyService_ListCurrencies_Handler,
+		},
+		{
+			MethodName: "PreviewBaseCurrencyChange",
+			Handler:    _AdminCurrencyService_PreviewBaseCurrencyChange_Handler,
 		},
 		{
 			MethodName: "CreateCurrency",

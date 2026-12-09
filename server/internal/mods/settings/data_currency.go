@@ -4,12 +4,15 @@ package settings
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 	"strconv"
 
 	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/currency"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/settings/port"
 
 	"github.com/go-kratos/kratos/v3/errors"
 	"github.com/shopspring/decimal"
@@ -82,6 +85,65 @@ func (s *AdminCurrencyService) ListCurrencies(ctx context.Context, _ *emptypb.Em
 		out.Currencies = append(out.Currencies, toPBCurrency(r))
 	}
 	return out, nil
+}
+
+// PreviewBaseCurrencyChange reads all blocking conditions without taking a write lock.
+func (s *AdminCurrencyService) PreviewBaseCurrencyChange(ctx context.Context, req *adminv1.PreviewBaseCurrencyChangeRequest) (*adminv1.BaseCurrencyChangePreview, error) {
+	current, err := data.BaseCurrency(ctx, s.data)
+	if err != nil {
+		return nil, err
+	}
+	repo := NewRepoImpl(s.data)
+	target, display, err := repo.i18nCurrencySelection(ctx, []port.Item{
+		{Group: "i18n", Key: "base_currency", Value: json.RawMessage(strconv.Quote(req.GetCode()))},
+	})
+	if err != nil {
+		return nil, err
+	}
+	reply := &adminv1.BaseCurrencyChangePreview{CurrentCode: current, TargetCode: target}
+	if current == target {
+		return reply, nil
+	}
+	client := data.Client(ctx, s.data)
+	codes := []string{target}
+	if display != "" && display != target {
+		codes = append(codes, display)
+	}
+	canPlanRates := true
+	for _, code := range codes {
+		if err := validateSelectedCurrency(ctx, client, code); err != nil {
+			if errors.Code(err) != http.StatusBadRequest {
+				return nil, err
+			}
+			reply.CurrencyErrors = append(reply.CurrencyErrors, code+" · "+errors.FromError(err).Message)
+			if code == target {
+				canPlanRates = false
+			}
+		}
+	}
+	settings, err := repo.monetarySettingBlockers(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	for _, blocker := range settings {
+		reply.Settings = append(reply.Settings, &adminv1.MonetarySettingBlocker{
+			Group: blocker.group, GroupLabel: blocker.groupLabel, Key: blocker.key, Label: blocker.label,
+			CurrentValueJson: blocker.currentJSON, DefaultValueJson: blocker.defaultJSON,
+		})
+	}
+	reply.BusinessBlockers, err = currencyBusinessBlockers(ctx, client, false)
+	if err != nil {
+		return nil, err
+	}
+	if canPlanRates {
+		_, issues, err := planCurrencyRates(ctx, client, target)
+		if err != nil {
+			return nil, err
+		}
+		reply.CurrencyErrors = append(reply.CurrencyErrors, issues...)
+	}
+	reply.CanSwitch = len(reply.Settings) == 0 && len(reply.BusinessBlockers) == 0 && len(reply.CurrencyErrors) == 0
+	return reply, nil
 }
 
 // CreateCurrency 新增（code 唯一）。

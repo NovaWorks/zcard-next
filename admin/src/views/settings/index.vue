@@ -60,6 +60,10 @@ async function switchOuter(tab: string) {
     outerTab.value = tab;
   } finally { switching = false; }
 }
+async function openParameterGroup(group: string) {
+  await switchOuter("settings");
+  if (outerTab.value === "settings") await switchGroup(group);
+}
 function beforeUnload(event: BeforeUnloadEvent) {
   if (hasDirty()) { event.preventDefault(); event.returnValue = ''; }
 }
@@ -674,7 +678,7 @@ onMounted(() => {
           </template>
         </OuterTabPane>
         <OuterTabPane v-if="checkAuth('settings:currency_read')" name="currency" tab="货币">
-          <CurrencyTab @updated="currenciesUpdated" />
+          <CurrencyTab @updated="currenciesUpdated" @open-settings="openParameterGroup" />
         </OuterTabPane>
         <OuterTabPane v-if="checkAuth('audit:read')" name="audit" tab="审计日志">
           <AuditTab />

@@ -14,6 +14,10 @@ service AdminCurrencyService {
   rpc ListCurrencies(google.protobuf.Empty) returns (CurrencyList) {
     option (google.api.http) = { get: "/api/v1/admin/currencies" };
   }
+  // PreviewBaseCurrencyChange checks whether a settlement currency change is available.
+  rpc PreviewBaseCurrencyChange(PreviewBaseCurrencyChangeRequest) returns (BaseCurrencyChangePreview) {
+    option (google.api.http) = { get: "/api/v1/admin/currencies/{code}/base-change-preview" };
+  }
   // CreateCurrency 新增货币（code 唯一）。
   rpc CreateCurrency(CreateCurrencyRequest) returns (Currency) {
     option (google.api.http) = {
@@ -36,6 +40,28 @@ service AdminCurrencyService {
 
 message CurrencyList {
   repeated Currency currencies = 1;
+}
+
+message PreviewBaseCurrencyChangeRequest {
+  string code = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+message BaseCurrencyChangePreview {
+  string current_code = 1;
+  string target_code = 2;
+  bool can_switch = 3;
+  repeated MonetarySettingBlocker settings = 4;
+  repeated string business_blockers = 5;
+  repeated string currency_errors = 6;
+}
+
+message MonetarySettingBlocker {
+  string group = 1;
+  string group_label = 2;
+  string key = 3;
+  string label = 4;
+  string current_value_json = 5;
+  string default_value_json = 6;
 }
 
 // Currency 货币（rate 为 decimal 字符串）。

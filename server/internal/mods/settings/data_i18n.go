@@ -91,32 +91,44 @@ func mergedI18n(current, changes []port.Item) (map[string]json.RawMessage, error
 }
 
 // These values have an implicit currency unit even before any orders exist.
-var monetarySettingKeys = map[string][]string{
-	"ticket":            {"urgent_fee"},
-	"recharge":          {"min_amount", "max_amount", "gift_tiers"},
-	"supplier_recharge": {"min_amount", "max_amount", "gift_tiers"},
-	"withdraw":          {"min_amount", "fee_value"},
-	"points":            {"deduct_rate"},
+var monetarySettingGroups = []struct {
+	group string
+	keys  []string
+}{
+	{"ticket", []string{"urgent_fee"}},
+	{"recharge", []string{"min_amount", "max_amount", "gift_tiers"}},
+	{"supplier_recharge", []string{"min_amount", "max_amount", "gift_tiers"}},
+	{"points", []string{"deduct_rate"}},
+	{"withdraw", []string{"min_amount", "fee_value"}},
 }
 
 func hasCurrencyConfigurationWrites(items []port.Item) bool {
 	if hasI18nWrites(items) {
 		return true
 	}
-	for _, it := range items {
-		for _, key := range monetarySettingKeys[it.Group] {
-			if it.Key == key {
-				return true
+	for _, group := range monetarySettingGroups {
+		for _, it := range items {
+			if it.Group != group.group {
+				continue
+			}
+			for _, key := range group.keys {
+				if it.Key == key {
+					return true
+				}
 			}
 		}
 	}
 	return false
 }
 
-func (r *RepoImpl) ensureDefaultMonetarySettings(ctx context.Context, changes []port.Item) error {
+type monetarySettingBlocker struct {
+	group, groupLabel, key, label, currentJSON, defaultJSON string
+}
+
+func (r *RepoImpl) monetarySettingBlockers(ctx context.Context, changes []port.Item) ([]monetarySettingBlocker, error) {
 	current, err := r.List(ctx, "")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	values := map[string]json.RawMessage{}
 	for _, list := range [][]port.Item{current, changes} {
@@ -124,10 +136,11 @@ func (r *RepoImpl) ensureDefaultMonetarySettings(ctx context.Context, changes []
 			values[it.Group+"."+it.Key] = it.Value
 		}
 	}
-	for group, keys := range monetarySettingKeys {
-		g, _ := Group(group)
-		for _, key := range keys {
-			raw, exists := values[group+"."+key]
+	var blockers []monetarySettingBlocker
+	for _, group := range monetarySettingGroups {
+		g, _ := Group(group.group)
+		for _, key := range group.keys {
+			raw, exists := values[group.group+"."+key]
 			if !exists {
 				continue
 			}
@@ -141,38 +154,59 @@ func (r *RepoImpl) ensureDefaultMonetarySettings(ctx context.Context, changes []
 					continue
 				}
 			}
-			return errors.Conflict("settings.CURRENCY_CHANGE_LOCKED", "已有自定义金额设置（"+g.Desc+" / "+g.Labels[key]+"），默认值为 "+def+"，请先核对后再切换基础货币")
+			blockers = append(blockers, monetarySettingBlocker{
+				group: group.group, groupLabel: g.Desc, key: key, label: g.Labels[key],
+				currentJSON: string(raw), defaultJSON: def,
+			})
 		}
+	}
+	return blockers, nil
+}
+
+func (r *RepoImpl) i18nCurrencySelection(ctx context.Context, items []port.Item) (base, display string, err error) {
+	current, err := r.List(ctx, "i18n")
+	if err != nil {
+		return "", "", err
+	}
+	values, err := mergedI18n(current, items)
+	if err != nil {
+		return "", "", err
+	}
+	_ = json.Unmarshal(values["base_currency"], &base)
+	_ = json.Unmarshal(values["display_currency"], &display)
+	return base, display, nil
+}
+
+func validCurrencyRate(rate float64) bool {
+	return rate > 0 && !math.IsInf(rate, 0)
+}
+
+func validateSelectedCurrency(ctx context.Context, c *ent.Client, code string) error {
+	if code == "" {
+		return nil
+	}
+	row, err := c.Currency.Query().Where(currency.Code(code), currency.Enabled(true)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return errors.BadRequest("settings.CURRENCY_NOT_ENABLED", "货币不存在或未启用，请先在「货币」页创建并启用")
+	}
+	if err != nil {
+		return err
+	}
+	if !validCurrencyRate(row.Rate) {
+		return errors.BadRequest("settings.CURRENCY_BAD_RATE", "所选货币须设置大于零的有效汇率")
 	}
 	return nil
 }
 
 func (r *RepoImpl) prepareI18nWrites(ctx context.Context, items []port.Item) error {
-	current, err := r.List(ctx, "i18n")
-	if err != nil {
-		return err
-	}
-	values, err := mergedI18n(current, items)
+	nextBase, display, err := r.i18nCurrencySelection(ctx, items)
 	if err != nil {
 		return err
 	}
 	client := data.Client(ctx, r.data)
-	var nextBase, display string
-	_ = json.Unmarshal(values["base_currency"], &nextBase)
-	_ = json.Unmarshal(values["display_currency"], &display)
 	for _, code := range []string{nextBase, display} {
-		if code == "" {
-			continue
-		}
-		row, e := client.Currency.Query().Where(currency.Code(code), currency.Enabled(true)).Only(ctx)
-		if ent.IsNotFound(e) {
-			return errors.BadRequest("settings.CURRENCY_NOT_ENABLED", "货币不存在或未启用，请先在「货币」页创建并启用")
-		}
-		if e != nil {
-			return e
-		}
-		if row.Rate <= 0 || math.IsNaN(row.Rate) || math.IsInf(row.Rate, 0) {
-			return errors.BadRequest("settings.CURRENCY_BAD_RATE", "所选货币须设置大于零的有效汇率")
+		if err := validateSelectedCurrency(ctx, client, code); err != nil {
+			return err
 		}
 	}
 	base, err := data.BaseCurrency(ctx, r.data)
@@ -182,44 +216,81 @@ func (r *RepoImpl) prepareI18nWrites(ctx context.Context, items []port.Item) err
 	if nextBase == base {
 		return nil
 	}
-	if err := r.ensureDefaultMonetarySettings(ctx, items); err != nil {
-		return err
-	}
-	if err := ensureCurrencySwitchEmpty(ctx, client); err != nil {
-		return err
-	}
-	rows, err := client.Currency.Query().All(ctx)
+	settings, err := r.monetarySettingBlockers(ctx, items)
 	if err != nil {
 		return err
 	}
-	var divisor decimal.Decimal
-	for _, row := range rows {
-		if row.Code == nextBase {
-			divisor = decimal.NewFromFloat(row.Rate)
-		}
+	if len(settings) > 0 {
+		blocker := settings[0]
+		return errors.Conflict("settings.CURRENCY_CHANGE_LOCKED", "已有自定义金额设置（"+blocker.groupLabel+" / "+blocker.label+"），默认值为 "+blocker.defaultJSON+"，请先核对后再切换基础货币")
 	}
-	for _, row := range rows {
-		if row.Rate <= 0 || math.IsNaN(row.Rate) || math.IsInf(row.Rate, 0) {
-			return errors.BadRequest("settings.CURRENCY_BAD_RATE", "请先修复货币表中无效或为零的汇率")
-		}
-		rate := decimal.NewFromFloat(row.Rate).Div(divisor).Round(8)
-		if row.Code == nextBase {
-			rate = decimal.NewFromInt(1)
-		}
-		if !rate.IsPositive() || rate.GreaterThan(decimal.RequireFromString("999999999999.99999999")) {
-			return errors.BadRequest("settings.CURRENCY_BAD_RATE", "切换后的汇率超出支持范围，请调整货币汇率")
-		}
-		f, _ := rate.Float64()
-		if err := client.Currency.UpdateOneID(row.ID).SetRate(f).Exec(ctx); err != nil {
+	business, err := currencyBusinessBlockers(ctx, client, true)
+	if err != nil {
+		return err
+	}
+	if len(business) > 0 {
+		return errors.Conflict("settings.CURRENCY_CHANGE_LOCKED", "已有"+business[0]+"，不能直接切换基础货币；现有价格和资金需要专门迁移")
+	}
+	rates, issues, err := planCurrencyRates(ctx, client, nextBase)
+	if err != nil {
+		return err
+	}
+	if len(issues) > 0 {
+		return errors.BadRequest("settings.CURRENCY_BAD_RATE", issues[0])
+	}
+	for _, change := range rates {
+		if err := client.Currency.UpdateOneID(change.id).SetRate(change.rate).Exec(ctx); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+type currencyRateChange struct {
+	id   uint64
+	rate float64
+}
+
+// planCurrencyRates calculates the rates for both preview and save, without writing them.
+func planCurrencyRates(ctx context.Context, client *ent.Client, nextBase string) ([]currencyRateChange, []string, error) {
+	rows, err := client.Currency.Query().Order(ent.Asc(currency.FieldCode)).All(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	var divisor decimal.Decimal
+	for _, row := range rows {
+		if row.Code == nextBase && validCurrencyRate(row.Rate) {
+			divisor = decimal.NewFromFloat(row.Rate)
+		}
+	}
+	if !divisor.IsPositive() {
+		return nil, []string{nextBase + " 的基础汇率无效，请刷新后核对"}, nil
+	}
+	maxRate := decimal.RequireFromString("999999999999.99999999")
+	rates := make([]currencyRateChange, 0, len(rows))
+	var issues []string
+	for _, row := range rows {
+		if !validCurrencyRate(row.Rate) {
+			issues = append(issues, row.Code+" 的汇率无效或为零，请先修正")
+			continue
+		}
+		rate := decimal.NewFromFloat(row.Rate).Div(divisor).Round(8)
+		if row.Code == nextBase {
+			rate = decimal.NewFromInt(1)
+		}
+		if !rate.IsPositive() || rate.GreaterThan(maxRate) {
+			issues = append(issues, row.Code+" 切换后的汇率超出支持范围，请先调整汇率")
+			continue
+		}
+		f, _ := rate.Float64()
+		rates = append(rates, currencyRateChange{id: row.ID, rate: f})
+	}
+	return rates, issues, nil
+}
+
 // A single-currency ledger may only choose its unit before pricing/funding starts.
 // Existing zero-balance accounts still prevent relabeling historical transactions.
-func ensureCurrencySwitchEmpty(ctx context.Context, c *ent.Client) error {
+func currencyBusinessBlockers(ctx context.Context, c *ent.Client, firstOnly bool) ([]string, error) {
 	checks := []struct {
 		name   string
 		exists func(context.Context) (bool, error)
@@ -266,16 +337,20 @@ func ensureCurrencySwitchEmpty(ctx context.Context, c *ent.Client) error {
 		{"货源连接", c.SupplyConnection.Query().Exist},
 		{"抽奖", c.LotteryActivity.Query().Exist},
 	}
+	var blockers []string
 	for _, check := range checks {
 		exists, err := check.exists(ctx)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if exists {
-			return errors.Conflict("settings.CURRENCY_CHANGE_LOCKED", "已有"+check.name+"，不能直接切换基础货币；现有价格和资金需要专门迁移")
+			blockers = append(blockers, check.name)
+			if firstOnly {
+				break
+			}
 		}
 	}
-	return nil
+	return blockers, nil
 }
 
 func currencyIsReferenced(ctx context.Context, d *data.Data, code string) (bool, error) {

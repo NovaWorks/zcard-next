@@ -57,6 +57,7 @@ export interface Product {
   slug: string;
   description: string;
   cover: string;
+  images?: string[];
   price_cents: number;
   stock_type: string;
   stock: number;

@@ -44,6 +44,7 @@ async function screenshot(page, path) {
       const errors = [], writes = [];
       page.setDefaultTimeout(10000);
       let failCurrencyReads = false, failedReads = 0;
+      let blockCurrencySwitch = true, currencyPreviews = 0;
       const values = { base_currency: 'CNY', display_currency: '', default_locale: 'zh_CN', enabled_locales: ['zh_CN', 'en'] };
       const currencies = [
         { code: 'CNY', symbol: '¥', position: 'prefix', precision: 2, rate_json: '1', enabled: true, sort: 0 },
@@ -76,7 +77,23 @@ async function screenshot(page, path) {
             writes.push({ path: p, body });
             for (const item of body.items) if (item.group === 'i18n') values[item.key] = JSON.parse(item.value_json);
             data = { updated: body.items.length };
-          } else data = { items: url.searchParams.get('group') === 'i18n' ? settingsItems(values) : [] };
+          } else {
+            const group = url.searchParams.get('group');
+            if (group === 'i18n') data = { items: settingsItems(values) };
+            if (group === 'recharge') data = { items: [{ group, key: 'min_amount', label: '最小充值金额（分）', value_json: '500' }] };
+          }
+        }
+        if (p.endsWith('/currencies/AUD/base-change-preview')) {
+          assert.equal(request.method(), 'GET');
+          currencyPreviews++;
+          data = { current_code: values.base_currency, target_code: 'AUD', can_switch: !blockCurrencySwitch };
+          if (blockCurrencySwitch) {
+            data.settings = [
+              { group: 'recharge', group_label: '充值', key: 'min_amount', label: '最小充值金额（分）', current_value_json: '500', default_value_json: '1000' },
+              { group: 'withdraw', group_label: '提现', key: 'min_amount', label: '最小提现金额（分）', current_value_json: '2000', default_value_json: '1000' },
+            ];
+            data.business_blockers = ['订单', '钱包账户'];
+          }
         }
         if (p.endsWith('/settings/i18n/base_currency') && request.method() === 'PUT') {
           const body = request.postDataJSON();
@@ -148,10 +165,26 @@ async function screenshot(page, path) {
       await expect(enabledLocales.locator('.n-tag')).toHaveCount(2);
       await screenshot(page, `/tmp/zcard-admin-locale-english-${width}.png`);
 
-      // Currency tab posts the sole accounting setting and reflects server state.
+      // Preview shows every blocker together and links to the right setting without writing.
       await page.getByText('货币', { exact: true }).click();
       const audRow = page.locator('.n-data-table-tr').filter({ has: page.locator('.n-data-table-td').getByText('AUD', { exact: true }) });
       await audRow.getByRole('button', { name: '设为默认结算', exact: true }).click();
+      await expect(page.getByText('充值 · 最小充值金额（分）', { exact: true })).toBeVisible();
+      await expect(page.getByText('提现 · 最小提现金额（分）', { exact: true })).toBeVisible();
+      await expect(page.getByText('当前值 500，默认值 1000', { exact: true })).toBeVisible();
+      await expect(page.getByText('钱包账户', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: '确认切换', exact: true })).toHaveCount(0);
+      assert.equal(writes.length, 2);
+      await page.getByRole('button', { name: '前往充值设置', exact: true }).click();
+      await expect(field(page, '最小充值金额（分）').locator('input')).toHaveValue('500');
+
+      // With the blockers resolved, the preview still waits for explicit confirmation.
+      blockCurrencySwitch = false;
+      await page.getByText('货币', { exact: true }).click();
+      await audRow.getByRole('button', { name: '设为默认结算', exact: true }).click();
+      await expect(page.getByRole('button', { name: '确认切换', exact: true })).toBeVisible();
+      assert.equal(currencyPreviews, 2);
+      assert.equal(writes.length, 2);
       await page.getByRole('button', { name: '确认切换', exact: true }).click();
       await expect.poll(() => values.base_currency).toBe('AUD');
       await expect(audRow).toContainText('默认结算');

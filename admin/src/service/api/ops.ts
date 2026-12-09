@@ -18,6 +18,26 @@ export function listCurrencies() {
   return request({ url: "/api/v1/admin/currencies" });
 }
 
+export interface BaseCurrencyChangePreview {
+  current_code: string;
+  target_code: string;
+  can_switch?: boolean;
+  settings?: {
+    group: string;
+    group_label: string;
+    key: string;
+    label: string;
+    current_value_json: string;
+    default_value_json: string;
+  }[];
+  business_blockers?: string[];
+  currency_errors?: string[];
+}
+
+export function previewBaseCurrencyChange(code: string) {
+  return request<BaseCurrencyChangePreview>({ url: `/api/v1/admin/currencies/${encodeURIComponent(code)}/base-change-preview` });
+}
+
 export function createCurrency(data: { code: string; symbol: string; position?: string; precision?: number; rate_json: string }) {
   return request({ url: "/api/v1/admin/currencies", method: "post", data });
 }

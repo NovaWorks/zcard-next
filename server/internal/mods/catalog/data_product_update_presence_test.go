@@ -3,9 +3,11 @@ package catalog
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 
 	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
+	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/catalog/port"
 	"github.com/go-kratos/kratos/v3/encoding"
@@ -13,6 +15,24 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
+
+func TestStorefrontPhysicalProductReturnsSavedGallery(t *testing.T) {
+	d, _ := newStatsEnv(t)
+	ctx := context.Background()
+	images := []string{"/uploads/watch-front.jpg", "/uploads/watch-side.jpg"}
+	p := d.Client.Product.Create().SetName("watch").SetSlug("watch-gallery").
+		SetProductProperty("physical").SetGoodsType("physical").SetStatus(1).
+		SetCover("/uploads/watch-cover.jpg").SetImages(images).SaveX(ctx)
+	store := NewStoreCatalogService(NewCatalogUsecase(NewProductRepoImpl(d, nil)), nil, nil)
+	detail, err := store.GetProduct(ctx, &storefrontv1.GetProductRequest{Id: p.ID})
+	if err != nil || detail.GetCover() != p.Cover || !slices.Equal(detail.GetImages(), images) {
+		t.Fatalf("product detail lost its saved media: %v, %v", detail, err)
+	}
+	list, err := store.ListProducts(ctx, &storefrontv1.ListProductsRequest{})
+	if err != nil || len(list.GetItems()) != 1 || len(list.Items[0].GetImages()) != 0 {
+		t.Fatalf("product list should include cover only: %v, %v", list, err)
+	}
+}
 
 func decodeProductUpdate(t *testing.T, id uint64, body string) *adminv1.UpdateProductRequest {
 	t.Helper()

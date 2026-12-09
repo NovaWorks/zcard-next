@@ -67,6 +67,218 @@ func (x *CurrencyList) GetCurrencies() []*Currency {
 	return nil
 }
 
+type PreviewBaseCurrencyChangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewBaseCurrencyChangeRequest) Reset() {
+	*x = PreviewBaseCurrencyChangeRequest{}
+	mi := &file_admin_v1_currency_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewBaseCurrencyChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewBaseCurrencyChangeRequest) ProtoMessage() {}
+
+func (x *PreviewBaseCurrencyChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_currency_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewBaseCurrencyChangeRequest.ProtoReflect.Descriptor instead.
+func (*PreviewBaseCurrencyChangeRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_currency_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PreviewBaseCurrencyChangeRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type BaseCurrencyChangePreview struct {
+	state            protoimpl.MessageState    `protogen:"open.v1"`
+	CurrentCode      string                    `protobuf:"bytes,1,opt,name=current_code,json=currentCode,proto3" json:"current_code,omitempty"`
+	TargetCode       string                    `protobuf:"bytes,2,opt,name=target_code,json=targetCode,proto3" json:"target_code,omitempty"`
+	CanSwitch        bool                      `protobuf:"varint,3,opt,name=can_switch,json=canSwitch,proto3" json:"can_switch,omitempty"`
+	Settings         []*MonetarySettingBlocker `protobuf:"bytes,4,rep,name=settings,proto3" json:"settings,omitempty"`
+	BusinessBlockers []string                  `protobuf:"bytes,5,rep,name=business_blockers,json=businessBlockers,proto3" json:"business_blockers,omitempty"`
+	CurrencyErrors   []string                  `protobuf:"bytes,6,rep,name=currency_errors,json=currencyErrors,proto3" json:"currency_errors,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *BaseCurrencyChangePreview) Reset() {
+	*x = BaseCurrencyChangePreview{}
+	mi := &file_admin_v1_currency_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BaseCurrencyChangePreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BaseCurrencyChangePreview) ProtoMessage() {}
+
+func (x *BaseCurrencyChangePreview) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_currency_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BaseCurrencyChangePreview.ProtoReflect.Descriptor instead.
+func (*BaseCurrencyChangePreview) Descriptor() ([]byte, []int) {
+	return file_admin_v1_currency_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *BaseCurrencyChangePreview) GetCurrentCode() string {
+	if x != nil {
+		return x.CurrentCode
+	}
+	return ""
+}
+
+func (x *BaseCurrencyChangePreview) GetTargetCode() string {
+	if x != nil {
+		return x.TargetCode
+	}
+	return ""
+}
+
+func (x *BaseCurrencyChangePreview) GetCanSwitch() bool {
+	if x != nil {
+		return x.CanSwitch
+	}
+	return false
+}
+
+func (x *BaseCurrencyChangePreview) GetSettings() []*MonetarySettingBlocker {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *BaseCurrencyChangePreview) GetBusinessBlockers() []string {
+	if x != nil {
+		return x.BusinessBlockers
+	}
+	return nil
+}
+
+func (x *BaseCurrencyChangePreview) GetCurrencyErrors() []string {
+	if x != nil {
+		return x.CurrencyErrors
+	}
+	return nil
+}
+
+type MonetarySettingBlocker struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Group            string                 `protobuf:"bytes,1,opt,name=group,proto3" json:"group,omitempty"`
+	GroupLabel       string                 `protobuf:"bytes,2,opt,name=group_label,json=groupLabel,proto3" json:"group_label,omitempty"`
+	Key              string                 `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	Label            string                 `protobuf:"bytes,4,opt,name=label,proto3" json:"label,omitempty"`
+	CurrentValueJson string                 `protobuf:"bytes,5,opt,name=current_value_json,json=currentValueJson,proto3" json:"current_value_json,omitempty"`
+	DefaultValueJson string                 `protobuf:"bytes,6,opt,name=default_value_json,json=defaultValueJson,proto3" json:"default_value_json,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *MonetarySettingBlocker) Reset() {
+	*x = MonetarySettingBlocker{}
+	mi := &file_admin_v1_currency_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MonetarySettingBlocker) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MonetarySettingBlocker) ProtoMessage() {}
+
+func (x *MonetarySettingBlocker) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_currency_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MonetarySettingBlocker.ProtoReflect.Descriptor instead.
+func (*MonetarySettingBlocker) Descriptor() ([]byte, []int) {
+	return file_admin_v1_currency_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *MonetarySettingBlocker) GetGroup() string {
+	if x != nil {
+		return x.Group
+	}
+	return ""
+}
+
+func (x *MonetarySettingBlocker) GetGroupLabel() string {
+	if x != nil {
+		return x.GroupLabel
+	}
+	return ""
+}
+
+func (x *MonetarySettingBlocker) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *MonetarySettingBlocker) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *MonetarySettingBlocker) GetCurrentValueJson() string {
+	if x != nil {
+		return x.CurrentValueJson
+	}
+	return ""
+}
+
+func (x *MonetarySettingBlocker) GetDefaultValueJson() string {
+	if x != nil {
+		return x.DefaultValueJson
+	}
+	return ""
+}
+
 // Currency 货币（rate 为 decimal 字符串）。
 type Currency struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -83,7 +295,7 @@ type Currency struct {
 
 func (x *Currency) Reset() {
 	*x = Currency{}
-	mi := &file_admin_v1_currency_proto_msgTypes[1]
+	mi := &file_admin_v1_currency_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -95,7 +307,7 @@ func (x *Currency) String() string {
 func (*Currency) ProtoMessage() {}
 
 func (x *Currency) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_currency_proto_msgTypes[1]
+	mi := &file_admin_v1_currency_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -108,7 +320,7 @@ func (x *Currency) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Currency.ProtoReflect.Descriptor instead.
 func (*Currency) Descriptor() ([]byte, []int) {
-	return file_admin_v1_currency_proto_rawDescGZIP(), []int{1}
+	return file_admin_v1_currency_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Currency) GetCode() string {
@@ -173,7 +385,7 @@ type CreateCurrencyRequest struct {
 
 func (x *CreateCurrencyRequest) Reset() {
 	*x = CreateCurrencyRequest{}
-	mi := &file_admin_v1_currency_proto_msgTypes[2]
+	mi := &file_admin_v1_currency_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -185,7 +397,7 @@ func (x *CreateCurrencyRequest) String() string {
 func (*CreateCurrencyRequest) ProtoMessage() {}
 
 func (x *CreateCurrencyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_currency_proto_msgTypes[2]
+	mi := &file_admin_v1_currency_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -198,7 +410,7 @@ func (x *CreateCurrencyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCurrencyRequest.ProtoReflect.Descriptor instead.
 func (*CreateCurrencyRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_currency_proto_rawDescGZIP(), []int{2}
+	return file_admin_v1_currency_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateCurrencyRequest) GetCode() string {
@@ -251,7 +463,7 @@ type UpdateCurrencyRequest struct {
 
 func (x *UpdateCurrencyRequest) Reset() {
 	*x = UpdateCurrencyRequest{}
-	mi := &file_admin_v1_currency_proto_msgTypes[3]
+	mi := &file_admin_v1_currency_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -263,7 +475,7 @@ func (x *UpdateCurrencyRequest) String() string {
 func (*UpdateCurrencyRequest) ProtoMessage() {}
 
 func (x *UpdateCurrencyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_currency_proto_msgTypes[3]
+	mi := &file_admin_v1_currency_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -276,7 +488,7 @@ func (x *UpdateCurrencyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCurrencyRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCurrencyRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_currency_proto_rawDescGZIP(), []int{3}
+	return file_admin_v1_currency_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateCurrencyRequest) GetCode() string {
@@ -337,7 +549,7 @@ type DeleteCurrencyRequest struct {
 
 func (x *DeleteCurrencyRequest) Reset() {
 	*x = DeleteCurrencyRequest{}
-	mi := &file_admin_v1_currency_proto_msgTypes[4]
+	mi := &file_admin_v1_currency_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -349,7 +561,7 @@ func (x *DeleteCurrencyRequest) String() string {
 func (*DeleteCurrencyRequest) ProtoMessage() {}
 
 func (x *DeleteCurrencyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_admin_v1_currency_proto_msgTypes[4]
+	mi := &file_admin_v1_currency_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -362,7 +574,7 @@ func (x *DeleteCurrencyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCurrencyRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCurrencyRequest) Descriptor() ([]byte, []int) {
-	return file_admin_v1_currency_proto_rawDescGZIP(), []int{4}
+	return file_admin_v1_currency_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DeleteCurrencyRequest) GetCode() string {
@@ -380,7 +592,26 @@ const file_admin_v1_currency_proto_rawDesc = "" +
 	"\fCurrencyList\x12<\n" +
 	"\n" +
 	"currencies\x18\x01 \x03(\v2\x1c.zcard.api.admin.v1.CurrencyR\n" +
-	"currencies\"\xbb\x01\n" +
+	"currencies\";\n" +
+	" PreviewBaseCurrencyChangeRequest\x12\x17\n" +
+	"\x04code\x18\x01 \x01(\tB\x03\xe0A\x02R\x04code\"\x9c\x02\n" +
+	"\x19BaseCurrencyChangePreview\x12!\n" +
+	"\fcurrent_code\x18\x01 \x01(\tR\vcurrentCode\x12\x1f\n" +
+	"\vtarget_code\x18\x02 \x01(\tR\n" +
+	"targetCode\x12\x1d\n" +
+	"\n" +
+	"can_switch\x18\x03 \x01(\bR\tcanSwitch\x12F\n" +
+	"\bsettings\x18\x04 \x03(\v2*.zcard.api.admin.v1.MonetarySettingBlockerR\bsettings\x12+\n" +
+	"\x11business_blockers\x18\x05 \x03(\tR\x10businessBlockers\x12'\n" +
+	"\x0fcurrency_errors\x18\x06 \x03(\tR\x0ecurrencyErrors\"\xd3\x01\n" +
+	"\x16MonetarySettingBlocker\x12\x14\n" +
+	"\x05group\x18\x01 \x01(\tR\x05group\x12\x1f\n" +
+	"\vgroup_label\x18\x02 \x01(\tR\n" +
+	"groupLabel\x12\x10\n" +
+	"\x03key\x18\x03 \x01(\tR\x03key\x12\x14\n" +
+	"\x05label\x18\x04 \x01(\tR\x05label\x12,\n" +
+	"\x12current_value_json\x18\x05 \x01(\tR\x10currentValueJson\x12,\n" +
+	"\x12default_value_json\x18\x06 \x01(\tR\x10defaultValueJson\"\xbb\x01\n" +
 	"\bCurrency\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x16\n" +
 	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x12\x1a\n" +
@@ -409,9 +640,10 @@ const file_admin_v1_currency_proto_rawDesc = "" +
 	"\b_enabledB\a\n" +
 	"\x05_sort\"0\n" +
 	"\x15DeleteCurrencyRequest\x12\x17\n" +
-	"\x04code\x18\x01 \x01(\tB\x03\xe0A\x02R\x04code2\x8a\x04\n" +
+	"\x04code\x18\x01 \x01(\tB\x03\xe0A\x02R\x04code2\xca\x05\n" +
 	"\x14AdminCurrencyService\x12l\n" +
-	"\x0eListCurrencies\x12\x16.google.protobuf.Empty\x1a .zcard.api.admin.v1.CurrencyList\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/api/v1/admin/currencies\x12~\n" +
+	"\x0eListCurrencies\x12\x16.google.protobuf.Empty\x1a .zcard.api.admin.v1.CurrencyList\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/api/v1/admin/currencies\x12\xbd\x01\n" +
+	"\x19PreviewBaseCurrencyChange\x124.zcard.api.admin.v1.PreviewBaseCurrencyChangeRequest\x1a-.zcard.api.admin.v1.BaseCurrencyChangePreview\";\x82\xd3\xe4\x93\x025\x123/api/v1/admin/currencies/{code}/base-change-preview\x12~\n" +
 	"\x0eCreateCurrency\x12).zcard.api.admin.v1.CreateCurrencyRequest\x1a\x1c.zcard.api.admin.v1.Currency\"#\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/api/v1/admin/currencies\x12\x85\x01\n" +
 	"\x0eUpdateCurrency\x12).zcard.api.admin.v1.UpdateCurrencyRequest\x1a\x1c.zcard.api.admin.v1.Currency\"*\x82\xd3\xe4\x93\x02$:\x01*\x1a\x1f/api/v1/admin/currencies/{code}\x12|\n" +
 	"\x0eDeleteCurrency\x12).zcard.api.admin.v1.DeleteCurrencyRequest\x1a\x16.google.protobuf.Empty\"'\x82\xd3\xe4\x93\x02!*\x1f/api/v1/admin/currencies/{code}B=Z;github.com/NovaWorks/zcard-next/server/api/admin/v1;adminv1b\x06proto3"
@@ -428,30 +660,36 @@ func file_admin_v1_currency_proto_rawDescGZIP() []byte {
 	return file_admin_v1_currency_proto_rawDescData
 }
 
-var file_admin_v1_currency_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_admin_v1_currency_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_admin_v1_currency_proto_goTypes = []any{
-	(*CurrencyList)(nil),          // 0: zcard.api.admin.v1.CurrencyList
-	(*Currency)(nil),              // 1: zcard.api.admin.v1.Currency
-	(*CreateCurrencyRequest)(nil), // 2: zcard.api.admin.v1.CreateCurrencyRequest
-	(*UpdateCurrencyRequest)(nil), // 3: zcard.api.admin.v1.UpdateCurrencyRequest
-	(*DeleteCurrencyRequest)(nil), // 4: zcard.api.admin.v1.DeleteCurrencyRequest
-	(*emptypb.Empty)(nil),         // 5: google.protobuf.Empty
+	(*CurrencyList)(nil),                     // 0: zcard.api.admin.v1.CurrencyList
+	(*PreviewBaseCurrencyChangeRequest)(nil), // 1: zcard.api.admin.v1.PreviewBaseCurrencyChangeRequest
+	(*BaseCurrencyChangePreview)(nil),        // 2: zcard.api.admin.v1.BaseCurrencyChangePreview
+	(*MonetarySettingBlocker)(nil),           // 3: zcard.api.admin.v1.MonetarySettingBlocker
+	(*Currency)(nil),                         // 4: zcard.api.admin.v1.Currency
+	(*CreateCurrencyRequest)(nil),            // 5: zcard.api.admin.v1.CreateCurrencyRequest
+	(*UpdateCurrencyRequest)(nil),            // 6: zcard.api.admin.v1.UpdateCurrencyRequest
+	(*DeleteCurrencyRequest)(nil),            // 7: zcard.api.admin.v1.DeleteCurrencyRequest
+	(*emptypb.Empty)(nil),                    // 8: google.protobuf.Empty
 }
 var file_admin_v1_currency_proto_depIdxs = []int32{
-	1, // 0: zcard.api.admin.v1.CurrencyList.currencies:type_name -> zcard.api.admin.v1.Currency
-	5, // 1: zcard.api.admin.v1.AdminCurrencyService.ListCurrencies:input_type -> google.protobuf.Empty
-	2, // 2: zcard.api.admin.v1.AdminCurrencyService.CreateCurrency:input_type -> zcard.api.admin.v1.CreateCurrencyRequest
-	3, // 3: zcard.api.admin.v1.AdminCurrencyService.UpdateCurrency:input_type -> zcard.api.admin.v1.UpdateCurrencyRequest
-	4, // 4: zcard.api.admin.v1.AdminCurrencyService.DeleteCurrency:input_type -> zcard.api.admin.v1.DeleteCurrencyRequest
-	0, // 5: zcard.api.admin.v1.AdminCurrencyService.ListCurrencies:output_type -> zcard.api.admin.v1.CurrencyList
-	1, // 6: zcard.api.admin.v1.AdminCurrencyService.CreateCurrency:output_type -> zcard.api.admin.v1.Currency
-	1, // 7: zcard.api.admin.v1.AdminCurrencyService.UpdateCurrency:output_type -> zcard.api.admin.v1.Currency
-	5, // 8: zcard.api.admin.v1.AdminCurrencyService.DeleteCurrency:output_type -> google.protobuf.Empty
-	5, // [5:9] is the sub-list for method output_type
-	1, // [1:5] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 0: zcard.api.admin.v1.CurrencyList.currencies:type_name -> zcard.api.admin.v1.Currency
+	3, // 1: zcard.api.admin.v1.BaseCurrencyChangePreview.settings:type_name -> zcard.api.admin.v1.MonetarySettingBlocker
+	8, // 2: zcard.api.admin.v1.AdminCurrencyService.ListCurrencies:input_type -> google.protobuf.Empty
+	1, // 3: zcard.api.admin.v1.AdminCurrencyService.PreviewBaseCurrencyChange:input_type -> zcard.api.admin.v1.PreviewBaseCurrencyChangeRequest
+	5, // 4: zcard.api.admin.v1.AdminCurrencyService.CreateCurrency:input_type -> zcard.api.admin.v1.CreateCurrencyRequest
+	6, // 5: zcard.api.admin.v1.AdminCurrencyService.UpdateCurrency:input_type -> zcard.api.admin.v1.UpdateCurrencyRequest
+	7, // 6: zcard.api.admin.v1.AdminCurrencyService.DeleteCurrency:input_type -> zcard.api.admin.v1.DeleteCurrencyRequest
+	0, // 7: zcard.api.admin.v1.AdminCurrencyService.ListCurrencies:output_type -> zcard.api.admin.v1.CurrencyList
+	2, // 8: zcard.api.admin.v1.AdminCurrencyService.PreviewBaseCurrencyChange:output_type -> zcard.api.admin.v1.BaseCurrencyChangePreview
+	4, // 9: zcard.api.admin.v1.AdminCurrencyService.CreateCurrency:output_type -> zcard.api.admin.v1.Currency
+	4, // 10: zcard.api.admin.v1.AdminCurrencyService.UpdateCurrency:output_type -> zcard.api.admin.v1.Currency
+	8, // 11: zcard.api.admin.v1.AdminCurrencyService.DeleteCurrency:output_type -> google.protobuf.Empty
+	7, // [7:12] is the sub-list for method output_type
+	2, // [2:7] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_admin_v1_currency_proto_init() }
@@ -459,14 +697,14 @@ func file_admin_v1_currency_proto_init() {
 	if File_admin_v1_currency_proto != nil {
 		return
 	}
-	file_admin_v1_currency_proto_msgTypes[3].OneofWrappers = []any{}
+	file_admin_v1_currency_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_v1_currency_proto_rawDesc), len(file_admin_v1_currency_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

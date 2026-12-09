@@ -21,6 +21,7 @@ const _ = http.SupportPackageIsVersion3
 const OperationAdminCurrencyServiceCreateCurrency = "/zcard.api.admin.v1.AdminCurrencyService/CreateCurrency"
 const OperationAdminCurrencyServiceDeleteCurrency = "/zcard.api.admin.v1.AdminCurrencyService/DeleteCurrency"
 const OperationAdminCurrencyServiceListCurrencies = "/zcard.api.admin.v1.AdminCurrencyService/ListCurrencies"
+const OperationAdminCurrencyServicePreviewBaseCurrencyChange = "/zcard.api.admin.v1.AdminCurrencyService/PreviewBaseCurrencyChange"
 const OperationAdminCurrencyServiceUpdateCurrency = "/zcard.api.admin.v1.AdminCurrencyService/UpdateCurrency"
 
 type AdminCurrencyServiceHTTPServer interface {
@@ -30,6 +31,8 @@ type AdminCurrencyServiceHTTPServer interface {
 	DeleteCurrency(context.Context, *DeleteCurrencyRequest) (*emptypb.Empty, error)
 	// ListCurrencies ListCurrencies 全部货币（含停用）。
 	ListCurrencies(context.Context, *emptypb.Empty) (*CurrencyList, error)
+	// PreviewBaseCurrencyChange PreviewBaseCurrencyChange checks whether a settlement currency change is available.
+	PreviewBaseCurrencyChange(context.Context, *PreviewBaseCurrencyChangeRequest) (*BaseCurrencyChangePreview, error)
 	// UpdateCurrency UpdateCurrency 修改货币（rate/precision/symbol/启停）。
 	UpdateCurrency(context.Context, *UpdateCurrencyRequest) (*Currency, error)
 }
@@ -37,6 +40,7 @@ type AdminCurrencyServiceHTTPServer interface {
 func RegisterAdminCurrencyServiceHTTPServer(s *http.Server, srv AdminCurrencyServiceHTTPServer) {
 	r := s.Route("/")
 	r.Handle("GET", "/api/v1/admin/currencies", _AdminCurrencyService_ListCurrencies0_HTTP_Handler(srv))
+	r.Handle("GET", "/api/v1/admin/currencies/{code}/base-change-preview", _AdminCurrencyService_PreviewBaseCurrencyChange0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/admin/currencies", _AdminCurrencyService_CreateCurrency0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/admin/currencies/{code}", _AdminCurrencyService_UpdateCurrency0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/admin/currencies/{code}", _AdminCurrencyService_DeleteCurrency0_HTTP_Handler(srv))
@@ -57,6 +61,28 @@ func _AdminCurrencyService_ListCurrencies0_HTTP_Handler(srv AdminCurrencyService
 			return err
 		}
 		reply := out.(*CurrencyList)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AdminCurrencyService_PreviewBaseCurrencyChange0_HTTP_Handler(srv AdminCurrencyServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in PreviewBaseCurrencyChangeRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAdminCurrencyServicePreviewBaseCurrencyChange)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.PreviewBaseCurrencyChange(ctx, req.(*PreviewBaseCurrencyChangeRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*BaseCurrencyChangePreview)
 		return ctx.Result(200, reply)
 	}
 }
@@ -131,6 +157,8 @@ type AdminCurrencyServiceHTTPClient interface {
 	DeleteCurrency(ctx context.Context, req *DeleteCurrencyRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	// ListCurrencies ListCurrencies 全部货币（含停用）。
 	ListCurrencies(ctx context.Context, req *emptypb.Empty, opts ...http.CallOption) (rsp *CurrencyList, err error)
+	// PreviewBaseCurrencyChange PreviewBaseCurrencyChange checks whether a settlement currency change is available.
+	PreviewBaseCurrencyChange(ctx context.Context, req *PreviewBaseCurrencyChangeRequest, opts ...http.CallOption) (rsp *BaseCurrencyChangePreview, err error)
 	// UpdateCurrency UpdateCurrency 修改货币（rate/precision/symbol/启停）。
 	UpdateCurrency(ctx context.Context, req *UpdateCurrencyRequest, opts ...http.CallOption) (rsp *Currency, err error)
 }
@@ -186,6 +214,23 @@ func (c *AdminCurrencyServiceHTTPClientImpl) ListCurrencies(ctx context.Context,
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationAdminCurrencyServiceListCurrencies),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// PreviewBaseCurrencyChange PreviewBaseCurrencyChange checks whether a settlement currency change is available.
+func (c *AdminCurrencyServiceHTTPClientImpl) PreviewBaseCurrencyChange(ctx context.Context, in *PreviewBaseCurrencyChangeRequest, opts ...http.CallOption) (*BaseCurrencyChangePreview, error) {
+	var out BaseCurrencyChangePreview
+	pattern := "/api/v1/admin/currencies/{code}/base-change-preview"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAdminCurrencyServicePreviewBaseCurrencyChange),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

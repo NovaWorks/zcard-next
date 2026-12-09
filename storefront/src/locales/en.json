@@ -940,6 +940,8 @@
   "确认用 {0} 积分兑换本商品？": "Redeem {0} points for this product?",
   "兑换成功，订单已支付，请前往取货页领取": "Redeemed successfully. The order is paid and ready for collection.",
   "查看商品大图": "Enlarge product image",
+  "商品图集": "Product gallery",
+  "查看商品图片 {0}": "Show product image {0}",
   "🔍 点击查看大图": "🔍 Click to enlarge",
   "实体商品 ·": "Physical product ·",
   "运费 {0} / 商品 / 订单": "Shipping: {0} per product per order",

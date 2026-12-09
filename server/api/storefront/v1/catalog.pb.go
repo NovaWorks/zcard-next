@@ -458,16 +458,18 @@ type Product struct {
 	// 积分兑换价（0=常规商品；>0=积分商城商品，下单走积分兑换分支；）
 	PointsRequired int64 `protobuf:"varint,15,opt,name=points_required,json=pointsRequired,proto3" json:"points_required,omitempty"`
 	// 运营推荐（首页推荐位标记）
-	IsRecommend       bool             `protobuf:"varint,16,opt,name=is_recommend,json=isRecommend,proto3" json:"is_recommend,omitempty"`
-	StockStatus       string           `protobuf:"bytes,17,opt,name=stock_status,json=stockStatus,proto3" json:"stock_status,omitempty"`             // current | stale | unknown
-	StockReference    int64            `protobuf:"varint,18,opt,name=stock_reference,json=stockReference,proto3" json:"stock_reference,omitempty"`   // 仅供展示的上次库存，不作为购买校验依据
-	StockCheckedAt    int64            `protobuf:"varint,19,opt,name=stock_checked_at,json=stockCheckedAt,proto3" json:"stock_checked_at,omitempty"` // 上次库存查询时间
-	FlashSale         *FlashOffer      `protobuf:"bytes,20,opt,name=flash_sale,json=flashSale,proto3" json:"flash_sale,omitempty"`
-	CategoryRecommend bool             `protobuf:"varint,23,opt,name=category_recommend,json=categoryRecommend,proto3" json:"category_recommend,omitempty"`
-	CategoryPinned    bool             `protobuf:"varint,24,opt,name=category_pinned,json=categoryPinned,proto3" json:"category_pinned,omitempty"`
-	SocialSchema      *structpb.Struct `protobuf:"bytes,55,opt,name=social_schema,json=socialSchema,proto3" json:"social_schema,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	IsRecommend       bool        `protobuf:"varint,16,opt,name=is_recommend,json=isRecommend,proto3" json:"is_recommend,omitempty"`
+	StockStatus       string      `protobuf:"bytes,17,opt,name=stock_status,json=stockStatus,proto3" json:"stock_status,omitempty"`             // current | stale | unknown
+	StockReference    int64       `protobuf:"varint,18,opt,name=stock_reference,json=stockReference,proto3" json:"stock_reference,omitempty"`   // 仅供展示的上次库存，不作为购买校验依据
+	StockCheckedAt    int64       `protobuf:"varint,19,opt,name=stock_checked_at,json=stockCheckedAt,proto3" json:"stock_checked_at,omitempty"` // 上次库存查询时间
+	FlashSale         *FlashOffer `protobuf:"bytes,20,opt,name=flash_sale,json=flashSale,proto3" json:"flash_sale,omitempty"`
+	CategoryRecommend bool        `protobuf:"varint,23,opt,name=category_recommend,json=categoryRecommend,proto3" json:"category_recommend,omitempty"`
+	CategoryPinned    bool        `protobuf:"varint,24,opt,name=category_pinned,json=categoryPinned,proto3" json:"category_pinned,omitempty"`
+	// 商品详情图集，按后台设置顺序返回，仅在详情接口下发。
+	Images        []string         `protobuf:"bytes,25,rep,name=images,proto3" json:"images,omitempty"`
+	SocialSchema  *structpb.Struct `protobuf:"bytes,55,opt,name=social_schema,json=socialSchema,proto3" json:"social_schema,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Product) Reset() {
@@ -757,6 +759,13 @@ func (x *Product) GetCategoryPinned() bool {
 		return x.CategoryPinned
 	}
 	return false
+}
+
+func (x *Product) GetImages() []string {
+	if x != nil {
+		return x.Images
+	}
+	return nil
 }
 
 func (x *Product) GetSocialSchema() *structpb.Struct {
@@ -1090,7 +1099,7 @@ const file_storefront_v1_catalog_proto_rawDesc = "" +
 	"priceCents\x12\x15\n" +
 	"\x06end_at\x18\x02 \x01(\x03R\x05endAt\x12\x1c\n" +
 	"\tremaining\x18\x03 \x01(\x05R\tremaining\x12$\n" +
-	"\x0eper_user_limit\x18\x04 \x01(\x05R\fperUserLimit\"\xa2\r\n" +
+	"\x0eper_user_limit\x18\x04 \x01(\x05R\fperUserLimit\"\xba\r\n" +
 	"\aProduct\x12<\n" +
 	"\rcard_purchase\x18U \x01(\v2\x17.google.protobuf.StructR\fcardPurchase\x12)\n" +
 	"\x10product_property\x18G \x01(\tR\x0fproductProperty\x12,\n" +
@@ -1136,7 +1145,8 @@ const file_storefront_v1_catalog_proto_rawDesc = "" +
 	"\n" +
 	"flash_sale\x18\x14 \x01(\v2#.zcard.api.storefront.v1.FlashOfferR\tflashSale\x12-\n" +
 	"\x12category_recommend\x18\x17 \x01(\bR\x11categoryRecommend\x12'\n" +
-	"\x0fcategory_pinned\x18\x18 \x01(\bR\x0ecategoryPinned\x12<\n" +
+	"\x0fcategory_pinned\x18\x18 \x01(\bR\x0ecategoryPinned\x12\x16\n" +
+	"\x06images\x18\x19 \x03(\tR\x06images\x12<\n" +
 	"\rsocial_schema\x187 \x01(\v2\x17.google.protobuf.StructR\fsocialSchema\x1a=\n" +
 	"\x0fSmsProductEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +

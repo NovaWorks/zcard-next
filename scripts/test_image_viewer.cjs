@@ -36,14 +36,25 @@ const server = createServer((req, res) => {
       await page.route('**/api/**', route => {
         const p = new URL(route.request().url()).pathname;
         let data = { items: [], categories: [], currencies: [], posts: [], total: 0 };
-        if (p.endsWith('/config')) data = { entries: [] };
-        if (p.endsWith('/products/1')) data = { id: 1, name: '图片预览测试', cover: '/cover.svg', price_cents: 1000, stock_type: 'card', stock: 10, stock_visible: true, skus: [], controls: [], reviews: [], description: '<p>点击查看详情</p><a href="/leave"><img src="/detail.svg" alt="详情第一张"></a><img src="/second.svg" alt="详情第二张">' };
+        if (p.endsWith('/config')) data = { entries: [{ key: 'site.name', value_json: '"图片预览测试"' }] };
+        if (p.endsWith('/products/1')) data = { id: 1, name: '图片预览测试', cover: '/cover.svg', images: ['/gallery-a.svg', '/cover.svg', '', '/gallery-b.svg'], product_property: 'physical', price_cents: 1000, stock_type: 'card', stock: 10, stock_visible: true, skus: [], controls: [], reviews: [], description: '<p>点击查看详情</p><a href="/leave"><img src="/detail.svg" alt="详情第一张"></a><img src="/second.svg" alt="详情第二张">' };
+        if (p.endsWith('/products/2')) data = { id: 2, name: '仅详情图集', images: ['/gallery-only.svg'], price_cents: 1000, stock_type: 'card', stock: 10, stock_visible: true };
         return route.fulfill({ json: data });
       });
       await page.goto(`http://127.0.0.1:${server.address().port}/product/1`);
+      const cover = page.locator('.pd-cover img');
+      const thumbnails = page.getByRole('group', { name: '商品图集' });
+      await expect(cover).toHaveAttribute('src', '/cover.svg');
+      await expect(thumbnails.getByRole('button')).toHaveCount(3);
+      await thumbnails.getByRole('button', { name: '查看商品图片 2' }).click();
+      await expect(cover).toHaveAttribute('src', '/gallery-a.svg');
+      await expect(thumbnails.getByRole('button', { name: '查看商品图片 2' })).toHaveAttribute('aria-pressed', 'true');
       await page.locator('.pd-cover').click();
       const viewer = page.getByRole('dialog', { name: '图片预览' });
       await expect(viewer).toBeVisible();
+      await expect(viewer.locator('img')).toHaveAttribute('src', '/gallery-a.svg');
+      await page.keyboard.press('ArrowRight');
+      await expect(viewer.locator('img')).toHaveAttribute('src', '/gallery-b.svg');
       await expect(viewer.getByRole('button', { name: '放大图片', exact: true })).toBeEnabled();
       await viewer.getByRole('button', { name: '放大图片', exact: true }).click();
       await expect(viewer.locator('.iv-zoom')).toHaveText('125%');
@@ -77,6 +88,9 @@ const server = createServer((req, res) => {
       await page.screenshot({ path: path.join(out, `preview-${width}-${fallback}.png`) });
       await viewer.locator('.iv-stage').click({ position: { x: 2, y: 2 } });
       await expect(viewer).toHaveCount(0);
+      await page.goto(`http://127.0.0.1:${server.address().port}/product/2`);
+      await expect(cover).toHaveAttribute('src', '/gallery-only.svg');
+      await expect(thumbnails).toHaveCount(0);
       assert.deepEqual(errors, []);
       await page.close();
       console.log(`PASS image preview width=${width}, legacy=${fallback}`);

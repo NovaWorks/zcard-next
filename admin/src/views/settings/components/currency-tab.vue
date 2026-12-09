@@ -1,16 +1,17 @@
 <script setup lang="ts">
 // 货币管理（settings:currency_read / currency_write / currency_delete 超管专属）。
 import { onMounted, ref, h, computed, watch } from "vue";
-import { NButton, NDataTable, NInput, NInputNumber, NModal, NForm, NFormItem, NPopconfirm, NRadio, NRadioGroup, NTag } from "naive-ui";
+import { NAlert, NButton, NDataTable, NInput, NInputNumber, NModal, NForm, NFormItem, NPopconfirm, NRadio, NRadioGroup, NSpin, NTag } from "naive-ui";
 import type { DataTableColumns } from "naive-ui";
-import { listCurrencies, createCurrency, updateCurrency, deleteCurrency, fetchSettings, updateSetting } from "@/service/api";
+import { listCurrencies, createCurrency, updateCurrency, deleteCurrency, fetchSettings, updateSetting, previewBaseCurrencyChange } from "@/service/api";
+import type { BaseCurrencyChangePreview } from "@/service/api";
 import { checkAuth } from "@/directives";
 import { currencyUnit, getCurrency, initCurrency } from "@/utils/money";
 import { formatCents } from "../../../../../packages/money/index";
 import FilterTabs from "@/components/common/filter-tabs.vue";
 
 defineOptions({ name: "CurrencyTab" });
-const emit = defineEmits<{ updated: [] }>();
+const emit = defineEmits<{ updated: []; openSettings: [group: string] }>();
 
 const loading = ref(false);
 const currencies = ref<any[]>([]);
@@ -40,6 +41,10 @@ const filteredCurrencies = computed(() =>
 const baseCurrency = ref("");
 const baseLoadError = ref(false);
 const settingDefault = ref("");
+const showPreview = ref(false);
+const previewTarget = ref("");
+const previewLoading = ref(false);
+const preview = ref<BaseCurrencyChangePreview>();
 const isBaseCurrency = computed(() => form.value.code !== "" && form.value.code === baseCurrency.value);
 const rateHint = computed(() =>
   isBaseCurrency.value
@@ -81,16 +86,42 @@ async function loadBaseCurrency() {
   }
 }
 
-async function setDefaultCurrency(row: any) {
-  if (!row.enabled || !baseCurrency.value || settingDefault.value) return;
-  settingDefault.value = row.code;
+async function loadPreview() {
+  preview.value = undefined;
+  previewLoading.value = true;
   try {
-    const { error } = await updateSetting("i18n", "base_currency", JSON.stringify(row.code));
+    const { data, error } = await previewBaseCurrencyChange(previewTarget.value);
+    if (!error && data) preview.value = data;
+  } finally {
+    previewLoading.value = false;
+  }
+}
+
+function openPreview(code: string) {
+  previewTarget.value = code;
+  showPreview.value = true;
+  void loadPreview();
+}
+
+function openSettings(group: string) {
+  showPreview.value = false;
+  emit("openSettings", group);
+}
+
+async function setDefaultCurrency() {
+  const result = preview.value;
+  if (!result?.can_switch || settingDefault.value) return;
+  settingDefault.value = result.target_code;
+  try {
+    const { error } = await updateSetting("i18n", "base_currency", JSON.stringify(result.target_code));
     if (!error) {
+      showPreview.value = false;
       await Promise.all([loadBaseCurrency(), initCurrency(true)]);
       await load();
-      window.$message?.success(`默认结算货币已设为 ${row.code}`);
+      window.$message?.success(`默认结算货币已设为 ${result.target_code}`);
       emit("updated");
+    } else {
+      await loadPreview();
     }
   } finally {
     settingDefault.value = "";
@@ -138,10 +169,11 @@ const columns: DataTableColumns<any> = [
     render: (row) =>
       h("div", { class: "flex flex-wrap gap-4px" }, [
         checkAuth("settings:update") && row.code !== baseCurrency.value
-          ? h(NPopconfirm, { onPositiveClick: () => setDefaultCurrency(row), positiveText: "确认切换" }, {
-              trigger: () => h(NButton, { size: "tiny", disabled: !row.enabled || !baseCurrency.value || !!settingDefault.value, loading: settingDefault.value === row.code }, { default: () => "设为默认结算" }),
-              default: () => `将实际结算币种设为 ${row.code}？仅空站可直接切换。`,
-            })
+          ? h(NButton, {
+              size: "tiny",
+              disabled: !row.enabled || !baseCurrency.value || previewLoading.value || !!settingDefault.value,
+              onClick: () => openPreview(row.code),
+            }, { default: () => "设为默认结算" })
           : null,
         canWrite()
           ? h(NButton, { size: "tiny", onClick: () => openEdit(row) }, { default: () => "编辑" })
@@ -231,6 +263,60 @@ onMounted(() => {
       <span v-else>正在读取默认结算货币…</span>
     </div>
     <NDataTable :columns="columns" :data="filteredCurrencies" :loading="loading" size="small"  :max-height="540" />
+
+    <NModal
+      v-model:show="showPreview"
+      preset="card"
+      title="切换默认结算货币"
+      style="width: 620px; max-width: 96vw"
+      :closable="!settingDefault"
+      :mask-closable="!settingDefault"
+      :close-on-esc="!settingDefault"
+    >
+      <div v-if="previewLoading" class="flex items-center justify-center gap-8px py-16px" role="status">
+        <NSpin size="small" /> 正在检查金额配置和业务数据…
+      </div>
+      <NAlert v-else-if="!preview" type="error" title="预检失败">
+        无法读取切换条件，请重试。
+        <NButton size="tiny" @click="loadPreview">重新检查</NButton>
+      </NAlert>
+      <template v-else>
+        <p class="mb-12px">当前结算币种 <strong>{{ preview.current_code }}</strong>，目标币种 <strong>{{ preview.target_code }}</strong>。</p>
+        <NAlert v-if="preview.current_code === preview.target_code" type="info">当前已使用该币种结算。</NAlert>
+        <NAlert v-else-if="preview.can_switch" type="success">预检通过。保存后，系统将按新的基础币种重新计算货币表汇率。</NAlert>
+        <div v-else class="max-h-[55vh] space-y-12px overflow-y-auto pr-4px">
+          <NAlert v-if="preview.settings?.length" type="warning" title="自定义金额设置">
+            <ul class="space-y-8px">
+              <li v-for="block in preview.settings" :key="`${block.group}.${block.key}`" class="rounded-4px border border-current/15 px-8px py-6px">
+                <div class="flex flex-wrap items-center justify-between gap-4px">
+                  <strong>{{ block.group_label }} · {{ block.label }}</strong>
+                  <NButton size="tiny" @click="openSettings(block.group)">前往{{ block.group_label }}设置</NButton>
+                </div>
+                <div class="mt-4px break-all">当前值 <code>{{ block.current_value_json }}</code>，默认值 <code>{{ block.default_value_json }}</code></div>
+              </li>
+            </ul>
+          </NAlert>
+          <NAlert v-if="preview.business_blockers?.length" type="warning" title="已有业务数据或金额规则">
+            <p class="mb-4px">这些项目需先处理或迁移。恢复金额默认值后，仍不能直接切换。</p>
+            <ul class="list-disc pl-20px">
+              <li v-for="item in preview.business_blockers" :key="item">{{ item }}</li>
+            </ul>
+          </NAlert>
+          <NAlert v-if="preview.currency_errors?.length" type="warning" title="货币配置">
+            <ul class="list-disc pl-20px">
+              <li v-for="issue in preview.currency_errors" :key="issue">{{ issue }}</li>
+            </ul>
+          </NAlert>
+          <NButton size="small" @click="openSettings('i18n')">只调整前端显示货币</NButton>
+        </div>
+      </template>
+      <template #footer>
+        <div class="flex justify-end gap-8px">
+          <NButton :disabled="!!settingDefault" @click="showPreview = false">关闭</NButton>
+          <NButton v-if="preview?.can_switch" type="primary" :loading="!!settingDefault" @click="setDefaultCurrency">确认切换</NButton>
+        </div>
+      </template>
+    </NModal>
 
     <NModal v-model:show="showModal" preset="dialog" :title="editing ? `编辑货币 ${editing}` : '新增货币'" style="width: 540px; max-width: 96vw">
       <NForm :model="form" label-placement="left" label-width="72">

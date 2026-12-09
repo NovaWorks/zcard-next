@@ -204,6 +204,7 @@ func (s *StoreCatalogService) GetProduct(ctx context.Context, req *storefrontv1.
 		solds, _ = s.sold.SoldBatch(ctx, []uint64{p.ID})
 	}
 	out := toStorefrontProduct(p, map[uint64]int64{p.ID: snapshot.Available}, solds[p.ID])
+	out.Images = p.Images
 	s.addSocialDisplayPrices(ctx, []port.Product{*p}, []*storefrontv1.Product{out})
 	out.StockStatus = snapshot.Status
 	out.StockReference = snapshot.Quantity

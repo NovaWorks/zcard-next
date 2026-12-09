@@ -186,6 +186,7 @@ func toPortProduct(row *ent.Product) port.Product {
 		Name:            name,
 		Slug:            row.Slug,
 		Cover:           row.Cover,
+		Images:          row.Images,
 		Description:     description,
 		Price:           money.Cents(row.Price),
 		FactoryPrice:    money.Cents(row.FactoryPrice),

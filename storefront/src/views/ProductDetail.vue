@@ -14,10 +14,30 @@
     <div v-else class="pd-main">
       <!-- 左栏：商品图 -->
       <div class="pd-gallery">
-        <div class="pd-cover" :role="p.cover ? 'button' : undefined" :tabindex="p.cover ? 0 : undefined" :aria-label="$t('查看商品大图')" @click="openCover" @keydown.enter="openCover" @keydown.space.prevent="openCover">
-          <img v-if="p.cover" :src="p.cover" :alt="p.name" @error="onImgError" />
+        <div
+          class="pd-cover"
+          :role="activeGalleryImage ? 'button' : undefined"
+          :tabindex="activeGalleryImage ? 0 : undefined"
+          :aria-label="activeGalleryImage ? $t('查看商品大图') : undefined"
+          @click="openGallery"
+          @keydown.enter="openGallery"
+          @keydown.space.prevent="openGallery"
+        >
+          <img v-if="activeGalleryImage" :key="activeGalleryImage.src" :src="activeGalleryImage.src" :alt="activeGalleryImage.alt" @error="onImgError" />
           <img v-else :src="NO_IMAGE" :alt="p.name" class="pd-noimg" />
-          <span v-if="p.cover" class="pd-zoom-hint">{{ $t('🔍 点击查看大图') }}</span>
+          <span v-if="activeGalleryImage" class="pd-zoom-hint">{{ $t('🔍 点击查看大图') }}</span>
+        </div>
+        <div v-if="galleryImages.length > 1" class="pd-thumbnails" role="group" :aria-label="$t('商品图集')">
+          <button
+            v-for="(image, index) in galleryImages"
+            :key="image.src"
+            type="button"
+            :aria-label="$t('查看商品图片 {0}', [index + 1])"
+            :aria-pressed="index === activeGalleryIndex"
+            @click="selectedGalleryImage = image.src"
+          >
+            <img :src="image.src" alt="" loading="lazy" @error="onImgError" />
+          </button>
         </div>
       </div>
 
@@ -256,10 +276,19 @@ const description = ref<HTMLElement | null>(null);
 useContentVideos(description);
 const previewImages = ref<{ src: string; alt: string }[]>([]);
 const previewIndex = ref(0);
-function openCover() {
-  if (!p.value?.cover) return;
-  previewIndex.value = 0;
-  previewImages.value = [{ src: p.value.cover, alt: p.value.name }];
+const selectedGalleryImage = ref('');
+const galleryImages = computed(() => {
+  const product = p.value;
+  if (!product) return [];
+  const sources = [product.cover || '', ...(product.images || [])].map(src => src.trim()).filter(Boolean);
+  return [...new Set(sources)].map(src => ({ src, alt: product.name }));
+});
+const activeGalleryIndex = computed(() => Math.max(0, galleryImages.value.findIndex(image => image.src === selectedGalleryImage.value)));
+const activeGalleryImage = computed(() => galleryImages.value[activeGalleryIndex.value]);
+function openGallery() {
+  if (!activeGalleryImage.value) return;
+  previewIndex.value = activeGalleryIndex.value;
+  previewImages.value = galleryImages.value;
 }
 function openDescriptionImage(event: Event) {
   if (!(event.target instanceof HTMLImageElement)) return;
@@ -281,7 +310,10 @@ watch([description, () => p.value?.description], () => {
     img.setAttribute('aria-label', $t("放大查看{0}", [img.alt || $t('商品详情图片')]));
   });
 }, { flush: 'post' });
-watch(() => route.params, () => { previewImages.value = []; });
+watch(() => route.params, () => {
+  previewImages.value = [];
+  selectedGalleryImage.value = '';
+});
 
 // 购物车（淘宝式切换）：当前商品 + 所选 SKU 在购物车 → 按钮变灰「移除购物车」
 const canCart = computed(() => !smsProduct.value && !cardSelection.value && (p.value?.stock_status !== "on_demand" || dynamicCard.value) && cartEnabled.value && !(p.value?.points_required && p.value.points_required > 0));
@@ -630,11 +662,19 @@ async function exchangePoints() {
 @media (min-width: 768px) { .pd-main { grid-template-columns: 1.05fr 1fr; } }
 
 /* ── 左栏图 ── */
+.pd-gallery { min-width: 0; }
 .pd-cover {
   position: relative; aspect-ratio: 1/1; border-radius: 14px; overflow: hidden;
   background: #f1f5f9; cursor: zoom-in; border: 1px solid #e5e7eb;
 }
 .pd-cover img { width: 100%; height: 100%; object-fit: cover; }
+.pd-thumbnails { display: flex; gap: 8px; margin-top: 8px; padding: 3px; overflow-x: auto; }
+.pd-thumbnails button {
+  flex: 0 0 56px; height: 56px; padding: 2px; overflow: hidden; cursor: pointer;
+  background: #fff; border: 2px solid #e5e7eb; border-radius: 8px;
+}
+.pd-thumbnails button[aria-pressed="true"], .pd-thumbnails button:focus-visible { border-color: var(--zc-primary); }
+.pd-thumbnails img { display: block; width: 100%; height: 100%; border-radius: 4px; object-fit: cover; }
 /* 无图占位（SVG data URI）：contain 完整显示，不提示放大 */
 .pd-noimg { object-fit: contain !important; cursor: default; }
 .pd-cover-placeholder {

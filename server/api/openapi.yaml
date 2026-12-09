@@ -1445,6 +1445,25 @@ paths:
                 "200":
                     description: OK
                     content: {}
+    /api/v1/admin/currencies/{code}/base-change-preview:
+        get:
+            tags:
+                - AdminCurrencyService
+            description: PreviewBaseCurrencyChange checks whether a settlement currency change is available.
+            operationId: AdminCurrencyService_PreviewBaseCurrencyChange
+            parameters:
+                - name: code
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/zcard.api.admin.v1.BaseCurrencyChangePreview'
     /api/v1/admin/dashboard:
         get:
             tags:
@@ -8888,6 +8907,27 @@ components:
                     type: string
                 updatedAt:
                     type: string
+        zcard.api.admin.v1.BaseCurrencyChangePreview:
+            type: object
+            properties:
+                currentCode:
+                    type: string
+                targetCode:
+                    type: string
+                canSwitch:
+                    type: boolean
+                settings:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/zcard.api.admin.v1.MonetarySettingBlocker'
+                businessBlockers:
+                    type: array
+                    items:
+                        type: string
+                currencyErrors:
+                    type: array
+                    items:
+                        type: string
         zcard.api.admin.v1.BatchProductContentPreview:
             type: object
             properties:
@@ -11904,6 +11944,21 @@ components:
                 preview:
                     type: boolean
             description: 仅合并明确选中的分类；未选中的子分类移到目标下，不递归删除。
+        zcard.api.admin.v1.MonetarySettingBlocker:
+            type: object
+            properties:
+                group:
+                    type: string
+                groupLabel:
+                    type: string
+                key:
+                    type: string
+                label:
+                    type: string
+                currentValueJson:
+                    type: string
+                defaultValueJson:
+                    type: string
         zcard.api.admin.v1.MoveMediaCategoryRequest:
             required:
                 - id
@@ -16188,6 +16243,11 @@ components:
                     type: boolean
                 categoryPinned:
                     type: boolean
+                images:
+                    type: array
+                    items:
+                        type: string
+                    description: 商品详情图集，按后台设置顺序返回，仅在详情接口下发。
                 socialSchema:
                     type: object
         zcard.api.storefront.v1.ProductControl:
