@@ -1,9 +1,9 @@
 官方插件市场公开档案（official-market-profile.json）说明
 ====================================================
 
-本目录下的 official-market-profile.json 是官方插件市场的“公开信任档案”，只含公钥，
-不含任何私钥。仓库目前不提交该文件：生产市场尚未部署，公钥必须由负责人从生产市场
-配置推导后提供，任何人不得编造或用测试密钥占位。
+本目录下的 official-market-profile.json 是随仓库提供的官方插件市场公开信任档案。
+档案记录市场地址、签发者和验签公钥。官方发版构建将该档案内嵌到程序中。
+档案更新时使用生产市场实际启用的验签公钥和 keyId。
 
 一、字段
 --------
@@ -61,4 +61,5 @@ marketprofile.EmbeddedBase64=<档案 base64>），失败时非零退出。各构
   deploy/Dockerfile               可选：同上（官方发行镜像由 release.yml 的 dist 二进制
                                    + deploy/Dockerfile.packaged 构建，不走此文件）。
 
-在档案提交到仓库之前，release.yml 与 make release 会按设计失败，这是预期行为。
+正式发布流程要求有效的档案。自行编译时如需验证官方市场及其插件，使用仓库内档案按上文构建。
+后台安装、购买与运维见 docs/features/plugin-market.md。

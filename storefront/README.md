@@ -1,23 +1,20 @@
-# storefront —— 顾客前台 SPA
+# ZCard 商城前台
 
-> 里程碑 M1b。
+商城前台使用 Vue 3、TypeScript、Vite 和 vite-ssg。官方发行版将构建产物嵌入 Go 二进制，由 ZCard 提供商城页面和同源 API。
 
-技术栈：Vue3 + Vite + TS + Tailwind v4（与 admin 对齐但独立包，顾客端体积敏感）。
+## 本地开发
 
-## 多模板注册表（规划 §9.2）
+在 `storefront/` 目录执行。
 
-- `templates/<name>/` 页面级覆盖，`?template=x` 预览。
-- M1 只做 `classic`（列表/网格/大图三视图 + 分类导航两种样式，由 settings 驱动）。
-- 移动端响应式同模板适配（不做独立移动模板）。
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
 
-会员中心：余额/积分/订单/卡密取回（查询密码三重门）/推广码/工单/通知/分站申请入口。
+开发服务默认端口为 `9528`，将 `/api` 和 `/uploads` 转发到 `127.0.0.1:8000`。先运行本地 Go 服务即可联调。检查和构建使用 `pnpm type-check` 与 `pnpm build`；构建时可用 `VITE_SSG_API` 指定预渲染使用的后端地址。
 
-> **状态（M1b 收口，2026-08-16）**：classic 基础版已落地——商品列表/详情 → 下单 → 支付（redirect/qrcode/params）→ 取货（订单号+查询密码三重门）→ 会员中心 v1（余额/积分）。技术栈用 Vue3 + Vite + TS + 纯 CSS（暂未接 Tailwind，M1 极简主题）。开发：`pnpm install && pnpm dev`（:9528，代理 /api → :8000）。
+## 主题与服务页面
 
-## 多模板注册表（规划 §9.2，M3）
-
-- `templates/<name>/` 页面级覆盖，`?template=x` 预览。
-- M1 只做 `classic`（列表/详情两视图；网格/大图三视图与分类导航样式 M3 补）。
-- 移动端响应式同模板适配（不做独立移动模板）。
-
-会员中心：余额/积分/订单/卡密取回（查询密码三重门）/推广码/工单/通知/分站申请入口（推广码/工单/通知/分站 M3）。
+- Classic 是内置响应式主题，提供网格、列表与大图等商品布局，支持中英文和前台展示币种。正式部署可在后台安装和切换 ZIP 主题，主题作者使用 `pnpm build:theme` 构建主题用的 SPA。 [主题开发](../docs/themes/README.md)
+- 社交服务和短信接码渠道页面有独立入口，由 `pnpm build` 一并构建。登录和回跳使用主站流程。 [渠道独立服务页面](../docs/social-service-pages.md)
+- 插件可通过主程序提供的宿主加载界面。测试前台浮窗等扩展时，应使用带插件宿主的完整程序。 [插件市场](../docs/features/plugin-market.md) · [插件沙箱页面通道协议](../examples/plugins/sdk/BRIDGE_PROTOCOL.md)

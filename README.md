@@ -5,8 +5,8 @@
 <h1 align="center">ZCard 2.0 · zcard-next</h1>
 
 <p align="center">
-  <strong>数字与实体商品商城 · 自动发卡与物流发货 · 双向上下游供货</strong><br />
-  Go 重写，单二进制交付，内含商城与管理后台。
+  <strong>数字与实体商品商城 · 自动发卡与物流发货 · 双向供货 · 插件市场</strong><br />
+  Go 自托管商城，单二进制包含商城前台与管理后台。
 </p>
 
 <p align="center">
@@ -19,6 +19,7 @@
   <a href="#快速开始">快速开始</a> ·
   <a href="doc/部署指南.md"><strong>部署指南</strong></a> ·
   <a href="#功能概览">功能概览</a> ·
+  <a href="#插件市场">插件市场</a> ·
   <a href="#常见问题">常见问题</a> ·
   <a href="#api-文档">API 文档</a> ·
   <a href="llms.txt">AI 文档索引</a> ·
@@ -26,12 +27,12 @@
 </p>
 
 <p align="center">
-  <sub>Self-hosted e-commerce in Go: digital goods, physical shipping, online services, and bidirectional supplier integration.</sub>
+  <sub>Self-hosted e-commerce in Go for digital goods, physical products, online services, and bidirectional supply, with a built-in plugin marketplace.</sub>
 </p>
 
 **ZCard 2.0（zcard-next）是用 Go 开发的开源自动发卡系统、自托管商城和双向供货平台，采用 MIT 许可证。** 一套系统管理卡密与数字商品、实体商品和在线服务商品，内置管理后台、商城、订单、支付与任务调度。
 
-既可以销售自己的商品，也可以对接异次元 ACG-Faka、独角数卡 Dujiao Next、萌次元 mcy-shop 和其他 ZCard 站点，再通过供货 API 向下游销售。支持 SQLite、MySQL、PostgreSQL，中英文、多货币、三级分销与分站白标；各货源的适用商品和接口能力见下文。
+既可以销售自己的商品，也可以对接异次元 ACG-Faka、独角数卡 Dujiao Next、萌次元 mcy-shop 和其他 ZCard 站点，再通过供货 API 向下游销售。后台内置官方插件市场，可安装渠道驱动、商品购买规则和前后台界面扩展。支持 SQLite、MySQL、PostgreSQL，中英文、多货币、三级分销与分站白标。
 
 前代版本：[ZCard 1.x](https://github.com/NovaWorks/ZCard)（PHP / Laravel）。本仓库 `zcard-next` 是它的 Go 重写版本。
 
@@ -39,6 +40,7 @@
 
 - **零售和供货在同一套系统中完成**：可以同时经营本地商品、从多个上游采购、向下游供货，结合本地加价、SKU 供货价与余额账本管理不同销售渠道。
 - **覆盖多种交付方式**：数字商品支持卡密、固定内容、人工与上游交付；实体商品支持运费、包裹和收货流程；在线服务使用专用报价与进度页面。
+- **直接在后台安装插件**：可查看插件版本、兼容性与所需权限，安装免费插件，购买或续费付费插件，并管理站点授权。 [插件市场使用指南](docs/features/plugin-market.md)
 - **从轻量部署起步**：官方发行版把商城和后台内嵌到 Go 二进制中，SQLite 可直接运行；业务需要时可选 MySQL、PostgreSQL 和 Redis，无需在服务器安装 PHP 或 Node.js 来运行发行版。
 - **后台直接维护版本**：单二进制和官方受管理的单实例 Docker Compose 支持在线更新，具备发行验签、更新前备份、版本与健康检查，并提供回滚处理路径。
 - **运营与资金功能配套**：钱包、积分、会员价、优惠券、分销佣金、分站定价与分账、退款和对账集中管理，减少另行拼接运营系统的工作。
@@ -108,17 +110,26 @@ bash deploy/docker-install.sh
 | 能力 | 主要功能 |
 | --- | --- |
 | **双向货源** | 多上游拿货、下游供货、加价与专属供货价、价格库存同步、后台导入任务 |
+| **插件市场** | 免费与付费插件、市场账户与站点授权、安装升级、渠道驱动和界面扩展 |
 | **数字商品** | 多规格 SKU、加密卡密、固定内容、复用发货、人工及上游交付 |
 | **实体商品** | 收货地址、配送地区、包邮／固定运费／到付、物流单号、分包发货、确认收货与退货入库 |
-| **在线服务与接码** | 服务参数与动态报价、订单进度、短信号码与验证码；使用专用购买流程 |
+| **在线服务与接码** | 独立渠道页面、动态报价、社媒单笔与批量下单、短信号码及验证码 |
 | **商品管理** | 分类树、商品复制、商品排序批量保存、商品锁定、自定义下单表单与评价 |
 | **订单与支付** | 游客及会员订单、购物车、多支付驱动、会员余额、退款与对账 |
 | **会员与资金** | 会员等级、钱包、积分、优惠券、提现与退款 |
 | **增长与运营** | 三级分销、分站白标、促销秒杀、营销抽奖、经营报表 |
-| **内容与通知** | 多主题、中英文、多货币、SEO、工单、邮件短信及 Telegram 订单通知 |
-| **安全与运维** | RBAC、两步验证、操作审计、卡密加密、数据备份、后台在线更新 |
+| **内容与通知** | 响应式主题、中英文、展示币种、SEO、工单、邮件短信及 Telegram 通知 |
+| **安全与运维** | RBAC、两步验证、图形验证码／Turnstile／极验 4、操作审计、卡密加密、备份与在线更新 |
 
 ## 功能详情
+
+### 插件市场
+
+从 v1.2.145 起，官方正式发行版内置市场信任档案。主站管理员从后台「插件 → 插件市场」进入，按分类、类型和免费／付费筛选，在插件详情查看截图、版本、兼容性、权限和授权方式。
+
+- 免费插件经签名和兼容性检查后安装，在「已安装」激活。付费插件可在后台发起购买或续费，通过市场小窗确认账户、站点绑定与付款。已有授权可同步到当前站点。
+- 插件可提供上游渠道驱动、商品购买校验、前台悬浮界面、后台独立页面或设置。实际能力以插件版本和审批的权限为准。
+- 插件运行要求单进程 `-mode all`。安装、停用、卸载及旧版回滚要求见[插件市场使用指南](docs/features/plugin-market.md)和[部署指南](doc/部署指南.md#插件市场与版本升级)。
 
 ### 商品类型与交付方式
 
@@ -129,7 +140,7 @@ bash deploy/docker-install.sh
 | **在线服务商品** | 按上游服务规则填写链接、数量或评论等资料，确认动态报价后购买，在订单页查看处理进度 |
 | **短信接码商品** | 通过兼容货源选择国家／地区、平台和报价，获取号码及短信验证码，查看取消或结束状态 |
 
-普通商品支持游客或会员购买；在线服务与接码使用会员余额和专用购买流程，不适用普通购物车的全部规则。具体限制见下文。
+普通商品支持游客或会员购买。社媒服务与短信接码有各自的报价和下单流程，支持的付款方式、精度与结算币种见[在线服务与短信接码](#在线服务与短信接码)。
 
 ### 双向上下游货源对接
 
@@ -141,14 +152,20 @@ bash deploy/docker-install.sh
 | **独角数卡 Dujiao Next**（`dujiao_next`） | 商品导入、报价、库存同步与采购；以对方开放的供货接口为准 |
 | **ZCard**（`zcard`） | ZCard 站点间对接，按上游声明的商品与接口能力工作 |
 | **萌次元 mcy-shop**（`mcy_shop`） | 上游需启用 OpenApi 插件；支持多 SKU 与账号报价，详见[萌次元对接说明](docs/features/mcy-shop.md) |
+| **插件渠道** | 安装并激活兼容的渠道驱动插件后，在后台添加相应渠道；目录与采购能力由插件提供 |
+
+通过 Market 聚合货源进货时，使用标准 ZCard 渠道和供货账户。插件市场的账户与站点授权用于安装插件，进货使用独立的供货凭据。 [Market 供货接入](docs/features/market-supply.md)
 
 - 多货源连接管理、连接测试、商品预览勾选导入、分类映射一键建目录
 - 后台导入任务：显示进度与逐项结果，可停止后继续，重试未完成商品或单独补查库存；关闭页面后任务继续执行
 - 全量 / 增量 / 定时同步（价格、库存、上下架，可设间隔与时间窗口防限流）
 - 同步限流熔断与错误提示；不支持自动报价的商品可跳过，任务展示成功、跳过和失败统计
 - 本地定价：比例加价、固定加价；封面采集本地化存储
+- 支持的货源可从后台直达上游商品页，采购订单保留当时的来源记录。 [上游商品链接](docs/features/upstream-source-links.md)
 - 付款后创建采购任务，记录采购单和失败详情；按协议能力处理幂等、查单与重试，结果不确定时保留原单待核对，避免重复采购
 - 下单前按所选商品和规格实时校验上游库存；预检不代表已在上游预留库存
+- 支持的上游卡密商品按实际数量、规格、购买资料及选卡获取整单报价；是否能预选卡片取决于供货端。 [Market 卡密购买说明](docs/integrations/market-card-purchase.md)
+- 在「货源渠道 → 更多 → 商品映射」查看商品、SKU 与分类关联。处理在售商品、自动上架及在途任务后，可解绑并删除渠道，保留本地商品和历史订单。
 
 **作为上游供货**（开放 `/api/supply/*` API）：
 
@@ -182,17 +199,18 @@ bash deploy/docker-install.sh
 
 ### 在线服务与短信接码
 
-- 在线服务按上游规则展示链接、数量、评论等字段，支持动态报价、下单资料快照与订单进度；是否可取消、补量，以及实际退款，以该服务能力和供货确认结果为准
-- 短信接码通过兼容的 ZCard 供货端获取国家／地区、平台、报价、号码和验证码，订单页展示接码及结算状态
-- 这两类商品采用会员余额专用购买流程。接码当前要求人民币基础币种、单件独立下单，不支持优惠券和积分；销售开关可用 `ZCARD_SMS_SALES_ENABLED=false` 暂停新接码订单
-- 接口可用性和服务范围取决于实际货源账号及其开放能力
+- 支持为 ZCard 渠道设置独立的社媒或接码页面，可自定义路由后缀与标题，并共用主站登录及账号。 [渠道独立服务页面](docs/social-service-pages.md)
+- 社媒按商品要求采集链接、数量、评论等资料，自动获取报价。批量模式可为同一商品提交最多 20 条链接，合成一笔订单，每条保留资料和处理进度。 [独立社媒服务页面](docs/social-service-workspace.md)
+- 社媒服务在主站以 CNY 结算。会员可用余额或适用的在线渠道，游客可用邮箱下整分订单并在线付款。应付金额含不足一分的尾数时，整单使用会员余额支付。前台显示小数位可单独配置。
+- 接码经兼容 ZCard 供货端获取国家／地区、平台、报价、号码及验证码。报价后用会员余额单件购买，要求 CNY 基础币种，不支持优惠券和积分；可用 `ZCARD_SMS_SALES_ENABLED=false` 暂停新接码订单。
 
 ### 订单与支付
 
 - 游客下单 / 会员下单 / API 下单；购物车合并结算
 - 订单超时自动取消；联系方式收集策略可配
 - 取货页：订单号 + 密码查询，卡密明文展示
-- 多货币：基础货币记账（金额以「分」存储）、前台切换器实时换算、下单锁定汇率快照、支付回调金额双向核对
+- 基础货币用于结算与记账，前台展示货币可独立设置；订单和支付保留成交币种与适用的汇率快照。
+- 「系统设置 → 货币」可为新站选择默认结算币种；已有商品、订单、资金记录或自定义金额规则时会检查并阻止直接切换。已有价格与资金需要按账务规则迁移。
 
 支付驱动（持续增加中）：
 
@@ -209,7 +227,8 @@ bash deploy/docker-install.sh
 | UPAY PRO | 原生接口，CNY 计价，支持 USDT、USDC 多链及 TRX |
 
 - 一个支付渠道可承载多种支付方式，收银台按方式选择，支持自定义图标与描述
-- 回调验签、幂等、金额核对；补单、退款（审计）；钱包余额支付
+- 回调验签、幂等、金额核对；支持主动查单的渠道提供「补单」，可按支付能力及订单状态处理退款或余额支付。
+- UPAY PRO 的过期待核对单可在网关确认未到账后关闭。流水保留，迟到款项重新进入待核对。 [UPAY PRO 配置与对账](docs/payment-upay-pro.md)
 
 具体币种、支付方式和退款能力以各驱动及支付服务商配置为准，不是所有渠道都具备相同能力。
 
@@ -243,12 +262,12 @@ bash deploy/docker-install.sh
 
 - 工单系统（前台提交、内部备注、解决/关闭流转）
 - 邮件（SMTP）与短信（阿里云、腾讯云、七牛）模板通知、群发预估与取消
-- Telegram 订单通知：新订单、付款成功、发货完成、退款成功；可配置接收目标与话题，查看投递记录并补发
+- Telegram 通知：订单、低库存、工单、新会员注册及会员充值到账，可按事件开启；可配置接收目标与话题，查看投递记录并重试
 
 ### 内容与前台
 
 - 横幅、文章栏目、站点公告（文本/图片/轮播）
-- 多模板体系（PC 与移动端独立模板，主题市场式安装）
+- 商城 PC 与移动端共用响应式主题，后台可上传 ZIP 主题并切换；内置 Classic 支持经典和黑金分栏登录模板。 [主题开发](docs/themes/README.md)
 - SEO：robots 与 sitemap 动态生成、SSG 预渲染、爬虫动态渲染，内容修改实时生效
 - 多语言（中/英）、多币种切换；移动端全面适配
 
@@ -257,7 +276,8 @@ bash deploy/docker-install.sh
 - RBAC 细粒度权限点（100+），敏感操作限超管（卡密明文、导出、资金操作）
 - 操作日志、安全日志、访问统计三线审计
 - 管理员 Google Authenticator 两步验证：扫码确认绑定、一次性恢复码、换绑与命令行强制恢复（见[部署指南](doc/部署指南.md#后台两步验证与恢复)）
-- 登录图形验证码、单 IP 待付款订单限流、风控黑名单
+- 商城支持图形验证码、Cloudflare Turnstile 和极验 4；后台登录使用图形验证码。各场景按后台开关生效。 [登录模板与人机验证](docs/login-template-turnstile.md)
+- 单 IP 待付款订单限流、风控黑名单
 - 生产密钥环境变量注入，卡密加密密钥轮换工具（reencrypt-cards）
 
 ### 部署与在线更新
@@ -272,7 +292,7 @@ bash deploy/docker-install.sh
 
 ## API 文档
 
-全部接口（管理后台、前台、供货 API）由 protobuf 自动生成 OpenAPI 规范：[server/api/openapi.yaml](server/api/openapi.yaml)（随代码同步生成）。
+管理后台、商城和供货的 protobuf 接口生成 [OpenAPI 规范](server/api/openapi.yaml)。插件扩展的路由、设置和界面通道见[插件市场开发参考](docs/features/plugin-market.md#开发参考)。
 
 <details>
 <summary><strong>供货 API 端点与鉴权说明</strong></summary>
@@ -344,7 +364,11 @@ bash deploy/docker-install.sh
 
 ### 支持哪些数据库、语言和货币？
 
-支持 SQLite、MySQL、PostgreSQL；前台提供简体中文和英文。基础货币、展示货币与成交汇率快照用于记账及结算，多币种支付仍取决于支付驱动，接码当前仅支持 CNY 基础币种。
+支持 SQLite、MySQL、PostgreSQL，前台提供简体中文和英文。基础货币用于记账和结算，展示货币按汇率换算价格。多币种收款取决于支付驱动，社媒及接码服务目前要求 CNY 基础币种。
+
+### 在哪里安装插件？需要另外开通供货账号吗？
+
+在后台「插件 → 插件市场」选版本并确认权限。付费插件需要市场账户和当前站点授权。需要使用 Market 供货时，在「渠道」另行添加 ZCard 连接并配置供货账户。 [插件市场](docs/features/plugin-market.md) · [Market 供货](docs/features/market-supply.md)
 
 ### 如何查找接口和具体功能说明？
 
@@ -354,14 +378,20 @@ bash deploy/docker-install.sh
 
 **ZCard 2.0 (`zcard-next`) is an MIT-licensed, self-hosted e-commerce platform written in Go.** It supports digital goods and automated card/code delivery, physical products with shipping workflows, online service orders, and bidirectional supplier integration. The release binary embeds the Vue storefront and admin panel. SQLite, MySQL, and PostgreSQL are supported, with Chinese/English storefronts, multiple currencies, wallets, affiliate commissions, and white-label substores.
 
-Supplier adapters include ZCard, ACG-Faka, Dujiao Next, and mcy-shop (OpenApi plugin required). In-admin online updates are available for native binaries and official managed single-instance Docker Compose installations. Provider capabilities, service purchases, database backups, and rollback each have deployment or product-specific requirements described above and in the [deployment guide](doc/部署指南.md). Start with the [AI-readable documentation index](llms.txt) for focused references.
+The admin includes an official marketplace for free and paid plugins, such as supplier drivers, purchase rules, and admin or storefront extensions. Plugin execution requires single-process `-mode all`. Dedicated social-service pages support quotes and single or batch orders. Supplier adapters include ZCard, ACG-Faka, Dujiao Next, and mcy-shop (OpenApi required). In-admin online updates are available for native binaries and official managed single-instance Docker Compose installations. See the [plugin guide](docs/features/plugin-market.md), [deployment guide](doc/部署指南.md), and [AI-readable documentation index](llms.txt).
 
 ## 文档导航
 
 | 文档 | 内容 |
 | --- | --- |
 | [部署指南](doc/部署指南.md) | 安装、数据库、HTTPS、后台在线更新、备份与恢复 |
+| [插件市场](docs/features/plugin-market.md) | 版本选择、免费安装、购买续费、授权同步和插件运维 |
 | [OpenAPI](server/api/openapi.yaml) | 管理后台、商城、供货接口契约 |
+| [Market 供货](docs/features/market-supply.md) | ZCard 供货账户、进货与渠道退役 |
+| [独立服务页面](docs/social-service-pages.md) | 社媒与接码渠道页面、独立路由及付款条件 |
+| [社媒服务下单](docs/social-service-workspace.md) | 展示范围、批量合单、访客支付及五位精度 |
+| [UPAY PRO](docs/payment-upay-pro.md) | 多链支付配置、回调和待核对支付单 |
+| [登录模板与人机验证](docs/login-template-turnstile.md) | Classic 登录样式、Turnstile、极验 4 和场景开关 |
 | [萌次元对接](docs/features/mcy-shop.md) | OpenApi 插件、双方对接方法、多 SKU 与供货范围 |
 | [商品导入、分类与复用发货](docs/features/商品导入分类与复用发货.md) | 导入分类、内容复用与履约配置 |
 | [ACG 导入兼容](docs/features/acg-legacy-import-compatibility.md) | 二开商品字段、规格与库存兼容规则 |
@@ -378,7 +408,7 @@ Supplier adapters include ZCard, ACG-Faka, Dujiao Next, and mcy-shop (OpenApi pl
 |---|---|
 | 后端 | Go、Kratos v3、Ent ORM、Atlas 版本化迁移、wire 依赖注入、protobuf 接口定义 |
 | 管理后台 | Vue 3、Naive UI、UnoCSS（soybean-admin 定制） |
-| 商城前台 | Vue 3、Tailwind CSS v4、vite-ssg 预渲染 |
+| 商城前台 | Vue 3、TypeScript、响应式 CSS、vite-ssg 预渲染 |
 | 存储 | SQLite（纯 Go 驱动）/ MySQL 8 / PostgreSQL 15+；Redis 可选 |
 | 部署 | 单二进制、Docker、systemd 一键脚本、宝塔进程守护 |
 
@@ -426,7 +456,7 @@ zcard-next/
 <details>
 <summary><strong>工程纪律</strong></summary>
 
-- 金额统一使用 int64 分，禁止浮点
+- 普通交易字段按整数分保留，支持精确结算的社媒金额使用整数五位单位；接口同时保留兼容字段
 - 卡密强制加密存储，永不落明文
 - 模块间只通过窄接口与事件通信，由架构测试强制
 - 对外单号使用雪花 ID，与内部自增主键严格分离
@@ -441,6 +471,8 @@ zcard-next/
 复制或分发软件副本或实质性部分（包括修改版）时，必须保留完整的版权声明和许可声明。**本项目版权声明包含 ZCard 名称及[原仓库地址](https://github.com/NovaWorks/zcard-next)，请完整保留原始出处。** 可以增加自己的修改说明和版权声明，但不能替换原声明。
 
 第三方组件继续适用其各自的许可证，包括后台框架的 [Soybean 版权声明](admin/LICENSE)。项目出处见 [NOTICE](NOTICE)，详细中文说明见 [商业使用与出处保留说明](LICENSE.zh-CN.txt)；正式条款以英文 MIT 许可证为准。
+
+市场插件、第三方主题与外部服务各有许可或服务条款，可在各自的详情页核对。
 
 ## 更新与交流
 
