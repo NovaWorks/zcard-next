@@ -680,6 +680,7 @@ const showCategory = ref(false);
 
 // 分步表单（大厂发布商品模式：基础 → 价格库存 → 商品描述 → 规格与控件 → 高级设置）
 const step = ref(1);
+const specsVisited = ref(false);
 // 末尾追加“插件扩展”步骤；前面的步骤数随商品形态变化
 const pluginStep = computed(() => (formData.product_kind === "social_service" ? 3 : formData.product_property === "physical" ? 4 : 5) + 1);
 const stepCount = pluginStep;
@@ -721,6 +722,10 @@ const inventoryModePending = computed(() =>
   formData.track_inventory !== savedInventoryTracked.value,
 );
 watch(stepCount, (count) => { if (step.value > count) step.value = count; });
+watch([showCreate, step, isDynamicProduct], ([open, currentStep, dynamic]) => {
+  if (!open) specsVisited.value = false;
+  else if (currentStep === 4 && !dynamic) specsVisited.value = true;
+});
 
 const stockTypeOptions = [
   { label: "卡密（一卡一卖，导入卡池发货）", value: "card" },
@@ -2259,7 +2264,7 @@ onMounted(() => {
 
         <NAlert v-if="step===4 && formData.product_kind==='sms_channel'" type="info">此商品的国家、服务和价格选项由供货端按页提供，无需创建 SKU 或下单控件。</NAlert>
         <!-- 第 4 步：规格与控件（面板内嵌——编辑态直接生效；创建态先保存商品） -->
-        <div v-if="showCreate && !isDynamicProduct" v-show="step === 4" class="px-12px">
+        <div v-if="specsVisited && !isDynamicProduct" v-show="step === 4" class="px-12px">
           <template v-if="editingId">
             <NAlert type="info" class="mb-12px"
               >规格的「保存/全部保存/删除」及控件的「创建/更新/删除」会立即生效，关闭商品窗口不会撤销。其余未保存输入可通过取消放弃。</NAlert

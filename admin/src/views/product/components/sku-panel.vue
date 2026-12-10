@@ -504,6 +504,8 @@ const columns = computed(() => allColumns.filter((column) => !("key" in column) 
       :max-height="540"
       :columns="columns"
       :data="rows"
+      :row-key="(row: SkuRow) => row.id || `new:${specKey(row.spec_values)}`"
+      :pagination="rows.length > 50 ? { pageSize: 50, pageSlot: 5 } : false"
       :loading="loading"
       :bordered="false"
       size="small"

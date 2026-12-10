@@ -66,6 +66,7 @@ const toolbarConfig: Partial<IToolbarConfig> = {
 };
 
 const editorConfig: Partial<IEditorConfig> = {
+  autoFocus: false,
   placeholder: props.placeholder,
   MENU_CONF: {},
 };

@@ -1,0 +1,6 @@
+ZCard v1.2.149 已发布
+
+• 多规格商品编辑改为按需加载，规格表每页显示 50 条，翻页和切换步骤保留草稿。
+• 修复带表格的商品描述打开时报错。富文本编辑器加载失败时可继续编辑 HTML 源码。
+
+https://github.com/NovaWorks/zcard-next/releases/tag/v1.2.149
