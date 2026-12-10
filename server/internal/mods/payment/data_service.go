@@ -329,6 +329,7 @@ func (s *AdminPaymentService) GetPayment(ctx context.Context, req *adminv1.GetPa
 
 func (s *AdminPaymentService) adminPayment(ctx context.Context, p *ent.Payment) *adminv1.Payment {
 	out := ToPaymentPB(p, s.getOrderNo(ctx, p.OrderID))
+	out.Currency, _ = s.repo.paymentBaseCurrency(ctx, p)
 	if p.Status != payment.StatusPending {
 		return out
 	}
@@ -431,7 +432,7 @@ func (s *AdminPaymentService) CapturePayment(ctx context.Context, req *adminv1.C
 		return nil, errors.InternalServer("payment.CAPTURE_FAILED", "补单失败: "+err.Error())
 	}
 	updated, _ := s.repo.GetPayment(ctx, req.GetId())
-	return ToPaymentPB(updated, s.getOrderNo(ctx, p.OrderID)), nil
+	return s.adminPayment(ctx, updated), nil
 }
 
 // CreateRefund 创建退款单。
@@ -452,7 +453,7 @@ func (s *AdminPaymentService) CreateRefund(ctx context.Context, req *adminv1.Cre
 		if e != nil {
 			return nil, e
 		}
-		return ToRefundPB(rf, o.OrderNo), nil
+		return ToRefundPB(rf, o), nil
 	}
 	if req.GetChannel() != "wallet" {
 		return nil, errors.BadRequest("payment.REFUND_CHANNEL_UNSUPPORTED", "当前仅支持自动退至会员余额；原路或上游退款请先向渠道核实")
@@ -465,7 +466,7 @@ func (s *AdminPaymentService) CreateRefund(ctx context.Context, req *adminv1.Cre
 	if err != nil {
 		return nil, err
 	}
-	return ToRefundPB(rf, o.OrderNo), nil
+	return ToRefundPB(rf, o), nil
 }
 
 // ListRefunds 退款列表。
@@ -476,7 +477,11 @@ func (s *AdminPaymentService) ListRefunds(ctx context.Context, req *adminv1.List
 	}
 	reply := &adminv1.ListRefundsReply{}
 	for _, rf := range rows {
-		reply.Refunds = append(reply.Refunds, ToRefundPB(rf, s.getOrderNo(ctx, rf.OrderID)))
+		o, err := rf.Edges.OrderOrErr()
+		if err != nil {
+			return nil, errors.InternalServer("payment.LIST_FAILED", "无法核对退款原订单的币种")
+		}
+		reply.Refunds = append(reply.Refunds, ToRefundPB(rf, o))
 	}
 	return reply, nil
 }
@@ -623,6 +628,10 @@ func (s *StorePaymentService) CreatePayment(ctx context.Context, req *storefront
 
 	if o.ExpiredAt.IsZero() || !time.Now().UTC().Before(o.ExpiredAt) || o.ExpiryReview {
 		return nil, errors.BadRequest("payment.ORDER_EXPIRED", "订单已过期或待核对，请重新下单")
+	}
+
+	if err := s.repo.verifySupplyBeforePayment(ctx, o); err != nil {
+		return nil, err
 	}
 
 	// 检查渠道启用

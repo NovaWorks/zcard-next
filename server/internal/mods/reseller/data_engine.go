@@ -44,21 +44,23 @@ func (s *SettleService) OnOrderRefunded(ctx context.Context, env events.Envelope
 	if err := json.Unmarshal(env.Payload, &p); err != nil || p.OrderID == 0 {
 		return nil // 载荷不合法：ACK 不重试
 	}
-	// 订单快照（subsite_profit 为利润基数；主站单/无利润单无动作）
-	o, err := data.Client(ctx, s.repo.data).Order.Get(ctx, p.OrderID)
-	if err != nil {
-		return err
-	}
-	if o.CommerceVersion == 1 {
-		return s.reconcilePhysical(ctx, o.ID)
-	}
-	if o.SubsiteID == 0 || o.SubsiteProfit <= 0 {
+	return data.CurrentOrderCurrencyTx(ctx, s.repo.data, p.OrderID, func(ctx context.Context) error {
+		// 订单快照（subsite_profit 为利润基数；主站单/无利润单无动作）
+		o, err := data.Client(ctx, s.repo.data).Order.Get(ctx, p.OrderID)
+		if err != nil {
+			return err
+		}
+		if o.CommerceVersion == 1 {
+			return s.reconcilePhysical(ctx, o.ID)
+		}
+		if o.SubsiteID == 0 || o.SubsiteProfit <= 0 {
+			return nil
+		}
+		if err := s.repo.RefundDeduct(ctx, o.SubsiteID, o.ID, o.SubsiteProfit, p.RefundRatio); err != nil {
+			return err
+		}
 		return nil
-	}
-	if err := s.repo.RefundDeduct(ctx, o.SubsiteID, o.ID, o.SubsiteProfit, p.RefundRatio); err != nil {
-		return err
-	}
-	return nil
+	})
 }
 
 // OnOrderPaid 订阅 order.paid：按订单快照分站利润入账（幂等 ACK）。

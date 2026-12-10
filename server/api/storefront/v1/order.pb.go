@@ -434,6 +434,7 @@ type GetOrderReply struct {
 	TotalAmount     string `protobuf:"bytes,16,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
 	PaidTotalAmount string `protobuf:"bytes,17,opt,name=paid_total_amount,json=paidTotalAmount,proto3" json:"paid_total_amount,omitempty"`
 	RefundedAmount  string `protobuf:"bytes,18,opt,name=refunded_amount,json=refundedAmount,proto3" json:"refunded_amount,omitempty"`
+	Currency        string `protobuf:"bytes,19,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -590,6 +591,13 @@ func (x *GetOrderReply) GetPaidTotalAmount() string {
 func (x *GetOrderReply) GetRefundedAmount() string {
 	if x != nil {
 		return x.RefundedAmount
+	}
+	return ""
+}
+
+func (x *GetOrderReply) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -911,6 +919,7 @@ type GuestOrderItem struct {
 	CreatedAt     int64                  `protobuf:"varint,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	ExpiresAt     int64                  `protobuf:"varint,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	TotalAmount   string                 `protobuf:"bytes,6,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	Currency      string                 `protobuf:"bytes,7,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -983,6 +992,13 @@ func (x *GuestOrderItem) GetExpiresAt() int64 {
 func (x *GuestOrderItem) GetTotalAmount() string {
 	if x != nil {
 		return x.TotalAmount
+	}
+	return ""
+}
+
+func (x *GuestOrderItem) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -1115,6 +1131,7 @@ type MyOrderItem struct {
 	TargetLink         string `protobuf:"bytes,10,opt,name=target_link,json=targetLink,proto3" json:"target_link,omitempty"`
 	ManualPendingCount int32  `protobuf:"varint,8,opt,name=manual_pending_count,json=manualPendingCount,proto3" json:"manual_pending_count,omitempty"`
 	TotalAmount        string `protobuf:"bytes,11,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	Currency           string `protobuf:"bytes,12,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -1222,6 +1239,13 @@ func (x *MyOrderItem) GetManualPendingCount() int32 {
 func (x *MyOrderItem) GetTotalAmount() string {
 	if x != nil {
 		return x.TotalAmount
+	}
+	return ""
+}
+
+func (x *MyOrderItem) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -2061,7 +2085,7 @@ const file_storefront_v1_order_proto_rawDesc = "" +
 	"\x0fGetOrderRequest\x12,\n" +
 	"\x12order_access_token\x18\x03 \x01(\tR\x10orderAccessToken\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\x12%\n" +
-	"\x0equery_password\x18\x02 \x01(\tR\rqueryPassword\"\xcb\x06\n" +
+	"\x0equery_password\x18\x02 \x01(\tR\rqueryPassword\"\xe7\x06\n" +
 	"\rGetOrderReply\x12'\n" +
 	"\x0fshipping_status\x18\v \x01(\tR\x0eshippingStatus\x12%\n" +
 	"\x0eshipping_cents\x18\f \x01(\x03R\rshippingCents\x12f\n" +
@@ -2084,7 +2108,8 @@ const file_storefront_v1_order_proto_rawDesc = "" +
 	"\x0epaid_fee_cents\x18\b \x01(\x03R\fpaidFeeCents\x12!\n" +
 	"\ftotal_amount\x18\x10 \x01(\tR\vtotalAmount\x12*\n" +
 	"\x11paid_total_amount\x18\x11 \x01(\tR\x0fpaidTotalAmount\x12'\n" +
-	"\x0frefunded_amount\x18\x12 \x01(\tR\x0erefundedAmount\x1aB\n" +
+	"\x0frefunded_amount\x18\x12 \x01(\tR\x0erefundedAmount\x12\x1a\n" +
+	"\bcurrency\x18\x13 \x01(\tR\bcurrency\x1aB\n" +
 	"\x14ShippingAddressEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xce\a\n" +
@@ -2124,7 +2149,7 @@ const file_storefront_v1_order_proto_rawDesc = "" +
 	"\x16ListGuestOrdersRequest\x12\x1d\n" +
 	"\acontact\x18\x01 \x01(\tB\x03\xe0A\x02R\acontact\"W\n" +
 	"\x14ListGuestOrdersReply\x12?\n" +
-	"\x06orders\x18\x01 \x03(\v2'.zcard.api.storefront.v1.GuestOrderItemR\x06orders\"\xc5\x01\n" +
+	"\x06orders\x18\x01 \x03(\v2'.zcard.api.storefront.v1.GuestOrderItemR\x06orders\"\xe1\x01\n" +
 	"\x0eGuestOrderItem\x12\x19\n" +
 	"\border_no\x18\x01 \x01(\tR\aorderNo\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x1f\n" +
@@ -2134,14 +2159,15 @@ const file_storefront_v1_order_proto_rawDesc = "" +
 	"created_at\x18\x04 \x01(\x03R\tcreatedAt\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x05 \x01(\x03R\texpiresAt\x12!\n" +
-	"\ftotal_amount\x18\x06 \x01(\tR\vtotalAmount\"^\n" +
+	"\ftotal_amount\x18\x06 \x01(\tR\vtotalAmount\x12\x1a\n" +
+	"\bcurrency\x18\a \x01(\tR\bcurrency\"^\n" +
 	"\x13ListMyOrdersRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\"g\n" +
 	"\x11ListMyOrdersReply\x12<\n" +
 	"\x06orders\x18\x01 \x03(\v2$.zcard.api.storefront.v1.MyOrderItemR\x06orders\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\"\x86\x03\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\xa2\x03\n" +
 	"\vMyOrderItem\x12'\n" +
 	"\x0fshipping_status\x18\t \x01(\tR\x0eshippingStatus\x12\x19\n" +
 	"\border_no\x18\x01 \x01(\tR\aorderNo\x12\x16\n" +
@@ -2159,7 +2185,8 @@ const file_storefront_v1_order_proto_rawDesc = "" +
 	" \x01(\tR\n" +
 	"targetLink\x120\n" +
 	"\x14manual_pending_count\x18\b \x01(\x05R\x12manualPendingCount\x12!\n" +
-	"\ftotal_amount\x18\v \x01(\tR\vtotalAmount\"6\n" +
+	"\ftotal_amount\x18\v \x01(\tR\vtotalAmount\x12\x1a\n" +
+	"\bcurrency\x18\f \x01(\tR\bcurrency\"6\n" +
 	"\x14CancelMyOrderRequest\x12\x1e\n" +
 	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\"2\n" +
 	"\x16ShippingRegionsRequest\x12\x18\n" +

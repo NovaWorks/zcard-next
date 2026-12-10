@@ -63,6 +63,7 @@ func (RechargeOrder) Fields() []ent.Field {
 		field.Uint64("id"),
 		field.Uint64("user_id"),
 		field.Int64("amount").Comment("充值金额（分）"),
+		field.String("base_currency").MaxLen(3).Default("CNY").Comment("建单时的账本币种"),
 		field.Int64("gift_amount").Default(0).Comment("赠送余额（分）"),
 		field.Int32("gift_points").Default(0).Comment("赠送积分"),
 		field.Enum("target").Values("balance", "supply").Default("balance").Comment("入账方向（supply=供货商预存，M2）"),

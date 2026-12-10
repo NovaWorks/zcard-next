@@ -104,6 +104,9 @@ func (r *PaymentRepoImpl) RefundToWallet(ctx context.Context, orderID uint64, am
 		}
 		totalFee := int64(0)
 		if payErr == nil {
+			if !paymentMatchesOrderCurrency(paid, o) {
+				return refundInvalid("付款记录与原订单币种不一致，请先核对")
+			}
 			totalFee = paid.Fee
 		}
 		if refundedFee > totalFee || feeAmount > totalFee-refundedFee {

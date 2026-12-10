@@ -70,30 +70,36 @@ func (s *SettleService) OnOrderPaid(ctx context.Context, env events.Envelope) er
 	if e := json.Unmarshal(env.Payload, &p); e != nil {
 		return e
 	}
-	o, e := data.Client(ctx, s.repo.data).Order.Get(ctx, p.OrderID)
-	if ent.IsNotFound(e) {
-		return s.onOrderPaid(ctx, env)
+
+	if p.SubsiteID == 0 || !p.ProfitEligible || p.SubsiteProfit <= 0 {
+		return nil
 	}
-	if e != nil {
-		return e
-	}
-	if o.CommerceVersion != 1 {
-		return s.onOrderPaid(ctx, env)
-	}
-	return data.Tx(ctx, s.repo.data, func(ctx context.Context) error {
-		o, e := data.LockFinancialOrder(ctx, s.repo.data, p.OrderID)
+	return data.CurrentOrderCurrencyTx(ctx, s.repo.data, p.OrderID, func(ctx context.Context) error {
+		o, e := data.Client(ctx, s.repo.data).Order.Get(ctx, p.OrderID)
+		if ent.IsNotFound(e) {
+			return s.onOrderPaid(ctx, env)
+		}
 		if e != nil {
 			return e
 		}
-		if o.Extra["physical_markup_settled"] != true {
-			if e = s.onOrderPaid(ctx, env); e != nil {
-				return e
-			}
-			o.Extra["physical_markup_settled"] = true
-			if e = data.Client(ctx, s.repo.data).Order.UpdateOneID(o.ID).SetExtra(o.Extra).Exec(ctx); e != nil {
-				return e
-			}
+		if o.CommerceVersion != 1 {
+			return s.onOrderPaid(ctx, env)
 		}
-		return s.reconcilePhysical(ctx, o.ID)
+		return data.Tx(ctx, s.repo.data, func(ctx context.Context) error {
+			o, e := data.LockFinancialOrder(ctx, s.repo.data, p.OrderID)
+			if e != nil {
+				return e
+			}
+			if o.Extra["physical_markup_settled"] != true {
+				if e = s.onOrderPaid(ctx, env); e != nil {
+					return e
+				}
+				o.Extra["physical_markup_settled"] = true
+				if e = data.Client(ctx, s.repo.data).Order.UpdateOneID(o.ID).SetExtra(o.Extra).Exec(ctx); e != nil {
+					return e
+				}
+			}
+			return s.reconcilePhysical(ctx, o.ID)
+		})
 	})
 }

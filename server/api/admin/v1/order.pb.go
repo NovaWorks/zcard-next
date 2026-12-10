@@ -279,6 +279,7 @@ type AdminOrder struct {
 	CostAmount       string                 `protobuf:"bytes,46,opt,name=cost_amount,json=costAmount,proto3" json:"cost_amount,omitempty"`
 	PaidTotalAmount  string                 `protobuf:"bytes,47,opt,name=paid_total_amount,json=paidTotalAmount,proto3" json:"paid_total_amount,omitempty"`
 	RefundedAmount   string                 `protobuf:"bytes,48,opt,name=refunded_amount,json=refundedAmount,proto3" json:"refunded_amount,omitempty"`
+	Currency         string                 `protobuf:"bytes,49,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -533,6 +534,13 @@ func (x *AdminOrder) GetPaidTotalAmount() string {
 func (x *AdminOrder) GetRefundedAmount() string {
 	if x != nil {
 		return x.RefundedAmount
+	}
+	return ""
+}
+
+func (x *AdminOrder) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -1144,7 +1152,7 @@ const file_admin_v1_order_proto_rawDesc = "" +
 	"\vnext_cursor\x18\x02 \x01(\x04R\n" +
 	"nextCursor\"6\n" +
 	"\x14GetAdminOrderRequest\x12\x1e\n" +
-	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\"\xbd\n" +
+	"\border_no\x18\x01 \x01(\tB\x03\xe0A\x02R\aorderNo\"\xd9\n" +
 	"\n" +
 	"\n" +
 	"AdminOrder\x12'\n" +
@@ -1185,7 +1193,8 @@ const file_admin_v1_order_proto_rawDesc = "" +
 	"\vcost_amount\x18. \x01(\tR\n" +
 	"costAmount\x12*\n" +
 	"\x11paid_total_amount\x18/ \x01(\tR\x0fpaidTotalAmount\x12'\n" +
-	"\x0frefunded_amount\x180 \x01(\tR\x0erefundedAmount\x1aB\n" +
+	"\x0frefunded_amount\x180 \x01(\tR\x0erefundedAmount\x12\x1a\n" +
+	"\bcurrency\x181 \x01(\tR\bcurrency\x1aB\n" +
 	"\x14ShippingAddressEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\n" +

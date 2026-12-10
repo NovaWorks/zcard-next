@@ -21,7 +21,7 @@ func (r *WalletRepoImpl) preciseInTx(ctx context.Context, e Entry, debit bool) e
 	c := data.Client(ctx, r.data)
 	old, err := c.WalletTransaction.Query().Where(wallettransaction.Reference(e.Reference)).Only(ctx)
 	if err == nil {
-		if old.UserID != e.UserID || old.Direction != e.Direction || money.ResolveUnits(old.AmountUnits, old.Amount) != e.AmountUnits {
+		if old.UserID != e.UserID || old.Direction != e.Direction || e.Currency != "" && old.Currency != e.Currency || money.ResolveUnits(old.AmountUnits, old.Amount) != e.AmountUnits {
 			return fmt.Errorf("wallet.IDEMPOTENCY_CONFLICT")
 		}
 		return nil
@@ -29,18 +29,9 @@ func (r *WalletRepoImpl) preciseInTx(ctx context.Context, e Entry, debit bool) e
 	if !ent.IsNotFound(err) {
 		return err
 	}
-	acc, err := r.ensureAccount(ctx, e.UserID)
+	acc, err := r.accountForEntry(ctx, e)
 	if err != nil {
 		return err
-	}
-	if e.OrderID > 0 {
-		o, err := c.Order.Get(ctx, e.OrderID)
-		if err != nil {
-			return err
-		}
-		if o.BaseCurrency != "" && o.BaseCurrency != acc.Currency {
-			return fmt.Errorf("wallet.CURRENCY_MISMATCH")
-		}
 	}
 	before, err := money.BalanceUnits(acc.Available, acc.AvailableRemainder)
 	if err != nil {
@@ -80,7 +71,7 @@ func (r *WalletRepoImpl) GetBalanceUnits(ctx context.Context, userID uint64) (av
 	if err != nil {
 		return 0, 0, err
 	}
-	acc, err := data.Client(ctx, r.data).WalletAccount.Query().Where(walletaccount.UserID(userID)).Only(ctx)
+	acc, err := r.activeAccount(ctx, userID)
 	if ent.IsNotFound(err) {
 		return 0, 0, nil
 	}

@@ -3,8 +3,18 @@ package supply
 import (
 	"context"
 	"fmt"
+
+	orderport "github.com/NovaWorks/zcard-next/server/internal/mods/order/port"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/supply/adapter"
 )
+
+type purchasePreflightKey struct{}
+
+// CheckPurchasableItems uses the signed purchase availability endpoint even
+// when the supplier advertises numerical stock. Stock alone cannot verify price.
+func (g *Gateway) CheckPurchasableItems(ctx context.Context, subsiteID uint64, items []orderport.UpstreamStockItem) error {
+	return g.CheckItems(context.WithValue(ctx, purchasePreflightKey{}, true), subsiteID, items)
+}
 
 func (g *Gateway) CheckQuantity(ctx context.Context, connection uint64, code, sku string, quantity int) (bool, error) {
 	if quantity < 1 {
@@ -24,7 +34,7 @@ func (g *Gateway) CheckQuantity(ctx context.Context, connection uint64, code, sk
 	if q, ok := a.(interface {
 		CheckQuantity(context.Context, string, string, int) (bool, error)
 	}); ok {
-		if a.Protocol() == "zcard" {
+		if a.Protocol() == "zcard" && ctx.Value(purchasePreflightKey{}) == nil {
 			n, e := a.GetStock(ctx, code, sku)
 			if e == nil && n >= -1 {
 				return n == -1 || int64(n) >= int64(quantity), nil

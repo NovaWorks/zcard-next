@@ -4,9 +4,11 @@ package dashboard
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/affiliatecommission"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/payment"
@@ -152,11 +154,19 @@ func (r *DashboardRepoImpl) GetReconciliation(ctx context.Context, date string) 
 	end := day.AddDate(0, 0, 1).UTC()
 
 	client := data.Client(ctx, r.data)
+	base, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
+	currency, err := dashboardOrderCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
 	out := &ReconciliationSummary{Date: day.Format("20060102")}
 
 	// 1) 当日已支付订单
 	orders, err := client.Order.Query().
-		Where(order.PaidAtGTE(start), order.PaidAtLT(end)).
+		Where(currency, order.PaidAtGTE(start), order.PaidAtLT(end)).
 		All(ctx)
 	if err != nil {
 		return nil, err
@@ -174,6 +184,25 @@ func (r *DashboardRepoImpl) GetReconciliation(ctx context.Context, date string) 
 		return nil, err
 	}
 	for _, p := range pays {
+		var snapshot struct {
+			Currency string `json:"base_currency"`
+		}
+		_ = json.Unmarshal(p.PricingSnapshot, &snapshot)
+		if snapshot.Currency == "" && p.OrderID != 0 {
+			o, e := client.Order.Get(ctx, p.OrderID)
+			if e != nil && !ent.IsNotFound(e) {
+				return nil, e
+			}
+			if o != nil {
+				snapshot.Currency = o.BaseCurrency
+			}
+		}
+		if snapshot.Currency == "" {
+			snapshot.Currency = data.DefaultBaseCurrency
+		}
+		if snapshot.Currency != base {
+			continue
+		}
 		out.PaymentSuccessTotal += p.ChargedAmount
 	}
 
@@ -183,7 +212,7 @@ func (r *DashboardRepoImpl) GetReconciliation(ctx context.Context, date string) 
 			wallettransaction.CreatedAtGTE(start),
 			wallettransaction.CreatedAtLT(end),
 			wallettransaction.DirectionEQ("in"),
-			wallettransaction.TypeEQ("recharge"),
+			wallettransaction.TypeEQ("recharge"), wallettransaction.Currency(base),
 		).
 		All(ctx)
 	if err != nil {

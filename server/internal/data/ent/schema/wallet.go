@@ -19,7 +19,7 @@ type WalletAccount struct {
 func (WalletAccount) Fields() []ent.Field {
 	return []ent.Field{
 		field.Uint64("id"),
-		field.Uint64("user_id").Unique(),
+		field.Uint64("user_id"),
 		field.String("currency").MaxLen(3).Default("CNY").Comment("基础货币"),
 		field.Int64("available_remainder").Default(0).Comment("可用余额的千分之一分尾数，0..999"),
 		field.Int64("available").Default(0).Comment("可用余额（分）"),
@@ -27,6 +27,10 @@ func (WalletAccount) Fields() []ent.Field {
 		field.Int32("version").Default(0).Comment("乐观锁（并发扣款/冻结，与行锁双保险）"),
 		field.Time("updated_at").SchemaType(mysqlTime).Default(nowUTC).UpdateDefault(nowUTC),
 	}
+}
+
+func (WalletAccount) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("user_id", "currency").Unique()}
 }
 
 // WalletTransaction 流水（只追加不更新；余额永可由流水重算）。

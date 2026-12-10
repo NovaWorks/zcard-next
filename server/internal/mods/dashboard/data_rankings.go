@@ -25,8 +25,12 @@ func (r *DashboardRepoImpl) GetTopChannels(ctx context.Context, window ...int) (
 	start, end := reportWindow(r.now(), days)
 	c := data.Client(ctx, r.data)
 	subsite := tenancy.FromContext(ctx).SubsiteID
+	currency, err := dashboardOrderCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := c.Payment.Query().Where(payment.SubsiteID(subsite), payment.StatusEQ(payment.StatusSuccess), payment.ReviewReasonEQ(""), payment.OrderIDNEQ(0),
-		payment.HasOrderWith(order.SubsiteID(subsite), order.AdminDeletedAtIsNil(), order.PaidAtGTE(start), order.PaidAtLT(end))).
+		payment.HasOrderWith(currency, order.SubsiteID(subsite), order.AdminDeletedAtIsNil(), order.PaidAtGTE(start), order.PaidAtLT(end))).
 		Select(payment.FieldChannelID, payment.FieldChannel, payment.FieldOrderID).Order(ent.Asc(payment.FieldID)).All(ctx)
 	if err != nil {
 		return nil, err

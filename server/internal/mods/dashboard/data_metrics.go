@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/predicate"
 	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data"
@@ -38,20 +39,35 @@ type metricLedger struct {
 	users         []*ent.User
 }
 
+func dashboardOrderCurrency(ctx context.Context, d *data.Data) (predicate.Order, error) {
+	base, err := data.BaseCurrency(ctx, d)
+	if err != nil {
+		return nil, err
+	}
+	if base == data.DefaultBaseCurrency {
+		return order.Or(order.BaseCurrency(base), order.BaseCurrency(""), order.BaseCurrencyIsNil()), nil
+	}
+	return order.BaseCurrency(base), nil
+}
+
 // Select only report columns. No payment raw bodies, credentials or order contacts.
 // Refunds currently settle atomically when the succeeded receipt is created
 // (RefundToWallet); created_at is that immutable settlement timestamp.
 func (r *DashboardRepoImpl) loadLedger(ctx context.Context, subsite uint64, start, end time.Time) (*metricLedger, error) {
 	c := data.Client(ctx, r.data)
+	currency, err := dashboardOrderCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
 	start, end = start.UTC(), end.UTC()
 	refundWindow := refundorder.And(refundorder.StatusEQ(refundorder.StatusSucceeded), refundorder.CreatedAtGTE(start), refundorder.CreatedAtLT(end))
-	orders, err := c.Order.Query().Where(order.SubsiteID(subsite), order.AdminDeletedAtIsNil(), order.Or(
+	orders, err := c.Order.Query().Where(currency, order.SubsiteID(subsite), order.AdminDeletedAtIsNil(), order.Or(
 		order.And(order.CreatedAtGTE(start), order.CreatedAtLT(end)), order.And(order.PaidAtGTE(start), order.PaidAtLT(end)), order.HasRefundsWith(refundWindow))).
 		Select(order.FieldID, order.FieldCreatedAt, order.FieldPaidAt, order.FieldTotalAmount, order.FieldCost).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	refunds, err := c.RefundOrder.Query().Where(refundWindow, refundorder.HasOrderWith(order.SubsiteID(subsite), order.AdminDeletedAtIsNil(), order.PaidAtNotNil())).
+	refunds, err := c.RefundOrder.Query().Where(refundWindow, refundorder.HasOrderWith(currency, order.SubsiteID(subsite), order.AdminDeletedAtIsNil(), order.PaidAtNotNil())).
 		Select(refundorder.FieldOrderID, refundorder.FieldAmount, refundorder.FieldCreatedAt).All(ctx)
 	if err != nil {
 		return nil, err

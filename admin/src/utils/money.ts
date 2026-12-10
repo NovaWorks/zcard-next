@@ -150,14 +150,15 @@ export function transactionRemark(row: { id?: number; type?: string; remark?: st
   return formatTransactionRemark(row.remark);
 }
 
-export function formatExactMoney(value: string | undefined, cents = 0): string {
+export function formatExactMoney(value: string | undefined, cents = 0, currency?: string): string {
  const negative=typeof value==="string" && value.startsWith("-");
- const v=exactDecimal(negative?value!.slice(1):value); if(v===undefined)return formatMoney(cents);
- const amount=(negative?"-":"")+v;return current.position==="suffix"?`${amount}${current.symbol}`:`${current.symbol}${amount}`;
+ const v=exactDecimal(negative?value!.slice(1):value); if(v===undefined)return formatMoney(cents,currency);
+ const amount=(negative?"-":"")+v;
+ if(currency && currency !== currencyUnit()) return `${currency} ${amount}`;return current.position==="suffix"?`${amount}${current.symbol}`:`${current.symbol}${amount}`;
 }
-export function formatExactTransaction(row: {amount?:string;amount_cents:number;direction:string}): string {
+export function formatExactTransaction(row: {amount?:string;amount_cents:number;direction:string;currency?:string}): string {
  if(row.amount===undefined)return formatSignedMoney(transactionAmount(row));
- return (["out","debit","expense","sub","adjust_out"].includes(row.direction)?"-":"+")+formatExactMoney(row.amount,row.amount_cents);
+ return (["out","debit","expense","sub","adjust_out"].includes(row.direction)?"-":"+")+formatExactMoney(row.amount,row.amount_cents,row.currency);
 }
 
 // 插件市场报价使用远端契约的币种与 int64 分，与本店可配置的基础币种无关；

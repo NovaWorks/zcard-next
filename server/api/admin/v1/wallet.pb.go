@@ -1195,6 +1195,7 @@ type WalletTx struct {
 	Amount             string                 `protobuf:"bytes,13,opt,name=amount,proto3" json:"amount,omitempty"`
 	BalanceBefore      string                 `protobuf:"bytes,14,opt,name=balance_before,json=balanceBefore,proto3" json:"balance_before,omitempty"`
 	BalanceAfter       string                 `protobuf:"bytes,15,opt,name=balance_after,json=balanceAfter,proto3" json:"balance_after,omitempty"`
+	Currency           string                 `protobuf:"bytes,16,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -1334,6 +1335,13 @@ func (x *WalletTx) GetBalanceAfter() string {
 	return ""
 }
 
+func (x *WalletTx) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
 var File_admin_v1_wallet_proto protoreflect.FileDescriptor
 
 const file_admin_v1_wallet_proto_rawDesc = "" +
@@ -1426,7 +1434,7 @@ const file_admin_v1_wallet_proto_rawDesc = "" +
 	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"k\n" +
 	"\x11ListWalletTxReply\x12@\n" +
 	"\ftransactions\x18\x01 \x03(\v2\x1c.zcard.api.admin.v1.WalletTxR\ftransactions\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\"\xec\x03\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\x88\x04\n" +
 	"\bWalletTx\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1c\n" +
 	"\tdirection\x18\x02 \x01(\tR\tdirection\x12\x12\n" +
@@ -1444,7 +1452,8 @@ const file_admin_v1_wallet_proto_rawDesc = "" +
 	"\x11display_reference\x18\f \x01(\tR\x10displayReference\x12\x16\n" +
 	"\x06amount\x18\r \x01(\tR\x06amount\x12%\n" +
 	"\x0ebalance_before\x18\x0e \x01(\tR\rbalanceBefore\x12#\n" +
-	"\rbalance_after\x18\x0f \x01(\tR\fbalanceAfter2\xe4\v\n" +
+	"\rbalance_after\x18\x0f \x01(\tR\fbalanceAfter\x12\x1a\n" +
+	"\bcurrency\x18\x10 \x01(\tR\bcurrency2\xe4\v\n" +
 	"\x12AdminWalletService\x12\x91\x01\n" +
 	"\x0fListWithdrawals\x12*.zcard.api.admin.v1.ListWithdrawalsRequest\x1a(.zcard.api.admin.v1.ListWithdrawalsReply\"(\x82\xd3\xe4\x93\x02\"\x12 /api/v1/admin/wallet/withdrawals\x12\x9c\x01\n" +
 	"\x10ReviewWithdrawal\x12+.zcard.api.admin.v1.ReviewWithdrawalRequest\x1a\".zcard.api.admin.v1.WithdrawalItem\"7\x82\xd3\xe4\x93\x021:\x01*\",/api/v1/admin/wallet/withdrawals/{id}/review\x12\x93\x01\n" +

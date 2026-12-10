@@ -74,3 +74,24 @@ func CurrencyTx(ctx context.Context, d *Data, fn func(context.Context) error) er
 		return fn(ctx)
 	})
 }
+
+// CurrentOrderCurrencyTx protects side ledgers without a currency column.
+// USD sites must reconcile events for earlier orders in the recorded currency.
+func CurrentOrderCurrencyTx(ctx context.Context, d *Data, orderID uint64, fn func(context.Context) error) error {
+	return Tx(ctx, d, func(ctx context.Context) error {
+		base, err := LockCurrencyConfiguration(ctx, d)
+		if err != nil {
+			return err
+		}
+		if base == "USD" {
+			o, err := Client(ctx, d).Order.Get(ctx, orderID)
+			if err != nil {
+				return err
+			}
+			if o.BaseCurrency != base {
+				return fmt.Errorf("settlement.ORDER_CURRENCY_MISMATCH: 历史订单的分账须按原币对账")
+			}
+		}
+		return fn(ctx)
+	})
+}

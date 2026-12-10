@@ -60,4 +60,7 @@ func (e *CardPurchaseRejection) Error() string {
 }
 func (e *CardPurchaseRejection) Unwrap() error { return e.Cause }
 
+// Only a bound supplier receipt for a rejected, uncharged request authorizes this path.
+var ErrCardPurchaseNotAccepted = errors.New("ZCard 供货拒单且未扣款")
+
 var ErrCardPurchaseRejected = errors.New("卡密采购已明确拒绝且无上游净扣款")

@@ -61,7 +61,7 @@
           <tr v-for="o in orders" :key="o.order_no">
             <td>{{ o.order_no }}</td>
             <td><span :class="statusBadge(o.status)">{{ orderStatusText(o) }}</span><span v-if="o.shipping_status && o.shipping_status!=='none'" class="badge">{{shippingStatus(o.shipping_status)}}</span></td>
-            <td class="price">{{ formatBaseExact(o.total_amount,o.total_cents) }}</td>
+            <td class="price">{{ formatBaseExact(o.total_amount,o.total_cents,o.currency) }}</td>
             <td><div>{{ o.item_count }} {{ $t('件') }}</div><small>{{ o.product_summary }}</small><div v-if="o.target_link" class="order-target"><span>{{ $t('目标链接') }}：</span><a v-if="orderTargetLink(o.target_link)" :href="orderTargetLink(o.target_link)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ o.target_link }}</a><span v-else>{{ o.target_link }}</span></div><div v-if="o.manual_pending_count && ['paid', 'fulfilling', 'partially_delivered'].includes(o.status)" class="muted">{{ o.manual_pending_count }} {{ $t('项待人工完成') }}</div></td>
             <td class="muted">{{ fmtTime(o.created_at) }}</td>
             <td class="actions">
@@ -88,7 +88,7 @@
           </div>
           <div class="mcard-row">
             <span class="muted">{{ fmtTime(o.created_at) }} · {{ o.item_count }} {{ $t('件') }}</span>
-            <span class="price">{{ formatBaseExact(o.total_amount,o.total_cents) }}</span>
+            <span class="price">{{ formatBaseExact(o.total_amount,o.total_cents,o.currency) }}</span>
           </div>
           <p style="overflow-wrap:anywhere">{{ o.product_summary }}</p>
           <p v-if="o.target_link" class="order-target"><span>{{ $t('目标链接') }}：</span><a v-if="orderTargetLink(o.target_link)" :href="orderTargetLink(o.target_link)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{ o.target_link }}</a><span v-else>{{ o.target_link }}</span></p>
@@ -126,7 +126,7 @@
             <td class="muted">{{ fmtTime(t.created_at) }}</td>
             <td>{{ transactionType(t.type) }}</td>
             <td>{{ t.direction === "in" ? $t('入账') : $t('出账') }}</td>
-            <td :class="t.direction === 'in' ? 'success' : 'error'">{{ t.amount!==undefined ? (t.direction==="out"?"-":"+")+formatBaseExact(t.amount,t.amount_cents) : formatSignedMoney(transactionAmount(t)) }}</td>
+            <td :class="t.direction === 'in' ? 'success' : 'error'">{{ t.amount!==undefined ? (t.direction==="out"?"-":"+")+formatBaseExact(t.amount,t.amount_cents,t.currency) : formatSignedMoney(transactionAmount(t)) }}</td>
             <td>{{ formatBaseExact(t.balance_after,t.balance_after_cents) }}</td>
             <td class="muted"><div>{{ transactionReference(t) }}</div>{{ transactionRemark(t) }}</td>
           </tr>
@@ -138,7 +138,7 @@
         <div v-for="t in transactions" :key="t.id" class="mcard">
           <div class="mcard-row">
             <span class="mcard-title">{{ transactionType(t.type) }} · {{ t.direction === "in" ? $t('入账') : $t('出账') }}</span>
-            <span :class="t.direction === 'in' ? 'success' : 'error'" style="font-weight: 700;">{{ t.amount!==undefined ? (t.direction==="out"?"-":"+")+formatBaseExact(t.amount,t.amount_cents) : formatSignedMoney(transactionAmount(t)) }}</span>
+            <span :class="t.direction === 'in' ? 'success' : 'error'" style="font-weight: 700;">{{ t.amount!==undefined ? (t.direction==="out"?"-":"+")+formatBaseExact(t.amount,t.amount_cents,t.currency) : formatSignedMoney(transactionAmount(t)) }}</span>
           </div>
           <div class="mcard-row">
             <span class="muted">{{ fmtTime(t.created_at) }}</span>

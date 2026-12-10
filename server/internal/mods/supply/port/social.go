@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -258,6 +259,23 @@ func SocialAmountCents(s SocialSchema, parameters SocialParameters) (int64, erro
 		return 0, err
 	}
 	return money.ServiceAmountCents(exact)
+}
+
+// SocialPurchaseSchema keeps unverified schedule options out of purchase forms.
+func SocialPurchaseSchema(s SocialSchema) SocialSchema {
+	if !s.Billing.RunsMultiplierVerified {
+		s.Fields = slices.DeleteFunc(slices.Clone(s.Fields), func(f SocialField) bool {
+			if f.Key != "runs" && f.Key != "interval" {
+				return false
+			}
+			if f.Required {
+				s.Purchasable = false
+				s.UnavailableReason = "分批投放计费尚未确认"
+			}
+			return true
+		})
+	}
+	return s
 }
 
 // SocialSchemaRevision hashes semantics, not a previously assigned revision.

@@ -385,6 +385,7 @@ export function removeCart(id: number) {
 // ── 我的订单（ 补全）──
 
 export interface MyOrderItem {
+  currency?: string;
   shipping_status?: string;
   order_no: string;
   status: string;
@@ -408,6 +409,7 @@ export function cancelMyOrder(orderNo: string) {
 // ── 游客订单查询（下单联系方式 + 密码取货闭环）──
 
 export interface GuestOrderItem {
+  currency?: string;
   order_no: string;
   status: string;
   total_cents: number; total_amount?: string;
@@ -435,6 +437,7 @@ export interface OrderItemReply {
 }
 
 export interface OrderDetail {
+  currency?: string;
  commerce_version?:number;shipping_status?:string;shipping_cents?:number;shipping_address?:Record<string,string>;shipments_json?:string;
  refunded_cents?: number; refunded_fee_cents?: number;
   paid_total_cents?: number; paid_total_amount?:string; refunded_amount?:string;
@@ -522,6 +525,7 @@ export function contactValid(contact: string, mode: string): boolean {
 // ── 钱包：流水/充值/礼品卡/提现（ /）──
 
 export interface WalletTransaction {
+  currency?: string;
  amount?:string;balance_after?:string;
   display_reference?: string;
   id: number;

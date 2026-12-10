@@ -97,7 +97,7 @@ func (r *PaymentRepoImpl) price(ctx context.Context, ch *ent.PaymentChannel, bas
 	}
 	if ch.Driver != "wallet" && !isNativeCryptoDriver(ch.Driver) {
 		var err error
-		p.Charge, err = r.computeCharge(ctx, ch.Driver, r.DecryptConfig(ch), money.Cents(p.Total))
+		p.Charge, err = r.computeChargeWithBase(ctx, ch.Driver, r.DecryptConfig(ch), money.Cents(p.Total), p.BaseCurrency)
 		if err != nil {
 			return p, err
 		}
@@ -197,6 +197,16 @@ func (s *StorePaymentService) QuotePayment(ctx context.Context, req *storefrontv
 		}
 		if o.Status != order.StatusPendingPayment || o.ExpiryReview || !time.Now().Before(o.ExpiredAt) {
 			return nil, errors.BadRequest("payment.ORDER_NOT_PENDING", "订单不在待支付状态")
+		}
+		if err := s.repo.verifySupplyBeforePayment(ctx, o); err != nil {
+			return nil, err
+		}
+		if preflight, ok := s.repo.lifecycle.(interface {
+			ValidateSocialPayment(context.Context, uint64) error
+		}); ok && o.BaseCurrency == "USD" {
+			if err := preflight.ValidateSocialPayment(ctx, o.ID); err != nil {
+				return nil, errors.Conflict("payment.SOCIAL_QUOTE_CHANGED", err.Error())
+			}
 		}
 		base, subsite, orderID, scope = o.TotalAmount, o.SubsiteID, o.ID, o.OrderNo
 		purchaseOrder = o

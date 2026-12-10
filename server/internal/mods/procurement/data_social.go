@@ -171,7 +171,7 @@ func (s *ProcureService) socialSnapshot(ctx context.Context, row *ent.SocialTask
 	if row.ChargedUnits > 0 && (snap.PaidAmountUnits <= 0 || paidUnits != row.ChargedUnits || refundedUnits < 0 || refundedUnits > paidUnits || snap.RefundedAmountUnits < 0 || money.CeilCents(paidUnits) != int64(snap.PaidAmountCents) || money.CeilCents(refundedUnits) != int64(snap.RefundedAmountCents) || (snap.RefundedAmountCents > 0 && snap.RefundedAmountUnits == 0)) {
 		return s.socialReview(ctx, row, "invalid_precise_settlement")
 	}
-	if snap.Version <= 0 || snap.Currency != "CNY" || int64(snap.PaidAmountCents) != row.ChargedAmount || snap.RefundedAmountCents < 0 || snap.RefundedAmountCents > snap.PaidAmountCents {
+	if snap.Version <= 0 || snap.Currency != row.Currency || int64(snap.PaidAmountCents) != row.ChargedAmount || snap.RefundedAmountCents < 0 || snap.RefundedAmountCents > snap.PaidAmountCents {
 		return s.socialReview(ctx, row, "invalid_settlement_amount")
 	}
 	switch snap.State {

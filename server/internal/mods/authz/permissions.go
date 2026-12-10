@@ -340,6 +340,12 @@ func init() {
 		// ── 货币管理（settings，）──────────────
 		Perm{Code: "settings:currency_read", Desc: "查看货币", Domain: "settings",
 			Op: "zcard.api.admin.v1.AdminCurrencyService/ListCurrencies", Method: "GET", Path: "/api/v1/admin/currencies"},
+		Perm{Code: "settings:currency_read", Desc: "查询参考汇率", Domain: "settings", AdminOnly: true,
+			Op: "zcard.api.admin.v1.AdminCurrencyService/GetReferenceRate", Method: "GET", Path: "/api/v1/admin/currencies/reference-rate"},
+		Perm{Code: "settings:currency_write", Desc: "迁移美元钱包", Domain: "settings", AdminOnly: true,
+			Op: "zcard.api.admin.v1.AdminCurrencyService/MigrateUSDWallet", Method: "POST", Path: "/api/v1/admin/currencies/usd-wallet-migration"},
+		Perm{Code: "settings:currency_write", Desc: "启用美元结算", Domain: "settings", AdminOnly: true,
+			Op: "zcard.api.admin.v1.AdminCurrencyService/ApplyUSDCutover", Method: "POST", Path: "/api/v1/admin/currencies/usd-cutover"},
 		Perm{Code: "settings:update", Desc: "预检基础货币切换", Domain: "settings",
 			Op: "zcard.api.admin.v1.AdminCurrencyService/PreviewBaseCurrencyChange", Method: "GET", Path: "/api/v1/admin/currencies/{code}/base-change-preview"},
 		Perm{Code: "settings:currency_write", Desc: "新增/修改货币（超管专属）", Domain: "settings", AdminOnly: true,

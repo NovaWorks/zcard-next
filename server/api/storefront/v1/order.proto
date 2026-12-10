@@ -120,6 +120,7 @@ message GetOrderReply {
   string total_amount = 16;
   string paid_total_amount = 17;
   string refunded_amount = 18;
+  string currency = 19;
 }
 
 message OrderItemReply {
@@ -167,6 +168,7 @@ message GuestOrderItem {
   int64 created_at = 4;
   int64 expires_at = 5;
   string total_amount = 6;
+  string currency = 7;
 }
 
 // ── 我的订单(补全 2026-08-17）──
@@ -197,6 +199,7 @@ message MyOrderItem {
   string target_link = 10;
   int32 manual_pending_count = 8;
   string total_amount = 11;
+  string currency = 12;
 }
 
 message CancelMyOrderRequest {

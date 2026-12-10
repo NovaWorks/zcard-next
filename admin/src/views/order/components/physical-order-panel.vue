@@ -31,6 +31,7 @@ import {
 } from "../../../../../packages/shipping";
 import { newRequestId } from "../../../../../packages/request-id";
 const props = defineProps<{ order: any }>();
+const orderMoney = (cents: number) => formatMoney(cents, props.order.currency || "CNY");
 const emit = defineEmits<{ refresh: [] }>();
 const busy = ref(false);
 const selected = ref<number[]>([]);
@@ -316,7 +317,7 @@ async function restock() {
   <NCard title="实体配送" size="small" class="my-16px">
     <NSpace class="mb-12px"
       ><NTag type="info">{{ shippingStatus(order.shipping_status) }}</NTag
-      ><span>{{ collectItemIds.size ? "在线支付运费" : "运费" }} {{ formatMoney(order.shipping_cents || 0) }}</span></NSpace
+      ><span>{{ collectItemIds.size ? "在线支付运费" : "运费" }} {{ orderMoney(order.shipping_cents || 0) }}</span></NSpace
     >
     <NAlert v-if="collectItemIds.size" type="info" class="mb-12px">
       本单含运费到付商品。请按商品项核对，发货时向承运公司选择运费到付。
@@ -507,12 +508,12 @@ async function restock() {
         <p>
           商品
           {{
-            formatMoney(
+            orderMoney(
               Number(row.amount_cents || 0) - Number(row.shipping_cents || 0),
             )
           }}
-          · 运费 {{ formatMoney(row.shipping_cents || 0) }} · 支付手续费
-          {{ formatMoney(row.fee_cents || 0) }}
+          · 运费 {{ orderMoney(row.shipping_cents || 0) }} · 支付手续费
+          {{ orderMoney(row.fee_cents || 0) }}
         </p>
         <p>
           {{ row.channel === "wallet" ? "退至会员余额" : "外部退款登记" }} ·
@@ -521,8 +522,8 @@ async function restock() {
         <p v-if="row.upstream_refund_id">凭证：{{ row.upstream_refund_id }}</p>
         <p v-for="a in allocations(row)" :key="a.item_id">
           {{ refundItemName(a.item_id) }}：商品
-          {{ formatMoney(a.amount_cents || 0) }}，运费
-          {{ formatMoney(a.shipping_cents || 0) }}，取消
+          {{ orderMoney(a.amount_cents || 0) }}，运费
+          {{ orderMoney(a.shipping_cents || 0) }}，取消
           {{ a.cancel_quantity || 0 }} 件
         </p>
         <p v-if="row.reason">原因：{{ row.reason }}</p>
@@ -553,13 +554,13 @@ async function restock() {
       <div v-for="r in refundRows" :key="r.id" class="package-row">
         <b>{{ r.name }} {{ r.sku_name }}</b>
         <div class="shipping-grid">
-          <NFormItem :label="`退商品金额（最多 ${formatMoney(r.maxAmount)}）`"
+          <NFormItem :label="`退商品金额（最多 ${orderMoney(r.maxAmount)}）`"
             ><NInputNumber
               v-model:value="r.amount"
               :min="0"
               :max="centsToYuan(r.maxAmount)"
               :precision="2" /></NFormItem
-          ><NFormItem :label="`退运费（最多 ${formatMoney(r.maxShipping)}）`"
+          ><NFormItem :label="`退运费（最多 ${orderMoney(r.maxShipping)}）`"
             ><NInputNumber
               v-model:value="r.shipping"
               :min="0"
@@ -606,7 +607,7 @@ async function restock() {
         ><NInput v-model:value="reason" :maxlength="180"
       /></NFormItem>
       <p class="my-12px">
-        本次退款合计 {{ formatMoney(refundTotal + yuanToFen(refundFee || 0)) }}
+        本次退款合计 {{ orderMoney(refundTotal + yuanToFen(refundFee || 0)) }}
       </p>
       <NPopconfirm @positive-click="refund"
         ><template #trigger

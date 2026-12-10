@@ -105,7 +105,7 @@ func (s *StoreSupplierService) SubmitSupplierApplication(ctx context.Context, re
 	if err != nil {
 		return nil, err
 	}
-	return toStoreAccountPB(acc), nil
+	return s.accountPB(ctx, acc)
 }
 
 // ListMySupplierAccounts 我的对接账户。
@@ -120,7 +120,11 @@ func (s *StoreSupplierService) ListMySupplierAccounts(ctx context.Context, _ *em
 	}
 	reply := &storefrontv1.ListSupplierAccountsReply{}
 	for _, r := range rows {
-		reply.Accounts = append(reply.Accounts, toStoreAccountPB(r))
+		item, err := s.accountPB(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		reply.Accounts = append(reply.Accounts, item)
 	}
 	return reply, nil
 }
@@ -351,7 +355,7 @@ func (s *StoreSupplierService) SetSupplierIPWhitelist(ctx context.Context, req *
 	if err != nil {
 		return nil, err
 	}
-	return toStoreAccountPB(updated), nil
+	return s.accountPB(ctx, updated)
 }
 
 // normalizeWhitelist 白名单条目清洗：去空/去重 + 格式校验（精确 IP 或 CIDR）+ 数量上限。
@@ -389,6 +393,16 @@ func generateCredentials() (apiKey, apiSecret string, err error) {
 }
 
 // toStoreAccountPB 前台账户视图（secret 永不出现；审核通过后走凭据接口）。
+func (s *StoreSupplierService) accountPB(ctx context.Context, acc *ent.SupplierAccount) (*storefrontv1.SupplierAccountReply, error) {
+	balance, err := s.repo.currentBalance(ctx, acc)
+	if err != nil {
+		return nil, err
+	}
+	out := toStoreAccountPB(acc)
+	out.BalanceCache = balance
+	return out, nil
+}
+
 func toStoreAccountPB(acc *ent.SupplierAccount) *storefrontv1.SupplierAccountReply {
 	p := &storefrontv1.SupplierAccountReply{
 		Id: acc.ID, Protocol: string(acc.Protocol), Status: string(acc.Status),

@@ -21,6 +21,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/platform/events"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 
+	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 )
 
@@ -101,29 +102,31 @@ func (s *AffiliateService) onOrderPaid(ctx context.Context, env events.Envelope)
 			return nil // 无毛利不发佣
 		}
 	}
-	rates := [3]int32{cfg.RateL1, cfg.RateL2, cfg.RateL3}
-	availableAt := time.Now().UTC().AddDate(0, 0, cfg.FreezeDays)
-	for tier := 0; tier < cfg.Levels; tier++ {
-		referrer := chain[tier]
-		if referrer == 0 {
-			continue
-		}
-		amount := base * int64(rates[tier]) / 10000
-		if amount <= 0 {
-			continue
-		}
-		if err := s.repo.Insert(ctx, CommissionRow{
-			OrderID: p.OrderID, BuyerID: p.BuyerID, ReferrerID: referrer,
-			Tier: int8(tier + 1), Rate: rates[tier],
-			BaseAmount: base, Amount: amount, AvailableAt: availableAt,
-		}); err != nil {
-			if errors.Is(err, ErrDuplicate) {
-				continue // 幂等 ACK
+	return data.CurrentOrderCurrencyTx(ctx, s.repo.data, p.OrderID, func(ctx context.Context) error {
+		rates := [3]int32{cfg.RateL1, cfg.RateL2, cfg.RateL3}
+		availableAt := time.Now().UTC().AddDate(0, 0, cfg.FreezeDays)
+		for tier := 0; tier < cfg.Levels; tier++ {
+			referrer := chain[tier]
+			if referrer == 0 {
+				continue
 			}
-			return err
+			amount := base * int64(rates[tier]) / 10000
+			if amount <= 0 {
+				continue
+			}
+			if err := s.repo.Insert(ctx, CommissionRow{
+				OrderID: p.OrderID, BuyerID: p.BuyerID, ReferrerID: referrer,
+				Tier: int8(tier + 1), Rate: rates[tier],
+				BaseAmount: base, Amount: amount, AvailableAt: availableAt,
+			}); err != nil {
+				if errors.Is(err, ErrDuplicate) {
+					continue // 幂等 ACK
+				}
+				return err
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 // config 运行时读配置（settings.affiliate 组扁平键——与设置目录键名一致；

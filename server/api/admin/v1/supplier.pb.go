@@ -799,6 +799,7 @@ type SupplierLedgerEntry struct {
 	Remark        string                 `protobuf:"bytes,7,opt,name=remark,proto3" json:"remark,omitempty"`
 	CreatedAt     int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	ExactAmount   string                 `protobuf:"bytes,9,opt,name=exact_amount,json=exactAmount,proto3" json:"exact_amount,omitempty"`
+	Currency      string                 `protobuf:"bytes,10,opt,name=currency,proto3" json:"currency,omitempty"` // ledger entry currency
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -892,6 +893,13 @@ func (x *SupplierLedgerEntry) GetCreatedAt() int64 {
 func (x *SupplierLedgerEntry) GetExactAmount() string {
 	if x != nil {
 		return x.ExactAmount
+	}
+	return ""
+}
+
+func (x *SupplierLedgerEntry) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -1725,7 +1733,7 @@ const file_admin_v1_supplier_proto_rawDesc = "" +
 	"\n" +
 	"account_id\x18\x01 \x01(\x04R\taccountId\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"\x90\x02\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"\xac\x02\n" +
 	"\x13SupplierLedgerEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1d\n" +
 	"\n" +
@@ -1737,7 +1745,9 @@ const file_admin_v1_supplier_proto_rawDesc = "" +
 	"\x06remark\x18\a \x01(\tR\x06remark\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\b \x01(\x03R\tcreatedAt\x12!\n" +
-	"\fexact_amount\x18\t \x01(\tR\vexactAmount\"\xa3\x01\n" +
+	"\fexact_amount\x18\t \x01(\tR\vexactAmount\x12\x1a\n" +
+	"\bcurrency\x18\n" +
+	" \x01(\tR\bcurrency\"\xa3\x01\n" +
 	"\x17ListSupplierLedgerReply\x12A\n" +
 	"\aentries\x18\x01 \x03(\v2'.zcard.api.admin.v1.SupplierLedgerEntryR\aentries\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +

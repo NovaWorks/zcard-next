@@ -191,6 +191,16 @@ func (s *ProcureService) submitClaimed(ctx context.Context, po *ent.ProcurementO
 		DownstreamOrderNo: po.DedupeKey,
 		TraceID:           traceID,
 	}
+	// A late CNY retail payment must keep the legacy procurement currency.
+	// A frozen supplier quote below takes precedence over the retail currency.
+	parent, err := data.Client(ctx, s.repo.data).Order.Get(ctx, it.OrderID)
+	if err != nil {
+		return s.repo.MarkManual(ctx, po.ID, "无法核对采购订单的原币种")
+	}
+	request.CardCurrency = parent.BaseCurrency
+	if request.CardCurrency == "" {
+		request.CardCurrency = data.DefaultBaseCurrency
+	}
 	request, err = s.frozenCardRequest(it, request)
 	if err != nil {
 		return s.repo.MarkManual(ctx, po.ID, err.Error())
@@ -320,7 +330,7 @@ func (s *ProcureService) handleSubmitError(ctx context.Context, poID uint64, err
 		s.publish(ctx, events.ProcurementFailed, poID, map[string]any{"procurement_id": poID, "reason": "上游账户余额不足", "strategy": "manual_balance"})
 		return nil
 	}
-	permanent := errors.Is(err, supplyport.ErrCardPurchaseRejected) || errors.Is(err, supplyport.ErrUpstreamDeleted) ||
+	permanent := errors.Is(err, supplyport.ErrCardPurchaseRejected) || errors.Is(err, supplyport.ErrCardPurchaseNotAccepted) || errors.Is(err, supplyport.ErrUpstreamDeleted) ||
 		errors.Is(err, supplyport.ErrUpstreamUnavailable) ||
 		errors.Is(err, supplyport.ErrUpstreamBalance) ||
 		// 上游明确无库存：永久拒绝（否则空 upstream_order_id 进轮询死循环到 24h

@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
+	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 
 func (a *zCardAdapter) SocialSchema(ctx context.Context, productID string) (*supplyport.SocialSchema, error) {
@@ -18,12 +19,13 @@ func (a *zCardAdapter) SocialSchema(ctx context.Context, productID string) (*sup
 	}
 	raw, err := a.request(ctx, "GET", "/api/supply/products/"+url.PathEscape(productID)+"/social/schema", nil, nil)
 	if err != nil {
-		return nil, err
+		return nil, socialQuoteUpstreamError(err)
 	}
 	var schema supplyport.SocialSchema
 	if err = decodeZCard(raw, &schema); err != nil || schema.Version != 1 || schema.Revision == "" {
 		return nil, fmt.Errorf("adapter.zcard: invalid social schema")
 	}
+	schema = supplyport.SocialPurchaseSchema(schema)
 	return &schema, nil
 }
 
@@ -38,10 +40,10 @@ func (a *zCardAdapter) QuoteSocial(ctx context.Context, productID string, parame
 	}{parameters, revision, supplyport.SettlementPrecision(ctx)}
 	raw, err := a.request(withoutRetries(ctx), "POST", "/api/supply/products/"+url.PathEscape(productID)+"/social/quotes", nil, body)
 	if err != nil {
-		return nil, err
+		return nil, socialQuoteUpstreamError(err)
 	}
 	var quote supplyport.SocialQuote
-	if err = decodeZCard(raw, &quote); err != nil || quote.QuoteID == "" || quote.ProductID != productID || quote.SchemaRevision != revision || !maps.Equal(quote.Parameters, parameters) || quote.AmountCents <= 0 || quote.Currency != "CNY" || int64(quote.ExpiresAt) <= time.Now().Unix() {
+	if err = decodeZCard(raw, &quote); err != nil || quote.QuoteID == "" || quote.ProductID != productID || quote.SchemaRevision != revision || !maps.Equal(quote.Parameters, parameters) || quote.AmountCents <= 0 || !money.SupplySettlementCurrency(quote.Currency) || int64(quote.ExpiresAt) <= time.Now().Unix() {
 		return nil, fmt.Errorf("adapter.zcard: invalid social quote")
 	}
 	if supplyport.SettlementPrecision(ctx) == 5 && (quote.AmountUnits <= 0 || !money.ValidUnits(int64(quote.AmountUnits)) || money.CeilCents(int64(quote.AmountUnits)) != int64(quote.AmountCents)) {
@@ -50,8 +52,23 @@ func (a *zCardAdapter) QuoteSocial(ctx context.Context, productID string, parame
 	return &quote, nil
 }
 
+// Block checkout on known supplier decisions without exposing upstream details
+// or treating network failures as proof that an order was rejected.
+func socialQuoteUpstreamError(err error) error {
+	switch upstreamErrorCode(err) {
+	case "supply.SOCIAL_NOT_FOUND", "supply.SUPPLY_RESTRICTED":
+		return kerrors.NotFound("social.UPSTREAM_UNAVAILABLE", "该服务暂不可采购")
+	case "supply.INSUFFICIENT_BALANCE", "supply.ACCOUNT_DISABLED", "supply.SOCIAL_CHANGED", "supply.SOCIAL_CURRENCY":
+		return kerrors.Conflict("social.UPSTREAM_QUOTE_UNAVAILABLE", "货源配额、账号或报价已变化，请重新确认")
+	case "supply.SOCIAL_INVALID":
+		return kerrors.BadRequest("social.UPSTREAM_PARAMETERS_INVALID", "供货端暂未确认此服务的购买参数")
+	default:
+		return err
+	}
+}
+
 func (a *zCardAdapter) CreateSocial(ctx context.Context, req supplyport.SocialPurchase) (*supplyport.SocialOrder, error) {
-	if req.RequiredCapability != supplyport.SocialCapability || req.ProductID == "" || req.QuoteID == "" || req.SchemaRevision == "" || req.DownstreamOrderNo == "" || utf8.RuneCountInString(req.DownstreamOrderNo) > 64 || req.MaxSupplyAmountCents <= 0 || req.Currency != "CNY" {
+	if req.RequiredCapability != supplyport.SocialCapability || req.ProductID == "" || req.QuoteID == "" || req.SchemaRevision == "" || req.DownstreamOrderNo == "" || utf8.RuneCountInString(req.DownstreamOrderNo) > 64 || req.MaxSupplyAmountCents <= 0 || !money.SupplySettlementCurrency(req.Currency) {
 		return nil, fmt.Errorf("adapter.zcard: invalid social purchase")
 	}
 	// Supply API integers are numeric JSON; the saved intent uses lossless Integer.
@@ -76,6 +93,9 @@ func (a *zCardAdapter) CreateSocial(ctx context.Context, req supplyport.SocialPu
 	}
 	if order.SupplyOrderID == "" || order.DownstreamOrderNo != req.DownstreamOrderNo {
 		return nil, fmt.Errorf("adapter.zcard: inconsistent social receipt")
+	}
+	if req.Currency == "USD" && (order.Snapshot == nil || order.Snapshot.Currency != req.Currency) {
+		return nil, fmt.Errorf("adapter.zcard: inconsistent social receipt currency")
 	}
 	if order.Charged {
 		if order.Amount <= 0 || order.Amount > req.MaxSupplyAmountCents || order.Snapshot == nil || order.Snapshot.PaidAmountCents != order.Amount || order.Snapshot.RefundedAmountCents < 0 || order.Snapshot.RefundedAmountCents > order.Amount {

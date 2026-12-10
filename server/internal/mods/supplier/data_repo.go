@@ -5,6 +5,7 @@ package supplier
 
 import (
 	"context"
+	"entgo.io/ent/dialect/sql"
 	"errors"
 	"fmt"
 	"math"
@@ -146,12 +147,17 @@ func (r *SupplierRepoImpl) SetIPWhitelist(ctx context.Context, id uint64, ips []
 // CreateSupplyRechargeOrder 落供货充值单（pending；target=supply）。
 // 入账只发生在支付回调成功后（铁律 16）；供货预存无赠送。
 func (r *SupplierRepoImpl) createSupplyRechargeOrder(ctx context.Context, userID, accountID uint64, amount, giftAmount int64) (*ent.RechargeOrder, error) {
+	currency, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
 	return data.Client(ctx, r.data).RechargeOrder.Create().
 		SetUserID(userID).
 		SetAmount(amount).
 		SetGiftAmount(giftAmount).
 		SetGiftPoints(0).
 		SetTarget(rechargeorder.TargetSupply).
+		SetBaseCurrency(currency).
 		SetSupplierAccountID(accountID).
 		SetStatus(rechargeorder.StatusPending).
 		Save(ctx)
@@ -263,19 +269,41 @@ func (r *SupplierRepoImpl) LedgerEntry(ctx context.Context, accountID, supplyOrd
 		if exists {
 			return ErrDuplicateLedger
 		}
-		if amount < 0 && (amount == math.MinInt64 || acc.BalanceCache < -amount) {
+		currency, err := data.BaseCurrency(ctx, r.data)
+		if err != nil {
+			return err
+		}
+		if supplyOrderID != 0 {
+			o, err := client.SupplyOrder.Get(ctx, supplyOrderID)
+			if err == nil {
+				if o.AccountID != accountID {
+					return ErrNotFound
+				}
+				currency = nativeSupplyOrderCurrency(o)
+			} else if !ent.IsNotFound(err) || currency == "USD" {
+				return err
+			}
+		}
+		balance, err := r.balanceForCurrency(ctx, acc, currency)
+		if err != nil {
+			return err
+		}
+		if amount < 0 && (amount == math.MinInt64 || balance < -amount) {
 			return ErrInsufficientBalance
 		}
-		if amount > 0 && acc.BalanceCache > math.MaxInt64-amount {
+		if amount > 0 && balance > math.MaxInt64-amount {
 			return errors.New("supplier.BALANCE_OVERFLOW")
 		}
 		_, err = client.SupplierLedgerEntry.Create().
 			SetAccountID(accountID).SetSupplyOrderID(supplyOrderID).SetType(typ).
-			SetAmount(amount).SetReference(reference).SetRemark(remark).Save(ctx)
+			SetAmount(amount).SetCurrency(currency).SetReference(reference).SetRemark(remark).Save(ctx)
 		if err != nil {
 			return err
 		}
-		return client.SupplierAccount.UpdateOneID(accountID).SetBalanceCache(acc.BalanceCache + amount).Exec(ctx)
+		if currency == "USD" {
+			return nil
+		}
+		return client.SupplierAccount.UpdateOneID(accountID).SetBalanceCache(balance + amount).Exec(ctx)
 	})
 }
 
@@ -303,7 +331,41 @@ func (r *SupplierRepoImpl) BalanceOf(ctx context.Context, accountID uint64) (int
 	if err != nil {
 		return 0, err
 	}
-	return acc.BalanceCache, nil
+	return r.currentBalance(ctx, acc)
+}
+
+func (r *SupplierRepoImpl) currentBalance(ctx context.Context, acc *ent.SupplierAccount) (int64, error) {
+	code, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return 0, err
+	}
+	return r.balanceForCurrency(ctx, acc, code)
+}
+
+func (r *SupplierRepoImpl) balanceForCurrency(ctx context.Context, acc *ent.SupplierAccount, code string) (int64, error) {
+	if code != "USD" {
+		return acc.BalanceCache, nil
+	}
+	var result []struct {
+		Balance int64 `json:"balance"`
+	}
+	err := data.Client(ctx, r.data).SupplierLedgerEntry.Query().Where(supplierledgerentry.AccountID(acc.ID), supplierledgerentry.Currency(code)).
+		Aggregate(func(s *sql.Selector) string {
+			return sql.As("COALESCE("+sql.Sum(s.C(supplierledgerentry.FieldAmount))+", 0)", "balance")
+		}).Scan(ctx, &result)
+	if err != nil || len(result) == 0 {
+		return 0, err
+	}
+	return result[0].Balance, nil
+}
+
+func nativeSupplyOrderCurrency(o *ent.SupplyOrder) string {
+	if len(o.Items) > 0 {
+		if currency, ok := o.Items[0]["settlement_currency"].(string); ok && currency != "" {
+			return currency
+		}
+	}
+	return data.DefaultBaseCurrency
 }
 
 // ListLedger 账本流水（分页）。
@@ -323,7 +385,9 @@ func (r *SupplierRepoImpl) ListLedger(ctx context.Context, accountID uint64, pag
 
 // Recharge 充值（走 payment 管线的落点；本方法为账本原子入账）。
 func (r *SupplierRepoImpl) Recharge(ctx context.Context, accountID uint64, amount int64, reference, remark string) error {
-	return r.LedgerEntry(ctx, accountID, 0, "recharge", amount, reference, remark)
+	return data.CurrencyTx(ctx, r.data, func(ctx context.Context) error {
+		return r.LedgerEntry(ctx, accountID, 0, "recharge", amount, reference, remark)
+	})
 }
 
 // ── nonce（AuthStore 实现）────────────────────────────────
@@ -356,6 +420,13 @@ func (r *SupplierRepoImpl) CleanupExpiredNonces(ctx context.Context) error {
 
 // CreateSupplyOrder 创建供货订单（downstream_order_no 幂等）。
 func (r *SupplierRepoImpl) CreateSupplyOrder(ctx context.Context, accountID uint64, downstreamOrderNo string, items []map[string]any, amount int64) (*ent.SupplyOrder, error) {
+	currency, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
+	if len(items) > 0 && items[0] != nil {
+		items[0]["settlement_currency"] = currency
+	}
 	o, err := data.Client(ctx, r.data).SupplyOrder.Create().
 		SetAccountID(accountID).
 		SetDownstreamOrderNo(downstreamOrderNo).
@@ -474,8 +545,9 @@ func (r *SupplierRepoImpl) RefundUndelivered(ctx context.Context, accountID, ord
 
 // orderPayments 只汇总指定账户与订单的实付/实退流水（包括旧版幂等键）。
 func (r *SupplierRepoImpl) orderPayments(ctx context.Context, accountID, orderID uint64) (int64, int64, error) {
-	if accountID == 0 {
-		return 0, 0, ErrNotFound
+	o, err := r.GetAccountSupplyOrder(ctx, accountID, orderID)
+	if err != nil {
+		return 0, 0, err
 	}
 	rows, err := data.Client(ctx, r.data).SupplierLedgerEntry.Query().Where(
 		supplierledgerentry.AccountID(accountID), supplierledgerentry.SupplyOrderID(orderID),
@@ -485,7 +557,11 @@ func (r *SupplierRepoImpl) orderPayments(ctx context.Context, accountID, orderID
 		return 0, 0, err
 	}
 	var paid, refunded int64
+	currency := nativeSupplyOrderCurrency(o)
 	for _, row := range rows {
+		if row.Currency != currency {
+			return 0, 0, errors.New("supplier.INVALID_ORDER_LEDGER")
+		}
 		if row.Type == "supply_pay" {
 			if row.Amount >= 0 || row.Amount == math.MinInt64 || paid > math.MaxInt64+row.Amount {
 				return 0, 0, errors.New("supplier.INVALID_ORDER_LEDGER")

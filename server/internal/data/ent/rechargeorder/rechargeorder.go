@@ -22,6 +22,8 @@ const (
 	FieldUserID = "user_id"
 	// FieldAmount holds the string denoting the amount field in the database.
 	FieldAmount = "amount"
+	// FieldBaseCurrency holds the string denoting the base_currency field in the database.
+	FieldBaseCurrency = "base_currency"
 	// FieldGiftAmount holds the string denoting the gift_amount field in the database.
 	FieldGiftAmount = "gift_amount"
 	// FieldGiftPoints holds the string denoting the gift_points field in the database.
@@ -47,6 +49,7 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldUserID,
 	FieldAmount,
+	FieldBaseCurrency,
 	FieldGiftAmount,
 	FieldGiftPoints,
 	FieldTarget,
@@ -73,6 +76,10 @@ var (
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// DefaultBaseCurrency holds the default value on creation for the "base_currency" field.
+	DefaultBaseCurrency string
+	// BaseCurrencyValidator is a validator for the "base_currency" field. It is called by the builders before save.
+	BaseCurrencyValidator func(string) error
 	// DefaultGiftAmount holds the default value on creation for the "gift_amount" field.
 	DefaultGiftAmount int64
 	// DefaultGiftPoints holds the default value on creation for the "gift_points" field.
@@ -159,6 +166,11 @@ func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByAmount orders the results by the amount field.
 func ByAmount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAmount, opts...).ToFunc()
+}
+
+// ByBaseCurrency orders the results by the base_currency field.
+func ByBaseCurrency(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldBaseCurrency, opts...).ToFunc()
 }
 
 // ByGiftAmount orders the results by the gift_amount field.

@@ -55,8 +55,8 @@ func (s *StoreSocialProductService) product(ctx context.Context, id uint64, page
 	if e != nil {
 		return nil, nil, e
 	}
-	if currency != "CNY" {
-		return nil, nil, errors.BadRequest("social.CURRENCY_UNSUPPORTED", "服务购买仅支持人民币基础币种")
+	if !money.SupplySettlementCurrency(currency) {
+		return nil, nil, errors.BadRequest("social.CURRENCY_UNSUPPORTED", "服务购买仅支持 CNY 或 USD")
 	}
 	c := data.Client(ctx, s.uc.Data)
 	p, e := data.ProductForDelivery(ctx, c, 0, id)
@@ -142,6 +142,10 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 	if e != nil {
 		return nil, e
 	}
+	currency, e := data.BaseCurrency(ctx, s.uc.Data)
+	if e != nil {
+		return nil, e
+	}
 	identity := data.SocialConnectionIdentity(conn)
 	schema, e := client.SocialSchema(ctx, p.UpstreamProductCode)
 	if e != nil {
@@ -160,12 +164,16 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 	if req.SettlementPrecision != 0 && req.SettlementPrecision != 5 {
 		return nil, errors.BadRequest("social.INVALID_PRECISION", "结算精度不支持")
 	}
-	ctx = supplyport.WithSettlementPrecision(ctx, int(req.SettlementPrecision))
+	precision := int(req.SettlementPrecision)
+	if currency == "USD" {
+		precision = money.UnitPrecision
+	}
+	ctx = supplyport.WithSettlementPrecision(ctx, precision)
 	quote, e := client.QuoteSocial(ctx, p.UpstreamProductCode, params, schema.Revision)
 	if e != nil {
 		return nil, e
 	}
-	if quote == nil || quote.QuoteID == "" || quote.ProductID != p.UpstreamProductCode || quote.SchemaRevision != schema.Revision || quote.Currency != "CNY" || quote.AmountCents <= 0 || !money.ValidCents(int64(quote.AmountCents)) || quote.ExpiresAt <= supplyport.Integer(time.Now().Unix()) || socialHash(quote.Parameters) != socialHash(params) {
+	if quote == nil || quote.QuoteID == "" || quote.ProductID != p.UpstreamProductCode || quote.SchemaRevision != schema.Revision || quote.Currency != currency || quote.AmountCents <= 0 || !money.ValidCents(int64(quote.AmountCents)) || quote.ExpiresAt <= supplyport.Integer(time.Now().Unix()) || socialHash(quote.Parameters) != socialHash(params) {
 		return nil, errors.BadRequest("social.INVALID_QUOTE", "供货报价无效，请稍后重试")
 	}
 	pricer, ok := s.uc.StockGate.(interface {
@@ -174,7 +182,7 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 	if !ok {
 		return nil, errors.ServiceUnavailable("social.PRICING_UNAVAILABLE", "服务定价尚未配置")
 	}
-	if req.SettlementPrecision == 5 && quote.AmountUnits <= 0 {
+	if precision == money.UnitPrecision && quote.AmountUnits <= 0 {
 		return nil, errors.BadRequest("social.PRECISION_UNSUPPORTED", "供货端尚未支持五位精度实际结算，请先升级供货端")
 	}
 	amount, calculatedAmount, pricingRevision, e := pricer.PriceSocialRetail(ctx, p.UpstreamSourceID, p.ID, quote)
@@ -222,12 +230,12 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 		if current.LockVersion != p.LockVersion || current.Status != 1 || current.UpstreamSourceID != conn.ID || current.UpstreamProductCode != p.UpstreamProductCode || identity != data.SocialConnectionIdentity(currentConn) || pricingRevision != data.SocialRetailPricingRevision(currentConn, m) {
 			return errors.Conflict("social.QUOTE_CHANGED", "服务或定价已变化，请重新报价")
 		}
-		return c.SocialQuote.Create().SetID(id).SetRole("retail").SetUserID(uid).SetSubsiteID(0).SetProductID(p.ID).SetConnectionID(conn.ID).SetConnectionIdentity(identity).SetProductRevision(p.LockVersion).SetSchemaRevision(schema.Revision).SetPricingRevision(pricingRevision).SetUpstreamProductID(p.UpstreamProductCode).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetSupplyQuoteID(quote.QuoteID).SetCurrency("CNY").SetAmountCents(amount).SetCostCents(int64(quote.AmountCents)).SetAmountUnits(amountUnits).SetCostUnits(int64(quote.AmountUnits)).SetExpiresAt(expires).Exec(ctx)
+		return c.SocialQuote.Create().SetID(id).SetRole("retail").SetUserID(uid).SetSubsiteID(0).SetProductID(p.ID).SetConnectionID(conn.ID).SetConnectionIdentity(identity).SetProductRevision(p.LockVersion).SetSchemaRevision(schema.Revision).SetPricingRevision(pricingRevision).SetUpstreamProductID(p.UpstreamProductCode).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetSupplyQuoteID(quote.QuoteID).SetCurrency(currency).SetAmountCents(amount).SetCostCents(int64(quote.AmountCents)).SetAmountUnits(amountUnits).SetCostUnits(int64(quote.AmountUnits)).SetExpiresAt(expires).Exec(ctx)
 	})
 	if e != nil {
 		return nil, e
 	}
-	return &storefrontv1.SocialRetailQuoteReply{QuoteId: id, AmountCents: amount, CalculatedAmount: calculatedAmount, PayableAmount: money.FormatUnits(money.ResolveUnits(amountUnits, amount)), Currency: "CNY", ExpiresAt: expires, Quantity: quantity}, nil
+	return &storefrontv1.SocialRetailQuoteReply{QuoteId: id, AmountCents: amount, CalculatedAmount: calculatedAmount, PayableAmount: money.FormatUnits(money.ResolveUnits(amountUnits, amount)), Currency: currency, ExpiresAt: expires, Quantity: quantity}, nil
 }
 func (s *StoreSocialProductService) Buy(ctx context.Context, req *storefrontv1.SocialRetailBuyRequest) (*storefrontv1.CreateOrderReply, error) {
 	uid, e := socialBuyer(ctx)

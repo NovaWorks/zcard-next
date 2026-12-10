@@ -47,9 +47,9 @@ func (n *nativeSocialClient) schema(ctx context.Context, id string) (*supplyport
 	}
 	return nil, fmt.Errorf("服务不存在或已停售")
 }
-func (n *nativeSocialClient) publicSchema(s supplyport.SocialSchema) supplyport.SocialSchema {
+func (n *nativeSocialClient) publicSchema(s supplyport.SocialSchema, currency string) supplyport.SocialSchema {
 	s.Revision = fmt.Sprintf("%x", sha256.Sum256([]byte(s.Revision+nativeSocialRevision(n.conn))))
-	s.Billing = supplyport.SocialBilling{Mode: "quoted_total", Currency: "CNY", Verified: s.Billing.Verified}
+	s.Billing = supplyport.SocialBilling{Mode: "quoted_total", Currency: currency, Verified: s.Billing.Verified}
 	return s
 }
 func (n *nativeSocialClient) SocialSchema(ctx context.Context, id string) (*supplyport.SocialSchema, error) {
@@ -57,7 +57,11 @@ func (n *nativeSocialClient) SocialSchema(ctx context.Context, id string) (*supp
 	if e != nil {
 		return nil, e
 	}
-	p := n.publicSchema(*s)
+	currency, err := data.BaseCurrency(ctx, n.g.repo.data)
+	if err != nil {
+		return nil, err
+	}
+	p := n.publicSchema(*s, currency)
 	return &p, nil
 }
 func nativeSocialCost(s supplyport.SocialSchema, params supplyport.SocialParameters, rate float64) (int64, error) {
@@ -96,7 +100,14 @@ func (n *nativeSocialClient) QuoteSocial(ctx context.Context, id string, params 
 	if e != nil {
 		return nil, e
 	}
-	public := n.publicSchema(*s)
+	currency, e := data.BaseCurrency(ctx, n.g.repo.data)
+	if e != nil {
+		return nil, e
+	}
+	if !money.SupplySettlementCurrency(currency) {
+		return nil, fmt.Errorf("服务结算币种不支持")
+	}
+	public := n.publicSchema(*s, currency)
 	if public.Revision != revision {
 		return nil, fmt.Errorf("服务规则或定价已变化，请重新读取")
 	}
@@ -134,11 +145,11 @@ func (n *nativeSocialClient) QuoteSocial(ctx context.Context, id string, params 
 	}
 	schemaJSON, _ := json.Marshal(s)
 	expires := time.Now().Add(5 * time.Minute).Unix()
-	e = data.Client(ctx, n.g.repo.data).SocialQuote.Create().SetID(qid).SetRole("provider").SetUserID(buyer).SetProductID(0).SetConnectionID(n.conn.ID).SetConnectionIdentity(data.SocialConnectionIdentity(n.conn)).SetConnectionRevision(nativeSocialRevision(n.conn)).SetSchemaRevision(revision).SetUpstreamProductID(id).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetCurrency("CNY").SetAmountCents(cost).SetCostCents(cost).SetAmountUnits(costUnits).SetCostUnits(costUnits).SetExpiresAt(expires).Exec(ctx)
+	e = data.Client(ctx, n.g.repo.data).SocialQuote.Create().SetID(qid).SetRole("provider").SetUserID(buyer).SetProductID(0).SetConnectionID(n.conn.ID).SetConnectionIdentity(data.SocialConnectionIdentity(n.conn)).SetConnectionRevision(nativeSocialRevision(n.conn)).SetSchemaRevision(revision).SetUpstreamProductID(id).SetParamsCipher(sealed).SetSchemaJSON(string(schemaJSON)).SetCurrency(currency).SetAmountCents(cost).SetCostCents(cost).SetAmountUnits(costUnits).SetCostUnits(costUnits).SetExpiresAt(expires).Exec(ctx)
 	if e != nil {
 		return nil, e
 	}
-	return &supplyport.SocialQuote{QuoteID: qid, ProductID: id, SchemaRevision: revision, Parameters: values, Quantity: quantity, AmountCents: supplyport.Integer(cost), CalculatedAmount: calculatedAmount, AmountUnits: supplyport.Integer(costUnits), Currency: "CNY", ExpiresAt: supplyport.Integer(expires)}, nil
+	return &supplyport.SocialQuote{QuoteID: qid, ProductID: id, SchemaRevision: revision, Parameters: values, Quantity: quantity, AmountCents: supplyport.Integer(cost), CalculatedAmount: calculatedAmount, AmountUnits: supplyport.Integer(costUnits), Currency: currency, ExpiresAt: supplyport.Integer(expires)}, nil
 }
 func (n *nativeSocialClient) frozen(ctx context.Context, qid string) (*ent.SocialQuote, *supplyport.SocialSchema, supplyport.SocialParameters, error) {
 	q, e := data.Client(ctx, n.g.repo.data).SocialQuote.Query().Where(socialquote.ID(qid), socialquote.Role("provider"), socialquote.ConnectionID(n.conn.ID)).Only(ctx)
@@ -177,7 +188,7 @@ func (n *nativeSocialClient) CreateSocial(ctx context.Context, req supplyport.So
 	if e != nil {
 		return nil, e
 	}
-	if (q.CostUnits > 0 && (int64(req.MaxSupplyAmountUnits) != q.CostUnits || task.CostUnits != q.CostUnits)) || task.UserID != q.UserID || task.ConnectionIdentity != q.ConnectionIdentity || req.RequiredCapability != supplyport.SocialCapability || req.Currency != "CNY" || req.ProductID != q.UpstreamProductID || req.SchemaRevision != q.SchemaRevision || !maps.Equal(params, req.Parameters) || int64(req.MaxSupplyAmountCents) != q.CostCents || task.CostCents != q.CostCents {
+	if (q.CostUnits > 0 && (int64(req.MaxSupplyAmountUnits) != q.CostUnits || task.CostUnits != q.CostUnits)) || task.UserID != q.UserID || task.ConnectionIdentity != q.ConnectionIdentity || req.RequiredCapability != supplyport.SocialCapability || req.Currency != q.Currency || task.Currency != q.Currency || req.ProductID != q.UpstreamProductID || req.SchemaRevision != q.SchemaRevision || !maps.Equal(params, req.Parameters) || int64(req.MaxSupplyAmountCents) != q.CostCents || task.CostCents != q.CostCents {
 		return nil, fmt.Errorf("服务采购与原报价不符")
 	}
 	current, e := n.schema(ctx, req.ProductID)
@@ -254,7 +265,7 @@ func (n *nativeSocialClient) QuerySocial(ctx context.Context, ids []string) ([]s
 		snap := result.Snapshot
 		snap.Quantity = quantity
 		snap.Version = supplyport.Integer(task.UpstreamVersion + 1)
-		snap.Currency = "CNY"
+		snap.Currency = task.Currency
 		snap.PaidAmountCents = supplyport.Integer(task.ChargedAmount)
 		snap.PaidAmountUnits = supplyport.Integer(task.ChargedUnits)
 		snap.RefundedAmountCents = 0

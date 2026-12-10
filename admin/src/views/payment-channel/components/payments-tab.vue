@@ -7,7 +7,7 @@ import { NButton, NDataTable, NInput, NPopconfirm, NTag } from "naive-ui";
 import type { DataTableColumns } from "naive-ui";
 import { fetchPayments, capturePayment, closeUnpaidPayment, fetchRefunds } from "@/service/api";
 import { checkAuth } from "@/directives";
-import { formatMoney } from "@/utils/money";
+import { formatExactMoney, formatMoney } from "@/utils/money";
 import FilterTabs from "@/components/common/filter-tabs.vue";
 
 defineOptions({ name: "PaymentsTab" });
@@ -56,10 +56,10 @@ const columns: DataTableColumns<any> = [
     title: "应收（含手续费）",
     key: "amount_cents",
     width: 100,
-    render: (row) => formatMoney(row.amount_cents),
+    render: (row) => formatMoney(row.amount_cents, row.currency),
   },
-  { title: "用户手续费", key: "fee_cents", width: 110, render: (row) => formatMoney(row.fee_cents || 0) },
-  { title: "实收", key: "charged_cents", width: 110, render: (row) => row.status === "success" ? formatMoney(row.charged_cents || 0) : "—" },
+  { title: "用户手续费", key: "fee_cents", width: 110, render: (row) => formatMoney(row.fee_cents || 0, row.currency) },
+  { title: "实收", key: "charged_cents", width: 110, render: (row) => row.status === "success" ? formatMoney(row.charged_cents || 0, row.currency) : "—" },
   {
     title: "状态",
     key: "status",
@@ -149,7 +149,7 @@ const refundLoading = ref(false);
 const refundColumns: DataTableColumns<any> = [
   { title: "ID", key: "id", width: 70 },
   { title: "订单号", key: "order_no", width: 200, ellipsis: { tooltip: true } },
-  { title: "金额", key: "amount_cents", width: 100, render: (row) => formatMoney(row.amount_cents) },
+  { title: "金额", key: "amount_cents", width: 100, render: (row) => formatExactMoney(row.amount, row.amount_cents, row.currency || "CNY") },
   {
     title: "渠道",
     key: "channel",

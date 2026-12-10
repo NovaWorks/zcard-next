@@ -14,6 +14,7 @@ package wallet
 import (
 	"context"
 	"fmt"
+	kerrors "github.com/go-kratos/kratos/v3/errors"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
@@ -24,7 +25,6 @@ import (
 	walletport "github.com/NovaWorks/zcard-next/server/internal/mods/wallet/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/db"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
-	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 
 // Entry 账务入账请求。
@@ -32,6 +32,7 @@ type Entry struct {
 	UserID      uint64
 	Direction   string // "in" | "out"
 	Type        string // order_pay / order_refund / recharge / commission / adjust ...
+	Currency    string
 	AmountUnits int64  // authoritative 1/100000 units when nonzero
 	Amount      int64  // 分（正数）
 	Reference   string // 幂等键（重复提交直接返回成功）
@@ -52,7 +53,11 @@ func NewWalletRepoImpl(d *data.Data) *WalletRepoImpl { return &WalletRepoImpl{da
 // CreateRechargeOrder 落充值单（pending；赠送金额服务端已算定）。
 // 入账只发生在支付回调成功后——本方法绝不写钱包流水（铁律 16）。
 func (r *WalletRepoImpl) createRechargeOrder(ctx context.Context, userID uint64, amount, giftAmount int64, giftPoints int32) (*ent.RechargeOrder, error) {
-	return data.Client(ctx, r.data).RechargeOrder.Create().
+	currency, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
+	return data.Client(ctx, r.data).RechargeOrder.Create().SetBaseCurrency(currency).
 		SetUserID(userID).
 		SetAmount(amount).
 		SetGiftAmount(giftAmount).
@@ -79,22 +84,9 @@ func (r *WalletRepoImpl) creditInTx(ctx context.Context, e Entry) error {
 	}
 
 	// 2) 锁账户（不存在则建）
-	acc, err := r.ensureAccount(ctx, e.UserID)
+	acc, err := r.accountForEntry(ctx, e)
 	if err != nil {
 		return err
-	}
-	if e.OrderID > 0 {
-		o, err := client.Order.Get(ctx, e.OrderID)
-		if err != nil {
-			return err
-		}
-		currency := o.BaseCurrency
-		if currency == "" {
-			currency = data.DefaultBaseCurrency
-		}
-		if currency != acc.Currency {
-			return fmt.Errorf("wallet.CURRENCY_MISMATCH: 订单与钱包币种不一致")
-		}
 	}
 
 	// 3) 更新余额（乐观锁）
@@ -149,22 +141,9 @@ func (r *WalletRepoImpl) debitInTx(ctx context.Context, e Entry) error {
 	}
 
 	// 2) 锁账户
-	acc, err := r.ensureAccount(ctx, e.UserID)
+	acc, err := r.accountForEntry(ctx, e)
 	if err != nil {
 		return err
-	}
-	if e.OrderID > 0 {
-		o, err := client.Order.Get(ctx, e.OrderID)
-		if err != nil {
-			return err
-		}
-		currency := o.BaseCurrency
-		if currency == "" {
-			currency = data.DefaultBaseCurrency
-		}
-		if currency != acc.Currency {
-			return fmt.Errorf("wallet.CURRENCY_MISMATCH: 订单与钱包币种不一致")
-		}
 	}
 
 	// 3) 非负校验
@@ -203,67 +182,88 @@ func (r *WalletRepoImpl) debitInTx(ctx context.Context, e Entry) error {
 	return err
 }
 
-// ensureAccount 锁账户（不存在则建——并发建号竞态处理）。
-func (r *WalletRepoImpl) ensureAccount(ctx context.Context, userID uint64) (*ent.WalletAccount, error) {
-	client := data.Client(ctx, r.data)
-	var lockedCurrency string
-
-	acc, err := client.WalletAccount.Query().
-		Where(walletaccount.UserID(userID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		// Serialize first account creation with a base-currency switch.
-		code, e := data.LockCurrencyConfiguration(ctx, r.data)
-		if e != nil {
-			return nil, e
-		}
-		lockedCurrency = code
-		acc, err = client.WalletAccount.Create().
-			SetUserID(userID).
-			SetCurrency(code).
-			SetAvailable(0).
-			SetLocked(0).
-			SetVersion(0).
-			Save(ctx)
-		if ent.IsConstraintError(err) {
-			q := client.WalletAccount.Query().Where(walletaccount.UserID(userID))
-			if r.data.Dialect != db.SQLite {
-				q = q.ForUpdate()
-			}
-			acc, err = q.Only(ctx)
-		}
-	}
+func (r *WalletRepoImpl) accountForEntry(ctx context.Context, e Entry) (*ent.WalletAccount, error) {
+	active, err := data.BaseCurrency(ctx, r.data)
 	if err != nil {
-		return nil, fmt.Errorf("wallet: 获取账户失败: %w", err)
+		return nil, err
 	}
-	code := lockedCurrency
-	if code == "" {
-		code, err = data.BaseCurrency(ctx, r.data)
+	code := e.Currency
+	if e.OrderID > 0 {
+		o, err := data.Client(ctx, r.data).Order.Get(ctx, e.OrderID)
 		if err != nil {
 			return nil, err
 		}
+		orderCurrency := o.BaseCurrency
+		if orderCurrency == "" {
+			orderCurrency = data.DefaultBaseCurrency
+		}
+		if code != "" && code != orderCurrency {
+			return nil, fmt.Errorf("wallet.CURRENCY_MISMATCH: 订单与入账币种不一致")
+		}
+		code = orderCurrency
 	}
-	if acc.Currency != code {
-		return nil, fmt.Errorf("wallet.CURRENCY_MISMATCH: 钱包币种与基础货币不一致，需要迁移")
+	if code == "" {
+		code = active
 	}
-	return acc, nil
+	if code != active && !(money.SupplySettlementCurrency(code) && money.SupplySettlementCurrency(active)) {
+		return nil, fmt.Errorf("wallet.CURRENCY_MISMATCH: 钱包币种与基础货币不一致")
+	}
+	return r.ensureAccountCurrency(ctx, e.UserID, code)
 }
 
-// GetBalance 查余额。
-func (r *WalletRepoImpl) GetBalance(ctx context.Context, userID uint64) (available, locked int64, err error) {
-	acc, err := data.Client(ctx, r.data).WalletAccount.Query().
-		Where(walletaccount.UserID(userID)).Only(ctx)
+func (r *WalletRepoImpl) ensureAccountCurrency(ctx context.Context, userID uint64, code string) (*ent.WalletAccount, error) {
+	client := data.Client(ctx, r.data)
+	query := client.WalletAccount.Query().Where(walletaccount.UserID(userID), walletaccount.Currency(code))
+	acc, err := query.Clone().Only(ctx)
+	if !ent.IsNotFound(err) {
+		return acc, err
+	}
+	// Recheck after serializing first account creation with a currency switch.
+	if _, err := data.LockCurrencyConfiguration(ctx, r.data); err != nil {
+		return nil, err
+	}
+	if r.data.Dialect != db.SQLite {
+		query.ForUpdate()
+	}
+	acc, err = query.Only(ctx)
+	if !ent.IsNotFound(err) {
+		return acc, err
+	}
+	return client.WalletAccount.Create().SetUserID(userID).SetCurrency(code).Save(ctx)
+}
+
+func (r *WalletRepoImpl) activeAccount(ctx context.Context, userID uint64) (*ent.WalletAccount, error) {
+	code, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
+	client := data.Client(ctx, r.data)
+	acc, err := client.WalletAccount.Query().
+		Where(walletaccount.UserID(userID), walletaccount.Currency(code)).Only(ctx)
 	if ent.IsNotFound(err) {
-		return 0, 0, nil // 未开户 = 零余额
+		mismatch := walletaccount.CurrencyNEQ(code)
+		if money.SupplySettlementCurrency(code) {
+			mismatch = walletaccount.CurrencyNotIn("CNY", "USD")
+		}
+		exists, queryErr := client.WalletAccount.Query().Where(walletaccount.UserID(userID), mismatch).Exist(ctx)
+		if queryErr != nil {
+			return nil, queryErr
+		}
+		if exists {
+			return nil, kerrors.Conflict("wallet.CURRENCY_MISMATCH", "账户币种与基础货币不一致，请联系管理员迁移")
+		}
+	}
+	return acc, err
+}
+
+// GetBalance 查当前结算币种余额。
+func (r *WalletRepoImpl) GetBalance(ctx context.Context, userID uint64) (available, locked int64, err error) {
+	acc, err := r.activeAccount(ctx, userID)
+	if ent.IsNotFound(err) {
+		return 0, 0, nil
 	}
 	if err != nil {
 		return 0, 0, err
-	}
-	base, err := data.BaseCurrency(ctx, r.data)
-	if err != nil {
-		return 0, 0, err
-	}
-	if acc.Currency != base {
-		return 0, 0, kerrors.Conflict("wallet.CURRENCY_MISMATCH", "账户币种与基础货币不一致，请联系管理员迁移")
 	}
 	return acc.Available, acc.Locked, nil
 }
@@ -284,12 +284,12 @@ func (r *WalletRepoImpl) ListTransactions(ctx context.Context, userID uint64, pa
 	if err != nil {
 		return nil, 0, err
 	}
-	base, err := data.BaseCurrency(ctx, r.data)
-	if err != nil {
-		return nil, 0, err
+	base, baseErr := data.BaseCurrency(ctx, r.data)
+	if baseErr != nil {
+		return nil, 0, baseErr
 	}
 	for _, row := range rows {
-		if row.Currency != base {
+		if row.Currency != base && !(money.SupplySettlementCurrency(base) && money.SupplySettlementCurrency(row.Currency)) {
 			return nil, 0, kerrors.Conflict("wallet.CURRENCY_MISMATCH", "账户币种与基础货币不一致，请联系管理员迁移")
 		}
 	}
@@ -321,8 +321,12 @@ func (r *WalletRepoImpl) RebuildBalance(ctx context.Context, userID uint64) (int
 }
 
 func (r *WalletRepoImpl) RebuildBalanceUnits(ctx context.Context, userID uint64) (int64, error) {
+	code, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return 0, err
+	}
 	rows, err := data.Client(ctx, r.data).WalletTransaction.Query().
-		Where(wallettransaction.UserID(userID)).
+		Where(wallettransaction.UserID(userID), wallettransaction.Currency(code)).
 		Order(ent.Asc(wallettransaction.FieldCreatedAt)).
 		All(ctx)
 	if err != nil {
@@ -346,8 +350,7 @@ func (r *WalletRepoImpl) Lock(ctx context.Context, userID uint64, amount int64, 
 		return fmt.Errorf("wallet: 冻结金额必须为正")
 	}
 	client := data.Client(ctx, r.data)
-	acc, err := client.WalletAccount.Query().
-		Where(walletaccount.UserID(userID)).Only(ctx)
+	acc, err := r.activeAccount(ctx, userID)
 	if err != nil {
 		return err
 	}
@@ -385,8 +388,7 @@ func (r *WalletRepoImpl) Unlock(ctx context.Context, userID uint64, amount int64
 		return fmt.Errorf("wallet: 解冻金额必须为正")
 	}
 	client := data.Client(ctx, r.data)
-	acc, err := client.WalletAccount.Query().
-		Where(walletaccount.UserID(userID)).Only(ctx)
+	acc, err := r.activeAccount(ctx, userID)
 	if err != nil {
 		return err
 	}

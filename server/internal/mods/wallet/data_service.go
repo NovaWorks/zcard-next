@@ -96,7 +96,7 @@ func (s *StoreWalletService) ListTransactions(ctx context.Context, req *storefro
 	reply := &storefrontv1.ListTxReply{Total: total}
 	for _, r := range rows {
 		reply.Transactions = append(reply.Transactions, &storefrontv1.Tx{
-			Id: r.ID, Direction: r.Direction, Type: r.Type,
+			Id: r.ID, Direction: r.Direction, Type: r.Type, Currency: r.Currency,
 			AmountCents: r.Amount, BalanceAfterCents: r.BalanceAfter, Amount: money.FormatUnits(money.ResolveUnits(r.AmountUnits, r.Amount)), BalanceAfter: money.FormatUnits(money.ResolveUnits(r.BalanceAfterUnits, r.BalanceAfter)),
 			DisplayReference: references[r.ID], Reference: r.Reference, Remark: r.Remark, CreatedAt: r.CreatedAt.Unix(),
 		})
@@ -384,7 +384,7 @@ func (s *AdminWalletService) ListTransactions(ctx context.Context, req *adminv1.
 	for _, r := range rows {
 		reply.Transactions = append(reply.Transactions, &adminv1.WalletTx{
 			Amount: money.FormatUnits(money.ResolveUnits(r.AmountUnits, r.Amount)), BalanceBefore: money.FormatUnits(money.ResolveUnits(r.BalanceBeforeUnits, r.BalanceBefore)), BalanceAfter: money.FormatUnits(money.ResolveUnits(r.BalanceAfterUnits, r.BalanceAfter)),
-			Id: r.ID, Direction: r.Direction, Type: r.Type,
+			Id: r.ID, Direction: r.Direction, Type: r.Type, Currency: r.Currency,
 			AmountCents: r.Amount, BalanceBeforeCents: r.BalanceBefore,
 			DisplayReference: references[r.ID], BalanceAfterCents: r.BalanceAfter, Reference: r.Reference, Remark: r.Remark,
 			UserId: r.UserID, Username: names[r.UserID], CreatedAt: r.CreatedAt.Unix(),

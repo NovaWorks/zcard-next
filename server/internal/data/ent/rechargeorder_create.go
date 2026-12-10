@@ -62,6 +62,20 @@ func (_c *RechargeOrderCreate) SetAmount(v int64) *RechargeOrderCreate {
 	return _c
 }
 
+// SetBaseCurrency sets the "base_currency" field.
+func (_c *RechargeOrderCreate) SetBaseCurrency(v string) *RechargeOrderCreate {
+	_c.mutation.SetBaseCurrency(v)
+	return _c
+}
+
+// SetNillableBaseCurrency sets the "base_currency" field if the given value is not nil.
+func (_c *RechargeOrderCreate) SetNillableBaseCurrency(v *string) *RechargeOrderCreate {
+	if v != nil {
+		_c.SetBaseCurrency(*v)
+	}
+	return _c
+}
+
 // SetGiftAmount sets the "gift_amount" field.
 func (_c *RechargeOrderCreate) SetGiftAmount(v int64) *RechargeOrderCreate {
 	_c.mutation.SetGiftAmount(v)
@@ -209,6 +223,10 @@ func (_c *RechargeOrderCreate) defaults() {
 		v := rechargeorder.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.BaseCurrency(); !ok {
+		v := rechargeorder.DefaultBaseCurrency
+		_c.mutation.SetBaseCurrency(v)
+	}
 	if _, ok := _c.mutation.GiftAmount(); !ok {
 		v := rechargeorder.DefaultGiftAmount
 		_c.mutation.SetGiftAmount(v)
@@ -240,6 +258,14 @@ func (_c *RechargeOrderCreate) check() error {
 	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		return &ValidationError{Name: "amount", err: errors.New(`ent: missing required field "RechargeOrder.amount"`)}
+	}
+	if _, ok := _c.mutation.BaseCurrency(); !ok {
+		return &ValidationError{Name: "base_currency", err: errors.New(`ent: missing required field "RechargeOrder.base_currency"`)}
+	}
+	if v, ok := _c.mutation.BaseCurrency(); ok {
+		if err := rechargeorder.BaseCurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "base_currency", err: fmt.Errorf(`ent: validator failed for field "RechargeOrder.base_currency": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.GiftAmount(); !ok {
 		return &ValidationError{Name: "gift_amount", err: errors.New(`ent: missing required field "RechargeOrder.gift_amount"`)}
@@ -311,6 +337,10 @@ func (_c *RechargeOrderCreate) createSpec() (*RechargeOrder, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.Amount(); ok {
 		_spec.SetField(rechargeorder.FieldAmount, field.TypeInt64, value)
 		_node.Amount = value
+	}
+	if value, ok := _c.mutation.BaseCurrency(); ok {
+		_spec.SetField(rechargeorder.FieldBaseCurrency, field.TypeString, value)
+		_node.BaseCurrency = value
 	}
 	if value, ok := _c.mutation.GiftAmount(); ok {
 		_spec.SetField(rechargeorder.FieldGiftAmount, field.TypeInt64, value)
@@ -437,6 +467,18 @@ func (u *RechargeOrderUpsert) UpdateAmount() *RechargeOrderUpsert {
 // AddAmount adds v to the "amount" field.
 func (u *RechargeOrderUpsert) AddAmount(v int64) *RechargeOrderUpsert {
 	u.Add(rechargeorder.FieldAmount, v)
+	return u
+}
+
+// SetBaseCurrency sets the "base_currency" field.
+func (u *RechargeOrderUpsert) SetBaseCurrency(v string) *RechargeOrderUpsert {
+	u.Set(rechargeorder.FieldBaseCurrency, v)
+	return u
+}
+
+// UpdateBaseCurrency sets the "base_currency" field to the value that was provided on create.
+func (u *RechargeOrderUpsert) UpdateBaseCurrency() *RechargeOrderUpsert {
+	u.SetExcluded(rechargeorder.FieldBaseCurrency)
 	return u
 }
 
@@ -670,6 +712,20 @@ func (u *RechargeOrderUpsertOne) AddAmount(v int64) *RechargeOrderUpsertOne {
 func (u *RechargeOrderUpsertOne) UpdateAmount() *RechargeOrderUpsertOne {
 	return u.Update(func(s *RechargeOrderUpsert) {
 		s.UpdateAmount()
+	})
+}
+
+// SetBaseCurrency sets the "base_currency" field.
+func (u *RechargeOrderUpsertOne) SetBaseCurrency(v string) *RechargeOrderUpsertOne {
+	return u.Update(func(s *RechargeOrderUpsert) {
+		s.SetBaseCurrency(v)
+	})
+}
+
+// UpdateBaseCurrency sets the "base_currency" field to the value that was provided on create.
+func (u *RechargeOrderUpsertOne) UpdateBaseCurrency() *RechargeOrderUpsertOne {
+	return u.Update(func(s *RechargeOrderUpsert) {
+		s.UpdateBaseCurrency()
 	})
 }
 
@@ -1090,6 +1146,20 @@ func (u *RechargeOrderUpsertBulk) AddAmount(v int64) *RechargeOrderUpsertBulk {
 func (u *RechargeOrderUpsertBulk) UpdateAmount() *RechargeOrderUpsertBulk {
 	return u.Update(func(s *RechargeOrderUpsert) {
 		s.UpdateAmount()
+	})
+}
+
+// SetBaseCurrency sets the "base_currency" field.
+func (u *RechargeOrderUpsertBulk) SetBaseCurrency(v string) *RechargeOrderUpsertBulk {
+	return u.Update(func(s *RechargeOrderUpsert) {
+		s.SetBaseCurrency(v)
+	})
+}
+
+// UpdateBaseCurrency sets the "base_currency" field to the value that was provided on create.
+func (u *RechargeOrderUpsertBulk) UpdateBaseCurrency() *RechargeOrderUpsertBulk {
+	return u.Update(func(s *RechargeOrderUpsert) {
+		s.UpdateBaseCurrency()
 	})
 }
 

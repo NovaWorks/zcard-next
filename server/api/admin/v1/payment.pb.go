@@ -1334,6 +1334,7 @@ type Payment struct {
 	DriverSnapshot   string                 `protobuf:"bytes,14,opt,name=driver_snapshot,json=driverSnapshot,proto3" json:"driver_snapshot,omitempty"`
 	CaptureSupported bool                   `protobuf:"varint,15,opt,name=capture_supported,json=captureSupported,proto3" json:"capture_supported,omitempty"`
 	CanCloseUnpaid   bool                   `protobuf:"varint,16,opt,name=can_close_unpaid,json=canCloseUnpaid,proto3" json:"can_close_unpaid,omitempty"`
+	Currency         string                 `protobuf:"bytes,17,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1478,6 +1479,13 @@ func (x *Payment) GetCanCloseUnpaid() bool {
 		return x.CanCloseUnpaid
 	}
 	return false
+}
+
+func (x *Payment) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
 }
 
 type CreateRefundRequest struct {
@@ -1725,6 +1733,7 @@ type RefundOrder struct {
 	ItemAllocationsJson string                 `protobuf:"bytes,12,opt,name=item_allocations_json,json=itemAllocationsJson,proto3" json:"item_allocations_json,omitempty"`
 	OperatorId          uint64                 `protobuf:"varint,13,opt,name=operator_id,json=operatorId,proto3" json:"operator_id,omitempty"`
 	Amount              string                 `protobuf:"bytes,14,opt,name=amount,proto3" json:"amount,omitempty"`
+	Currency            string                 `protobuf:"bytes,15,opt,name=currency,proto3" json:"currency,omitempty"` // original order accounting currency
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1853,6 +1862,13 @@ func (x *RefundOrder) GetOperatorId() uint64 {
 func (x *RefundOrder) GetAmount() string {
 	if x != nil {
 		return x.Amount
+	}
+	return ""
+}
+
+func (x *RefundOrder) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -2000,7 +2016,7 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\x15CapturePaymentRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"0\n" +
 	"\x19CloseUnpaidPaymentRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"\x8c\x04\n" +
+	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"\xa8\x04\n" +
 	"\aPayment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x19\n" +
@@ -2020,7 +2036,8 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"expires_at\x18\r \x01(\x03R\texpiresAt\x12'\n" +
 	"\x0fdriver_snapshot\x18\x0e \x01(\tR\x0edriverSnapshot\x12+\n" +
 	"\x11capture_supported\x18\x0f \x01(\bR\x10captureSupported\x12(\n" +
-	"\x10can_close_unpaid\x18\x10 \x01(\bR\x0ecanCloseUnpaid\"\x9c\x04\n" +
+	"\x10can_close_unpaid\x18\x10 \x01(\bR\x0ecanCloseUnpaid\x12\x1a\n" +
+	"\bcurrency\x18\x11 \x01(\tR\bcurrency\"\x9c\x04\n" +
 	"\x13CreateRefundRequest\x12\x1f\n" +
 	"\vrequest_key\x18\v \x01(\tR\n" +
 	"requestKey\x122\n" +
@@ -2042,7 +2059,7 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\border_no\x18\x02 \x01(\tR\aorderNo\x12\x1b\n" +
 	"\tbefore_id\x18\x03 \x01(\x04R\bbeforeId\"M\n" +
 	"\x10ListRefundsReply\x129\n" +
-	"\arefunds\x18\x01 \x03(\v2\x1f.zcard.api.admin.v1.RefundOrderR\arefunds\"\xbe\x03\n" +
+	"\arefunds\x18\x01 \x03(\v2\x1f.zcard.api.admin.v1.RefundOrderR\arefunds\"\xda\x03\n" +
 	"\vRefundOrder\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x19\n" +
@@ -2060,7 +2077,8 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\x15item_allocations_json\x18\f \x01(\tR\x13itemAllocationsJson\x12\x1f\n" +
 	"\voperator_id\x18\r \x01(\x04R\n" +
 	"operatorId\x12\x16\n" +
-	"\x06amount\x18\x0e \x01(\tR\x06amount2\xab\f\n" +
+	"\x06amount\x18\x0e \x01(\tR\x06amount\x12\x1a\n" +
+	"\bcurrency\x18\x0f \x01(\tR\bcurrency2\xab\f\n" +
 	"\x13AdminPaymentService\x12o\n" +
 	"\fListChannels\x12\x16.google.protobuf.Empty\x1a\x1f.zcard.api.admin.v1.ChannelList\"&\x82\xd3\xe4\x93\x02 \x12\x1e/api/v1/admin/payment/channels\x12l\n" +
 	"\vListDrivers\x12\x16.google.protobuf.Empty\x1a\x1e.zcard.api.admin.v1.DriverList\"%\x82\xd3\xe4\x93\x02\x1f\x12\x1d/api/v1/admin/payment/drivers\x12\x9a\x01\n" +

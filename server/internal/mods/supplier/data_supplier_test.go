@@ -5,6 +5,7 @@ package supplier
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/setting"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/crypto"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/db"
 	_ "modernc.org/sqlite"
@@ -50,6 +52,43 @@ func seedAccount(t *testing.T, r *SupplierRepoImpl) uint64 {
 		t.Fatal(err)
 	}
 	return acc.ID
+}
+
+func TestNativeSupplierCNYRefundAfterUSDCutover(t *testing.T) {
+	r, d := newSupplierTestData(t)
+	ctx := t.Context()
+	id := seedAccount(t, r)
+	o, err := r.CreateSupplyOrder(ctx, id, "cny-order", []map[string]any{{"product_id": 1}}, 10000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.LedgerEntry(ctx, id, o.ID, "supply_pay", -10000, "cny-pay", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Client.Setting.Update().Where(setting.Group("i18n"), setting.Key("base_currency")).
+		SetValue(json.RawMessage(`"USD"`)).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Recharge(ctx, id, 1000, "usd-recharge", ""); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := r.RefundUndelivered(ctx, id, o.ID); err != nil || !ok {
+		t.Fatalf("CNY refund = %v, %v", ok, err)
+	}
+	if balance, err := r.BalanceOf(ctx, id); err != nil || balance != 1000 {
+		t.Fatalf("USD balance = %d, %v", balance, err)
+	}
+	acc, err := r.GetAccount(ctx, id)
+	if err != nil || acc.BalanceCache != 10000 {
+		t.Fatalf("CNY refund did not return to the historical balance: %v", err)
+	}
+	usd, err := r.CreateSupplyOrder(ctx, id, "usd-order", []map[string]any{{"product_id": 1}}, 1001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.LedgerEntry(ctx, id, usd.ID, "supply_pay", -1001, "usd-pay", ""); !errors.Is(err, ErrInsufficientBalance) {
+		t.Fatalf("USD charge funded with CNY balance: %v", err)
+	}
 }
 
 // TestGoldenSignatures 签名向量（Python 独立计算固化）。

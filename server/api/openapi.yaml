@@ -8475,6 +8475,8 @@ components:
                     type: string
                 refundedAmount:
                     type: string
+                currency:
+                    type: string
             description: AdminOrder 管理面订单（含成本；StripCostPrice 由 service 判权限）。
         zcard.api.admin.v1.AdminOrderItem:
             type: object
@@ -12145,6 +12147,8 @@ components:
                     type: boolean
                 canCloseUnpaid:
                     type: boolean
+                currency:
+                    type: string
             description: Payment 支付单。
         zcard.api.admin.v1.PendingOrder:
             type: object
@@ -12876,6 +12880,8 @@ components:
                     type: string
                 amount:
                     type: string
+                currency:
+                    type: string
             description: RefundOrder 退款单。
         zcard.api.admin.v1.RejectReviewRequest:
             required:
@@ -13566,6 +13572,8 @@ components:
                 createdAt:
                     type: string
                 exactAmount:
+                    type: string
+                currency:
                     type: string
         zcard.api.admin.v1.SupplierPriceItem:
             type: object
@@ -14769,6 +14777,8 @@ components:
                     type: string
                 balanceAfter:
                     type: string
+                currency:
+                    type: string
         zcard.api.admin.v1.WithdrawalItem:
             type: object
             properties:
@@ -15311,6 +15321,8 @@ components:
                     type: string
                 refundedAmount:
                     type: string
+                currency:
+                    type: string
         zcard.api.storefront.v1.GetPostReply:
             type: object
             properties:
@@ -15347,6 +15359,8 @@ components:
                 expiresAt:
                     type: string
                 totalAmount:
+                    type: string
+                currency:
                     type: string
         zcard.api.storefront.v1.InviteBenefitReply:
             type: object
@@ -15907,6 +15921,8 @@ components:
                     type: integer
                     format: int32
                 totalAmount:
+                    type: string
+                currency:
                     type: string
             description: MyOrderItem 我的订单行（金额/状态/时间；卡密取回走 GetOrder）。
         zcard.api.storefront.v1.MyWithdrawalItem:
@@ -16988,6 +17004,8 @@ components:
                     description: Authoritative decimal major units; legacy *_cents remain cent projections.
                 balanceAfter:
                     type: string
+                currency:
+                    type: string
         zcard.api.storefront.v1.UnreadCountReply:
             type: object
             properties:
@@ -17029,6 +17047,8 @@ components:
                     type: string
                 errorMessage:
                     type: string
+                currency:
+                    type: string
         zcard.api.supply.v1.CreateSupplyOrderRequest:
             type: object
             properties:
@@ -17046,6 +17066,8 @@ components:
                 callbackUrl:
                     type: string
                 traceId:
+                    type: string
+                currency:
                     type: string
         zcard.api.supply.v1.GetProductReply:
             type: object

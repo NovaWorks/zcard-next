@@ -2912,12 +2912,18 @@ func init() {
 	rechargeorder.DefaultUpdatedAt = rechargeorderDescUpdatedAt.Default.(func() time.Time)
 	// rechargeorder.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	rechargeorder.UpdateDefaultUpdatedAt = rechargeorderDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// rechargeorderDescBaseCurrency is the schema descriptor for base_currency field.
+	rechargeorderDescBaseCurrency := rechargeorderFields[3].Descriptor()
+	// rechargeorder.DefaultBaseCurrency holds the default value on creation for the base_currency field.
+	rechargeorder.DefaultBaseCurrency = rechargeorderDescBaseCurrency.Default.(string)
+	// rechargeorder.BaseCurrencyValidator is a validator for the "base_currency" field. It is called by the builders before save.
+	rechargeorder.BaseCurrencyValidator = rechargeorderDescBaseCurrency.Validators[0].(func(string) error)
 	// rechargeorderDescGiftAmount is the schema descriptor for gift_amount field.
-	rechargeorderDescGiftAmount := rechargeorderFields[3].Descriptor()
+	rechargeorderDescGiftAmount := rechargeorderFields[4].Descriptor()
 	// rechargeorder.DefaultGiftAmount holds the default value on creation for the gift_amount field.
 	rechargeorder.DefaultGiftAmount = rechargeorderDescGiftAmount.Default.(int64)
 	// rechargeorderDescGiftPoints is the schema descriptor for gift_points field.
-	rechargeorderDescGiftPoints := rechargeorderFields[4].Descriptor()
+	rechargeorderDescGiftPoints := rechargeorderFields[5].Descriptor()
 	// rechargeorder.DefaultGiftPoints holds the default value on creation for the gift_points field.
 	rechargeorder.DefaultGiftPoints = rechargeorderDescGiftPoints.Default.(int32)
 	reconciliationitemFields := schema.ReconciliationItem{}.Fields()

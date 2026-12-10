@@ -186,6 +186,7 @@ message SupplierLedgerEntry {
   string remark = 7;
   int64 created_at = 8;
   string exact_amount = 9;
+  string currency = 10; // ledger entry currency
 }
 
 message ListSupplierLedgerReply {

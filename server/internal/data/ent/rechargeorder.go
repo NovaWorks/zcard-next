@@ -25,6 +25,8 @@ type RechargeOrder struct {
 	UserID uint64 `json:"user_id,omitempty"`
 	// 充值金额（分）
 	Amount int64 `json:"amount,omitempty"`
+	// 建单时的账本币种
+	BaseCurrency string `json:"base_currency,omitempty"`
 	// 赠送余额（分）
 	GiftAmount int64 `json:"gift_amount,omitempty"`
 	// 赠送积分
@@ -49,7 +51,7 @@ func (*RechargeOrder) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case rechargeorder.FieldID, rechargeorder.FieldUserID, rechargeorder.FieldAmount, rechargeorder.FieldGiftAmount, rechargeorder.FieldGiftPoints, rechargeorder.FieldSupplierAccountID, rechargeorder.FieldPaymentID:
 			values[i] = new(sql.NullInt64)
-		case rechargeorder.FieldTarget, rechargeorder.FieldStatus:
+		case rechargeorder.FieldBaseCurrency, rechargeorder.FieldTarget, rechargeorder.FieldStatus:
 			values[i] = new(sql.NullString)
 		case rechargeorder.FieldCreatedAt, rechargeorder.FieldUpdatedAt, rechargeorder.FieldPaidAt:
 			values[i] = new(sql.NullTime)
@@ -97,6 +99,12 @@ func (_m *RechargeOrder) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field amount", values[i])
 			} else if value.Valid {
 				_m.Amount = value.Int64
+			}
+		case rechargeorder.FieldBaseCurrency:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field base_currency", values[i])
+			} else if value.Valid {
+				_m.BaseCurrency = value.String
 			}
 		case rechargeorder.FieldGiftAmount:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -187,6 +195,9 @@ func (_m *RechargeOrder) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Amount))
+	builder.WriteString(", ")
+	builder.WriteString("base_currency=")
+	builder.WriteString(_m.BaseCurrency)
 	builder.WriteString(", ")
 	builder.WriteString("gift_amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.GiftAmount))

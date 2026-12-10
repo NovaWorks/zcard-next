@@ -46,11 +46,12 @@ func (a *zCardAdapter) signHeaders(method, path, rawQuery string, body []byte) m
 	nonce := fmt.Sprintf("zc_%d_%s", time.Now().UnixNano(), randSuffix(8))
 	sig := ZCardSign(a.creds.APISecret, method, path, rawQuery, ts, nonce, body)
 	return map[string]string{
-		"X-Supply-Key":       a.creds.APIKey,
-		"X-Supply-Timestamp": ts,
-		"X-Supply-Nonce":     nonce,
-		"X-Supply-Signature": sig,
-		"Content-Type":       "application/json",
+		"X-Supply-Key":               a.creds.APIKey,
+		"X-Supply-Rejection-Receipt": "1",
+		"X-Supply-Timestamp":         ts,
+		"X-Supply-Nonce":             nonce,
+		"X-Supply-Signature":         sig,
+		"Content-Type":               "application/json",
 	}
 }
 
@@ -200,6 +201,9 @@ func (a *zCardAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*Cr
 	if req.CardID != "" && req.CardQuoteID == "" {
 		return nil, ErrPurchaseFormInvalid
 	}
+	if req.CardCurrency == "CNY" || req.CardCurrency == "USD" {
+		body["currency"] = req.CardCurrency
+	}
 	if req.CardQuoteID != "" {
 		if req.CardMaxAmountCents <= 0 || !money.ValidCents(req.CardMaxAmountCents) || len(req.CardCurrency) != 3 || req.CardCurrency != strings.ToUpper(req.CardCurrency) {
 			return nil, ErrPurchaseFormInvalid
@@ -218,24 +222,31 @@ func (a *zCardAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*Cr
 	data, err := a.request(ctx, "POST", "/api/supply/orders", nil, body)
 	if err != nil {
 		switch strings.ToLower(upstreamErrorCode(err)) {
+		case "supply.currency_changed", "supply.currency_unsupported":
+			return nil, ErrPurchaseUncertain
 		case "supply.form_invalid", "supply.sku_invalid", "supply.sku_required", "supply.capability_required":
 			return nil, ErrPurchaseFormInvalid
 		}
 		return nil, err
 	}
 	var resp struct {
-		ErrorCode     string             `json:"error_code"`
-		Charged       bool               `json:"charged"`
-		SupplyOrderID any                `json:"supply_order_id"`
-		Amount        supplyport.Integer `json:"amount"`
-		Status        string             `json:"status"`
-		Fulfillment   struct {
+		ErrorCode         string             `json:"error_code"`
+		DownstreamOrderNo string             `json:"downstream_order_no"`
+		Charged           bool               `json:"charged"`
+		Currency          string             `json:"currency"`
+		SupplyOrderID     any                `json:"supply_order_id"`
+		Amount            supplyport.Integer `json:"amount"`
+		Status            string             `json:"status"`
+		Fulfillment       struct {
 			Status string   `json:"status"`
 			Cards  []string `json:"cards"`
 		} `json:"fulfillment"`
 	}
 	if err := decodeZCard(data, &resp); err != nil {
 		return nil, fmt.Errorf("adapter.zcard: 解析下单响应失败: %w", err)
+	}
+	if req.CardCurrency == "USD" && resp.Currency != req.CardCurrency && resp.Status != "rejected" || resp.Currency != "" && req.CardCurrency != "" && resp.Currency != req.CardCurrency {
+		return nil, ErrPurchaseUncertain
 	}
 	if req.CardQuoteID != "" && (resp.Status == "rejected" || resp.Status == "refunded") {
 		// Only an owned receipt with a definitive zero net supplier charge can
@@ -275,8 +286,20 @@ func (a *zCardAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*Cr
 		}
 	}
 	if resp.Status == "rejected" {
-		if resp.Charged {
+		if resp.Charged || resp.Amount != 0 || len(resp.Fulfillment.Cards) != 0 || resp.Fulfillment.Status == "delivered" {
 			return nil, ErrPurchaseUncertain
+		}
+		if resp.DownstreamOrderNo != "" {
+			receiptID, parseErr := strconv.ParseUint(idString(resp.SupplyOrderID), 10, 64)
+			if resp.DownstreamOrderNo != req.DownstreamOrderNo || parseErr != nil || receiptID == 0 {
+				return nil, ErrPurchaseUncertain
+			}
+			switch resp.ErrorCode {
+			case "product_unavailable", "price_unavailable", "insufficient_balance", "SUPPLY_RESTRICTED":
+				return nil, supplyport.ErrCardPurchaseNotAccepted
+			default:
+				return nil, ErrPurchaseUncertain
+			}
 		}
 		switch resp.ErrorCode {
 		case "no_stock":

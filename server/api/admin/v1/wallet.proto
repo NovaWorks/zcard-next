@@ -208,4 +208,5 @@ message WalletTx {
   string amount = 13;
   string balance_before = 14;
   string balance_after = 15;
+  string currency = 16;
 }

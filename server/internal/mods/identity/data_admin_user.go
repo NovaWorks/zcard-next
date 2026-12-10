@@ -233,7 +233,11 @@ func (s *AdminUserManageService) enrich(ctx context.Context, rows []*ent.User) (
 	}
 
 	balances := map[uint64]int64{}
-	if ws, err := client.WalletAccount.Query().Where(walletaccount.UserIDIn(ids...)).All(ctx); err == nil {
+	base, err := data.BaseCurrency(ctx, s.repo.data)
+	if err != nil {
+		return nil, err
+	}
+	if ws, err := client.WalletAccount.Query().Where(walletaccount.UserIDIn(ids...), walletaccount.Currency(base)).All(ctx); err == nil {
 		for _, w := range ws {
 			balances[w.UserID] = w.Available
 		}

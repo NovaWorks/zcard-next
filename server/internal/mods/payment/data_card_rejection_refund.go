@@ -17,6 +17,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/refundorder"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/cardpurchase"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 )
 
 type cardPurchaseCipher interface {
@@ -93,7 +94,8 @@ func (r *PaymentRepoImpl) RefundRejectedCard(ctx context.Context, procurementID 
 			return nil
 		}
 		proved := po.LastError == supplyport.ErrCardPurchaseRejected.Error()
-		if po.Status != "refunding" || po.FailStrategy != "auto_refund" || po.UpstreamOrderID != "" || !proved && po.LastError != supplyport.ErrUpstreamNoStock.Error() {
+		uncharged := po.LastError == supplyport.ErrCardPurchaseNotAccepted.Error()
+		if po.Status != "refunding" || po.FailStrategy != "auto_refund" || po.UpstreamOrderID != "" || !proved && !uncharged && po.LastError != supplyport.ErrUpstreamNoStock.Error() {
 			return refundInvalid("采购结果尚未证明可自动退款")
 		}
 		conn, e := c.SupplyConnection.Get(ctx, po.ConnectionID)
@@ -134,11 +136,11 @@ func (r *PaymentRepoImpl) RefundRejectedCard(ctx context.Context, procurementID 
 		if e != nil {
 			return e
 		}
-		if len(items) != 1 || items[0].ID != it.ID || it.FulfillmentType != "upstream" || it.DeliveryKind != "card" || it.FulfillmentStatus == "delivered" || it.FulfillmentStatus == "refunded" || it.CanceledQuantity != 0 || o.UserID == 0 || o.BaseCurrency != "CNY" || o.CommerceVersion != 0 || o.TotalAmount <= 0 || o.Status != order.StatusPaid && o.Status != order.StatusFulfilling {
+		if len(items) != 1 || items[0].ID != it.ID || it.FulfillmentType != "upstream" || it.DeliveryKind != "card" || it.FulfillmentStatus == "delivered" || it.FulfillmentStatus == "refunded" || it.CanceledQuantity != 0 || o.UserID == 0 || !money.SupplySettlementCurrency(o.BaseCurrency) || o.CommerceVersion != 0 || o.TotalAmount <= 0 || o.Status != order.StatusPaid && o.Status != order.StatusFulfilling {
 			return refundInvalid("该订单需人工按商品项核对退款")
 		}
 		paid, e := c.Payment.Query().Where(payment.OrderID(o.ID), payment.StatusEQ(payment.StatusSuccess), payment.ReviewReason("")).Only(ctx)
-		if e != nil || paid.DriverSnapshot != "wallet" || paid.Amount != o.TotalAmount || paid.Fee != 0 {
+		if e != nil || !paymentMatchesOrderCurrency(paid, o) || paid.DriverSnapshot != "wallet" || paid.Amount != o.TotalAmount || paid.Fee != 0 {
 			return refundInvalid("需要原始余额付款成功凭证")
 		}
 		receipts, e := c.RefundOrder.Query().Where(refundorder.OrderID(o.ID), refundorder.StatusNEQ(refundorder.StatusFailed)).Exist(ctx)

@@ -161,6 +161,7 @@ message CreateSupplyOrderRequest {
   string downstream_order_no = 4; // 幂等键（必填）
   string callback_url = 5; // 可选（交付完成回调）
   string trace_id = 6;
+  string currency = 9; // expected settlement currency for a new debit
 }
 
 message CreateSupplyOrderReply {
@@ -170,6 +171,7 @@ message CreateSupplyOrderReply {
   SupplyFulfillment fulfillment = 4;
   string error_code = 5;
   string error_message = 6;
+  string currency = 9;
 }
 
 // ListSupplyOrdersRequest 订单列表（时间窗；对账数据源）。

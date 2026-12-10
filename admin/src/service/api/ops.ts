@@ -38,6 +38,12 @@ export function previewBaseCurrencyChange(code: string) {
   return request<BaseCurrencyChangePreview>({ url: `/api/v1/admin/currencies/${encodeURIComponent(code)}/base-change-preview` });
 }
 
+export function getCurrencyReferenceRate(base: string, quote: string) {
+  return request<{ base: string; quote: string; rate: string; date: string; source: string }>({
+    url: "/api/v1/admin/currencies/reference-rate", params: { base, quote },
+  });
+}
+
 export function createCurrency(data: { code: string; symbol: string; position?: string; precision?: number; rate_json: string }) {
   return request({ url: "/api/v1/admin/currencies", method: "post", data });
 }

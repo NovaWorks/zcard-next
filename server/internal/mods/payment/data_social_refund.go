@@ -11,6 +11,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/refundorder"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/socialoperation"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/socialtask"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"time"
 )
 
@@ -47,14 +48,14 @@ func (r *PaymentRepoImpl) RefundSocial(ctx context.Context, taskID string) (refu
 				item = it
 			}
 		}
-		if item == nil || item.DeliveryKind != "social_service" || o.UserID != row.UserID || o.SubsiteID != row.SubsiteID || o.BaseCurrency != "CNY" || o.CommerceVersion != 0 || item.PaidAmount != row.RetailPaidAmount {
+		if item == nil || item.DeliveryKind != "social_service" || o.UserID != row.UserID || o.SubsiteID != row.SubsiteID || !money.SupplySettlementCurrency(o.BaseCurrency) || o.CommerceVersion != 0 || item.PaidAmount != row.RetailPaidAmount {
 			return refundInvalid("服务零售订单身份或金额异常")
 		}
 		if e := c.Order.UpdateOneID(o.ID).AddVersion(0).Exec(ctx); e != nil {
 			return e
 		}
 		paid, e := c.Payment.Query().Where(payment.OrderID(o.ID), payment.StatusEQ(payment.StatusSuccess), payment.ReviewReason("")).Only(ctx)
-		if e != nil || paid.Amount-paid.Fee != o.TotalAmount {
+		if e != nil || !paymentMatchesOrderCurrency(paid, o) || paid.Amount-paid.Fee != o.TotalAmount {
 			return refundInvalid("服务实付款凭证异常")
 		}
 		target, e := data.SocialTaskRefundTarget(row)

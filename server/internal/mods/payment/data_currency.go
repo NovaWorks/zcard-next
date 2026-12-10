@@ -13,6 +13,14 @@ func orderBaseCurrency(o *ent.Order) string {
 	}
 	return o.BaseCurrency
 }
+func paymentMatchesOrderCurrency(p *ent.Payment, o *ent.Order) bool {
+	code := pricingOf(p).BaseCurrency
+	if code == "" {
+		return orderBaseCurrency(o) != "USD"
+	}
+	return code == orderBaseCurrency(o)
+}
+
 func (r *PaymentRepoImpl) validateOrderCurrency(ctx context.Context, o *ent.Order) error {
 	base, err := data.BaseCurrency(ctx, r.data)
 	if err != nil {

@@ -231,6 +231,11 @@ func (r *ResellerRepo) SettleOrderProfit(ctx context.Context, in SettleInput) er
 		return nil
 	}
 	client := data.Client(ctx, r.data)
+	key := fmt.Sprintf("order_profit:%d", in.OrderID)
+	exists, err := client.ResellerLedgerEntry.Query().Where(resellerledgerentry.IdempotencyKeyEQ(key)).Exist(ctx)
+	if err != nil || exists {
+		return err
+	}
 	profile, err := client.ResellerProfile.Get(ctx, in.SubsiteID)
 	if err != nil {
 		return ErrNotApproved
@@ -261,7 +266,7 @@ func (r *ResellerRepo) SettleOrderProfit(ctx context.Context, in SettleInput) er
 		SetAmount(net).
 		SetStatus(resellerledgerentry.StatusPending).
 		SetAvailableAt(time.Now().UTC().AddDate(0, 0, confirmDays)).
-		SetIdempotencyKey(fmt.Sprintf("order_profit:%d", in.OrderID)).
+		SetIdempotencyKey(key).
 		Save(ctx)
 	if ent.IsConstraintError(err) {
 		return nil // 幂等 ACK

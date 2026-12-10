@@ -2220,6 +2220,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"mysql": "datetime(3)"}},
 		{Name: "user_id", Type: field.TypeUint64},
 		{Name: "amount", Type: field.TypeInt64},
+		{Name: "base_currency", Type: field.TypeString, Size: 3, Default: "CNY"},
 		{Name: "gift_amount", Type: field.TypeInt64, Default: 0},
 		{Name: "gift_points", Type: field.TypeInt32, Default: 0},
 		{Name: "target", Type: field.TypeEnum, Enums: []string{"balance", "supply"}, Default: "balance"},
@@ -2242,7 +2243,7 @@ var (
 			{
 				Name:    "rechargeorder_status",
 				Unique:  false,
-				Columns: []*schema.Column{RechargeOrdersColumns[9]},
+				Columns: []*schema.Column{RechargeOrdersColumns[10]},
 			},
 		},
 	}
@@ -3647,7 +3648,7 @@ var (
 	// WalletAccountsColumns holds the columns for the "wallet_accounts" table.
 	WalletAccountsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUint64, Increment: true},
-		{Name: "user_id", Type: field.TypeUint64, Unique: true},
+		{Name: "user_id", Type: field.TypeUint64},
 		{Name: "currency", Type: field.TypeString, Size: 3, Default: "CNY"},
 		{Name: "available_remainder", Type: field.TypeInt64, Default: 0},
 		{Name: "available", Type: field.TypeInt64, Default: 0},
@@ -3660,6 +3661,13 @@ var (
 		Name:       "wallet_accounts",
 		Columns:    WalletAccountsColumns,
 		PrimaryKey: []*schema.Column{WalletAccountsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "walletaccount_user_id_currency",
+				Unique:  true,
+				Columns: []*schema.Column{WalletAccountsColumns[1], WalletAccountsColumns[2]},
+			},
+		},
 	}
 	// WalletTransactionsColumns holds the columns for the "wallet_transactions" table.
 	WalletTransactionsColumns = []*schema.Column{

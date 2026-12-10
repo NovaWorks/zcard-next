@@ -733,6 +733,7 @@ type CreateSupplyOrderRequest struct {
 	DownstreamOrderNo string                 `protobuf:"bytes,4,opt,name=downstream_order_no,json=downstreamOrderNo,proto3" json:"downstream_order_no,omitempty"` // 幂等键（必填）
 	CallbackUrl       string                 `protobuf:"bytes,5,opt,name=callback_url,json=callbackUrl,proto3" json:"callback_url,omitempty"`                     // 可选（交付完成回调）
 	TraceId           string                 `protobuf:"bytes,6,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	Currency          string                 `protobuf:"bytes,9,opt,name=currency,proto3" json:"currency,omitempty"` // expected settlement currency for a new debit
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -816,6 +817,13 @@ func (x *CreateSupplyOrderRequest) GetTraceId() string {
 	return ""
 }
 
+func (x *CreateSupplyOrderRequest) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
 type CreateSupplyOrderReply struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SupplyOrderId string                 `protobuf:"bytes,1,opt,name=supply_order_id,json=supplyOrderId,proto3" json:"supply_order_id,omitempty"`
@@ -824,6 +832,7 @@ type CreateSupplyOrderReply struct {
 	Fulfillment   *SupplyFulfillment     `protobuf:"bytes,4,opt,name=fulfillment,proto3" json:"fulfillment,omitempty"`
 	ErrorCode     string                 `protobuf:"bytes,5,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
 	ErrorMessage  string                 `protobuf:"bytes,6,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	Currency      string                 `protobuf:"bytes,9,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -896,6 +905,13 @@ func (x *CreateSupplyOrderReply) GetErrorCode() string {
 func (x *CreateSupplyOrderReply) GetErrorMessage() string {
 	if x != nil {
 		return x.ErrorMessage
+	}
+	return ""
+}
+
+func (x *CreateSupplyOrderReply) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -1503,7 +1519,7 @@ const file_supply_v1_supply_proto_rawDesc = "" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x14\n" +
 	"\x05price\x18\x03 \x01(\x03R\x05price\x12\x14\n" +
 	"\x05stock\x18\x04 \x01(\x05R\x05stock\x12\x1b\n" +
-	"\tis_active\x18\x05 \x01(\bR\bisActive\"\xfe\x01\n" +
+	"\tis_active\x18\x05 \x01(\bR\bisActive\"\x9a\x02\n" +
 	"\x18CreateSupplyOrderRequest\x12\"\n" +
 	"\rcard_quote_id\x18\x14 \x01(\tR\vcardQuoteId\x12\x1d\n" +
 	"\n" +
@@ -1512,7 +1528,8 @@ const file_supply_v1_supply_proto_rawDesc = "" +
 	"\bquantity\x18\x03 \x01(\x05R\bquantity\x12.\n" +
 	"\x13downstream_order_no\x18\x04 \x01(\tR\x11downstreamOrderNo\x12!\n" +
 	"\fcallback_url\x18\x05 \x01(\tR\vcallbackUrl\x12\x19\n" +
-	"\btrace_id\x18\x06 \x01(\tR\atraceId\"\xfe\x01\n" +
+	"\btrace_id\x18\x06 \x01(\tR\atraceId\x12\x1a\n" +
+	"\bcurrency\x18\t \x01(\tR\bcurrency\"\x9a\x02\n" +
 	"\x16CreateSupplyOrderReply\x12&\n" +
 	"\x0fsupply_order_id\x18\x01 \x01(\tR\rsupplyOrderId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x16\n" +
@@ -1520,7 +1537,8 @@ const file_supply_v1_supply_proto_rawDesc = "" +
 	"\vfulfillment\x18\x04 \x01(\v2&.zcard.api.supply.v1.SupplyFulfillmentR\vfulfillment\x12\x1d\n" +
 	"\n" +
 	"error_code\x18\x05 \x01(\tR\terrorCode\x12#\n" +
-	"\rerror_message\x18\x06 \x01(\tR\ferrorMessage\"A\n" +
+	"\rerror_message\x18\x06 \x01(\tR\ferrorMessage\x12\x1a\n" +
+	"\bcurrency\x18\t \x01(\tR\bcurrency\"A\n" +
 	"\x17ListSupplyOrdersRequest\x12\x14\n" +
 	"\x05start\x18\x01 \x01(\x03R\x05start\x12\x10\n" +
 	"\x03end\x18\x02 \x01(\x03R\x03end\"\xa0\x01\n" +

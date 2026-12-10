@@ -47,9 +47,9 @@
                 <p v-else-if="it.canceled_quantity" class="muted">{{ $t('已取消') }} {{ it.canceled_quantity }} {{ $t('件') }}</p>
                 <dl v-if="answers(it.form_answers_json).length" class="od-answers"><div v-for="(a,j) in answers(it.form_answers_json)" :key="j"><dt>{{$t(a.name)}}</dt><dd><a v-if="a.type==='url' && orderTargetLink(a.value)" class="od-answer-link" :href="orderTargetLink(a.value)" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">{{a.value}}</a><template v-else>{{a.value}}</template></dd></div></dl>
               </div>
-              <div class="od-item-price">{{ formatBaseExact(it.amount,it.unit_price_cents) }}</div>
+              <div class="od-item-price">{{ formatBaseExact(it.amount,it.unit_price_cents,order.currency) }}</div>
               <div class="od-item-qty"><template v-if="it.delivery_kind==='social_service'">{{ $t('按填写配置') }}</template><template v-else>{{ $t('购买 ×') }}{{ it.quantity }}</template></div>
-              <div class="od-item-sub">{{ formatBaseExact(Number(order.commerce_version)===1?it.paid_amount:it.amount,Number(order.commerce_version)===1?it.paid_cents || 0:it.amount_cents ?? it.unit_price_cents * it.quantity) }}</div>
+              <div class="od-item-sub">{{ formatBaseExact(Number(order.commerce_version)===1?it.paid_amount:it.amount,Number(order.commerce_version)===1?it.paid_cents || 0:it.amount_cents ?? it.unit_price_cents * it.quantity,order.currency) }}</div>
             </div>
           </div>
         </div>
@@ -60,10 +60,10 @@
             <div class="od-section-title">{{ $t('订单金额') }}</div>
             <div class="od-amount-row">
               <span>{{order.status === 'pending_payment' ? $t('订单应付') : ['canceled','expired'].includes(order.status) ? $t('订单金额') : $t('实付合计')}}</span>
-              <b class="od-amount">{{ formatBaseExact(order.paid_total_amount || order.total_amount,order.paid_total_cents || order.total_cents) }}</b>
-              <span v-if="Number(order.paid_fee_cents) > 0" class="muted">{{ $t('含手续费') }} {{ formatMoney(order.paid_fee_cents || 0) }}</span>
+              <b class="od-amount">{{ formatBaseExact(order.paid_total_amount || order.total_amount,order.paid_total_cents || order.total_cents,order.currency) }}</b>
+              <span v-if="Number(order.paid_fee_cents) > 0" class="muted">{{ $t('含手续费') }} {{ formatBaseExact(undefined,order.paid_fee_cents || 0,order.currency) }}</span>
             </div>
-            <p v-if="Number(order.refunded_cents) > 0 || Number(order.refunded_fee_cents) > 0" class="muted">{{ $t('已退款') }} {{ Number(order.refunded_fee_cents || 0)>0?formatMoney(Number(order.refunded_cents || 0) + Number(order.refunded_fee_cents || 0)):formatBaseExact(order.refunded_amount,order.refunded_cents || 0) }}{{ $t('（含已退手续费') }} {{formatMoney(order.refunded_fee_cents || 0)}}）</p>
+            <p v-if="Number(order.refunded_cents) > 0 || Number(order.refunded_fee_cents) > 0" class="muted">{{ $t('已退款') }} {{ Number(order.refunded_fee_cents || 0)>0?formatBaseExact(undefined,Number(order.refunded_cents || 0) + Number(order.refunded_fee_cents || 0),order.currency):formatBaseExact(order.refunded_amount,order.refunded_cents || 0,order.currency) }}{{ $t('（含已退手续费') }} {{formatBaseExact(undefined,order.refunded_fee_cents || 0,order.currency)}}）</p>
             <p class="muted">{{ $t('商品小计为下单优惠后的金额；手续费与整单优惠以订单金额为准。') }}</p>
           </div>
           <div v-if="!order.items.some(i=>['sms_activation','social_service'].includes(i.delivery_kind || '')) || order.status==='pending_payment'" class="card">
@@ -99,7 +99,7 @@ import { useRoute } from 'vue-router';
 import { getOrder, getOrderPassword, getOrderAccessToken, orderAccessLink, rememberOrderPassword, cancelMyOrder, type OrderDetail } from '@/api';
 import ShippingDetails from "@/components/ShippingDetails.vue";
 import OrderReview from '@/components/OrderReview.vue';
-import { getToken, formatMoney } from '@/api/client';
+import { getToken } from '@/api/client';
 
 const route = useRoute();
 const orderNo = String(route.params.orderNo || '');

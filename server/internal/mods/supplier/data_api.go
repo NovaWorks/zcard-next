@@ -176,6 +176,7 @@ func (s *SupplyAPIService) CreateOrder(ctx context.Context, req *supplyv1.Create
 	if err != nil {
 		return nil, errors.New("supplier.INVALID_PRODUCT_ID")
 	}
+	ctx = context.WithValue(ctx, nativePurchaseCurrencyKey{}, req.GetCurrency())
 	out, err := s.fulfillOrder(ctx, accountID, productID, req.GetQuantity(), req.GetDownstreamOrderNo(), req.GetCallbackUrl(), req.GetTraceId())
 	if err != nil {
 		return nil, err
@@ -186,6 +187,7 @@ func (s *SupplyAPIService) CreateOrder(ctx context.Context, req *supplyv1.Create
 	reply := &supplyv1.CreateSupplyOrderReply{
 		SupplyOrderId: strconv.FormatUint(out.order.ID, 10),
 		Status:        string(out.order.Status),
+		Currency:      nativeSupplyOrderCurrency(out.order),
 		Amount:        out.amount,
 	}
 	if out.delivered {
@@ -225,6 +227,8 @@ type fulfillOutcome struct {
 	errMsg    string
 }
 
+type nativePurchaseCurrencyKey struct{}
+
 // fulfillOrder 下单核心（协议无关）：幂等 → 供货价 → 扣款 → 锁卡 → 交付 →
 // 回调登记。items 快照带 card_ids（兼容层查单重建 payload 用）。
 func (s *SupplyAPIService) fulfillOrder(ctx context.Context, accountID, productID uint64, quantity int32, downstreamOrderNo, callbackURL, traceID string) (*fulfillOutcome, error) {
@@ -237,7 +241,7 @@ func (s *SupplyAPIService) fulfillOrder(ctx context.Context, accountID, productI
 	var out *fulfillOutcome
 	notify := false
 	rejected := errors.New("supplier: rollback rejected order")
-	err := data.Tx(ctx, s.repo.data, func(txctx context.Context) error {
+	err := data.CurrencyTx(ctx, s.repo.data, func(txctx context.Context) error {
 		account, err := s.repo.lockAccount(txctx, accountID)
 		if err != nil {
 			return err
@@ -287,6 +291,14 @@ func (s *SupplyAPIService) fulfillOrderTx(ctx context.Context, accountID, produc
 	}
 	if !errors.Is(err, ErrNotFound) {
 		return nil, false, err
+	}
+	active, err := data.BaseCurrency(ctx, s.repo.data)
+	if err != nil {
+		return nil, false, err
+	}
+	expected, _ := ctx.Value(nativePurchaseCurrencyKey{}).(string)
+	if (active == "USD" || expected == "USD") && active != expected {
+		return nil, false, kerrors.Conflict("supply.CURRENCY_CHANGED", "本次采购币种与结算账本不一致，请重新确认")
 	}
 	// 与商品删除共用商品行锁；等待删除提交后不能再按旧目录售出库存。
 	exists, err := s.repo.lockCatalogProduct(ctx, productID, true)
@@ -476,6 +488,7 @@ func (s *SupplyAPIService) orderReply(o *ent.SupplyOrder) *supplyv1.CreateSupply
 	return &supplyv1.CreateSupplyOrderReply{
 		SupplyOrderId: strconv.FormatUint(o.ID, 10),
 		Status:        string(o.Status),
+		Currency:      nativeSupplyOrderCurrency(o),
 		Amount:        o.Amount,
 	}
 }

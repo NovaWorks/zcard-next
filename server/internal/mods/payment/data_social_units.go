@@ -27,11 +27,11 @@ func (r *PaymentRepoImpl) refundSocialUnits(ctx context.Context, row *ent.Social
 	if e != nil {
 		return 0, e
 	}
-	if it.OrderID != o.ID || it.DeliveryKind != "social_service" || row.SubsiteID != o.SubsiteID || o.BaseCurrency != "CNY" || o.CommerceVersion != 0 || row.UserID != o.UserID || money.ResolveUnits(it.PaidUnits, it.PaidAmount) != money.ResolveUnits(row.RetailPaidUnits, row.RetailPaidAmount) {
+	if it.OrderID != o.ID || it.DeliveryKind != "social_service" || row.SubsiteID != o.SubsiteID || !money.SupplySettlementCurrency(o.BaseCurrency) || o.CommerceVersion != 0 || row.UserID != o.UserID || money.ResolveUnits(it.PaidUnits, it.PaidAmount) != money.ResolveUnits(row.RetailPaidUnits, row.RetailPaidAmount) {
 		return 0, refundInvalid("精确服务订单身份异常")
 	}
 	paid, e := c.Payment.Query().Where(payment.OrderID(o.ID), payment.StatusEQ(payment.StatusSuccess), payment.ReviewReason("")).Only(ctx)
-	if e != nil || money.ResolveUnits(paid.AmountUnits, paid.Amount)-money.UnitsFromCents(paid.Fee) != o.TotalUnits {
+	if e != nil || !paymentMatchesOrderCurrency(paid, o) || money.ResolveUnits(paid.AmountUnits, paid.Amount)-money.UnitsFromCents(paid.Fee) != o.TotalUnits {
 		return 0, refundInvalid("精确服务付款凭证异常")
 	}
 	target, e := data.SocialTaskRefundTargetUnits(row)
@@ -42,10 +42,16 @@ func (r *PaymentRepoImpl) refundSocialUnits(ctx context.Context, row *ent.Social
 	if e != nil {
 		return 0, e
 	}
-	if o.UserID == 0 {
+	if o.BaseCurrency == "USD" {
+		currency, err := r.paymentBaseCurrency(ctx, paid)
+		if err != nil || currency != o.BaseCurrency {
+			return 0, refundInvalid("精确服务付款币种不符")
+		}
+	}
+	if o.UserID == 0 || o.BaseCurrency == "USD" && paid.DriverSnapshot != "wallet" {
 		if row.RefundID == 0 && target > row.RetailRefundedUnits {
-			key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("social-guest-units:%s:%d", row.ID, target))))
-			receipt, err := c.RefundOrder.Create().SetOrderID(o.ID).SetAmount(money.CeilCents(target - row.RetailRefundedUnits)).SetAmountUnits(target - row.RetailRefundedUnits).SetChannel(refundorder.ChannelGateway).SetRequestKey(key).SetReason("游客服务精确退款已确认，请核对原支付渠道").SetStatus(refundorder.StatusCreated).Save(ctx)
+			key := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("social-gateway-units:%s:%d", row.ID, target))))
+			receipt, err := c.RefundOrder.Create().SetOrderID(o.ID).SetAmount(money.CeilCents(target - row.RetailRefundedUnits)).SetAmountUnits(target - row.RetailRefundedUnits).SetChannel(refundorder.ChannelGateway).SetRequestKey(key).SetReason("服务精确退款已确认，请核对原支付渠道").SetStatus(refundorder.StatusCreated).Save(ctx)
 			if err != nil {
 				return 0, err
 			}

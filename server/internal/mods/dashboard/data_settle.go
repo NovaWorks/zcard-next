@@ -58,8 +58,16 @@ func (r *DashboardRepoImpl) RunDailySettle(ctx context.Context, day time.Time) e
 
 // upsertDailyStat 使用唯一索引原子覆盖，允许日结与历史查询并发刷新。
 func (r *DashboardRepoImpl) upsertDailyStat(ctx context.Context, subsite uint64, date, metric string, value int64) error {
+	code, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return err
+	}
+	dimension := ""
+	if code != data.DefaultBaseCurrency {
+		dimension = "currency:" + code
+	}
 	return data.Client(ctx, r.data).DailyStat.Create().
-		SetSubsiteID(subsite).SetStatDate(date).SetMetric(metric).SetDimensionKey("").SetValue(value).
+		SetSubsiteID(subsite).SetStatDate(date).SetMetric(metric).SetDimensionKey(dimension).SetValue(value).
 		OnConflictColumns(dailystat.FieldSubsiteID, dailystat.FieldStatDate, dailystat.FieldMetric, dailystat.FieldDimensionKey).
 		Update(func(u *ent.DailyStatUpsert) { u.SetValue(value).UpdateUpdatedAt() }).Exec(ctx)
 }

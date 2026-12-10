@@ -76,6 +76,20 @@ func (_u *RechargeOrderUpdate) AddAmount(v int64) *RechargeOrderUpdate {
 	return _u
 }
 
+// SetBaseCurrency sets the "base_currency" field.
+func (_u *RechargeOrderUpdate) SetBaseCurrency(v string) *RechargeOrderUpdate {
+	_u.mutation.SetBaseCurrency(v)
+	return _u
+}
+
+// SetNillableBaseCurrency sets the "base_currency" field if the given value is not nil.
+func (_u *RechargeOrderUpdate) SetNillableBaseCurrency(v *string) *RechargeOrderUpdate {
+	if v != nil {
+		_u.SetBaseCurrency(*v)
+	}
+	return _u
+}
+
 // SetGiftAmount sets the "gift_amount" field.
 func (_u *RechargeOrderUpdate) SetGiftAmount(v int64) *RechargeOrderUpdate {
 	_u.mutation.ResetGiftAmount()
@@ -263,6 +277,11 @@ func (_u *RechargeOrderUpdate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *RechargeOrderUpdate) check() error {
+	if v, ok := _u.mutation.BaseCurrency(); ok {
+		if err := rechargeorder.BaseCurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "base_currency", err: fmt.Errorf(`ent: validator failed for field "RechargeOrder.base_currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Target(); ok {
 		if err := rechargeorder.TargetValidator(v); err != nil {
 			return &ValidationError{Name: "target", err: fmt.Errorf(`ent: validator failed for field "RechargeOrder.target": %w`, err)}
@@ -302,6 +321,9 @@ func (_u *RechargeOrderUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if value, ok := _u.mutation.AddedAmount(); ok {
 		_spec.AddField(rechargeorder.FieldAmount, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.BaseCurrency(); ok {
+		_spec.SetField(rechargeorder.FieldBaseCurrency, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.GiftAmount(); ok {
 		_spec.SetField(rechargeorder.FieldGiftAmount, field.TypeInt64, value)
@@ -410,6 +432,20 @@ func (_u *RechargeOrderUpdateOne) SetNillableAmount(v *int64) *RechargeOrderUpda
 // AddAmount adds value to the "amount" field.
 func (_u *RechargeOrderUpdateOne) AddAmount(v int64) *RechargeOrderUpdateOne {
 	_u.mutation.AddAmount(v)
+	return _u
+}
+
+// SetBaseCurrency sets the "base_currency" field.
+func (_u *RechargeOrderUpdateOne) SetBaseCurrency(v string) *RechargeOrderUpdateOne {
+	_u.mutation.SetBaseCurrency(v)
+	return _u
+}
+
+// SetNillableBaseCurrency sets the "base_currency" field if the given value is not nil.
+func (_u *RechargeOrderUpdateOne) SetNillableBaseCurrency(v *string) *RechargeOrderUpdateOne {
+	if v != nil {
+		_u.SetBaseCurrency(*v)
+	}
 	return _u
 }
 
@@ -613,6 +649,11 @@ func (_u *RechargeOrderUpdateOne) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *RechargeOrderUpdateOne) check() error {
+	if v, ok := _u.mutation.BaseCurrency(); ok {
+		if err := rechargeorder.BaseCurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "base_currency", err: fmt.Errorf(`ent: validator failed for field "RechargeOrder.base_currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Target(); ok {
 		if err := rechargeorder.TargetValidator(v); err != nil {
 			return &ValidationError{Name: "target", err: fmt.Errorf(`ent: validator failed for field "RechargeOrder.target": %w`, err)}
@@ -669,6 +710,9 @@ func (_u *RechargeOrderUpdateOne) sqlSave(ctx context.Context) (_node *RechargeO
 	}
 	if value, ok := _u.mutation.AddedAmount(); ok {
 		_spec.AddField(rechargeorder.FieldAmount, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.BaseCurrency(); ok {
+		_spec.SetField(rechargeorder.FieldBaseCurrency, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.GiftAmount(); ok {
 		_spec.SetField(rechargeorder.FieldGiftAmount, field.TypeInt64, value)

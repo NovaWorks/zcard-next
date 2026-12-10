@@ -156,6 +156,8 @@ func (g *Gateway) Submit(ctx context.Context, req supplyport.PurchaseRequest) (*
 		}
 
 		switch {
+		case errors.Is(err, supplyport.ErrCardPurchaseNotAccepted):
+			return nil, supplyport.ErrCardPurchaseNotAccepted
 		case errors.Is(err, adapter.ErrPurchaseFormInvalid):
 			return nil, supplyport.ErrUpstreamFormInvalid
 		case errors.Is(err, adapter.ErrProductDeleted):

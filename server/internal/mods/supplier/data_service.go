@@ -49,7 +49,7 @@ func (s *AdminSupplierService) CreateAccount(ctx context.Context, req *adminv1.C
 	if err != nil {
 		return nil, err
 	}
-	return toAccountPB(acc, req.GetApiSecret()), nil
+	return s.accountPB(ctx, acc, req.GetApiSecret())
 }
 
 // ListAccounts 列表（secret 零回显）。
@@ -61,7 +61,11 @@ func (s *AdminSupplierService) ListAccounts(ctx context.Context, req *adminv1.Li
 	}
 	reply := &adminv1.ListSupplierAccountsReply{Total: int64(total), Page: int32(page), PageSize: int32(size)}
 	for _, r := range rows {
-		reply.Accounts = append(reply.Accounts, toAccountPB(r, ""))
+		item, err := s.accountPB(ctx, r, "")
+		if err != nil {
+			return nil, err
+		}
+		reply.Accounts = append(reply.Accounts, item)
 	}
 	return reply, nil
 }
@@ -75,7 +79,7 @@ func (s *AdminSupplierService) ReviewAccount(ctx context.Context, req *adminv1.R
 	if err != nil {
 		return nil, err
 	}
-	return toAccountPB(acc, ""), nil
+	return s.accountPB(ctx, acc, "")
 }
 
 // ToggleAccount 启停。
@@ -84,7 +88,7 @@ func (s *AdminSupplierService) ToggleAccount(ctx context.Context, req *adminv1.T
 	if err != nil {
 		return nil, err
 	}
-	return toAccountPB(acc, ""), nil
+	return s.accountPB(ctx, acc, "")
 }
 
 // ResetSecret 重置密钥（明文返回一次）。
@@ -106,7 +110,7 @@ func (s *AdminSupplierService) SetNotifyURL(ctx context.Context, req *adminv1.Se
 		return nil, err
 	}
 	acc, _ := s.repo.GetAccount(ctx, req.GetId())
-	return toAccountPB(acc, ""), nil
+	return s.accountPB(ctx, acc, "")
 }
 
 // SetIPWhitelist 设置 IP 白名单（空 = 所有 IP 放行；接口鉴权层强制）。
@@ -119,7 +123,7 @@ func (s *AdminSupplierService) SetIPWhitelist(ctx context.Context, req *adminv1.
 		return nil, err
 	}
 	acc, _ := s.repo.GetAccount(ctx, req.GetId())
-	return toAccountPB(acc, ""), nil
+	return s.accountPB(ctx, acc, "")
 }
 
 // Recharge 充值（账本入账；reference 幂等由调用方保证）。
@@ -162,7 +166,7 @@ func (s *AdminSupplierService) ListLedger(ctx context.Context, req *adminv1.List
 	for _, r := range rows {
 		reply.Entries = append(reply.Entries, &adminv1.SupplierLedgerEntry{
 			Id: r.ID, AccountId: r.AccountID, SupplyOrderId: r.SupplyOrderID,
-			Type: r.Type, Amount: r.Amount, ExactAmount: money.FormatUnits(money.UnitsFromCents(r.Amount)), Reference: r.Reference, Remark: r.Remark,
+			Type: r.Type, Amount: r.Amount, Currency: r.Currency, ExactAmount: money.FormatUnits(money.UnitsFromCents(r.Amount)), Reference: r.Reference, Remark: r.Remark,
 			CreatedAt: r.CreatedAt.Unix(),
 		})
 	}
@@ -236,6 +240,16 @@ func (s *AdminSupplierService) ResendCallback(ctx context.Context, req *adminv1.
 	}
 	s.api.EnqueueCallback(ctx, cb.SupplyOrderID)
 	return &emptypb.Empty{}, nil
+}
+
+func (s *AdminSupplierService) accountPB(ctx context.Context, acc *ent.SupplierAccount, secret string) (*adminv1.SupplierAccountReply, error) {
+	balance, err := s.repo.currentBalance(ctx, acc)
+	if err != nil {
+		return nil, err
+	}
+	out := toAccountPB(acc, secret)
+	out.BalanceCache = balance
+	return out, nil
 }
 
 func toAccountPB(acc *ent.SupplierAccount, secretOnce string) *adminv1.SupplierAccountReply {

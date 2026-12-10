@@ -41,6 +41,7 @@ type PaymentRepoImpl struct {
 	data               *data.Data
 	Cipher             *crypto.Box // ZCARD_DATA_KEY
 	cardPurchaseCipher cardPurchaseCipher
+	upstreamStockGate  orderport.UpstreamStockGate
 	reg                *Registry // 渠道 adapter 注册表
 	// 回调管线依赖（wire 注入， 破环点）：
 	lifecycle orderport.OrderLifecycle    // 订单型回调 → 状态机推进 + order.paid 事件（同事务）
@@ -83,6 +84,11 @@ func (r *PaymentRepoImpl) computeCharge(ctx context.Context, driver string, cfg 
 	if err != nil {
 		return ChargeSnapshot{}, err
 	}
+	return r.computeChargeWithBase(ctx, driver, cfg, amount, base)
+}
+
+// The pricing snapshot and the gateway conversion must share the same base.
+func (r *PaymentRepoImpl) computeChargeWithBase(ctx context.Context, driver string, cfg json.RawMessage, amount money.Cents, base string) (ChargeSnapshot, error) {
 	target, err := chargeCurrency(driver, cfg, base)
 	if err != nil {
 		return ChargeSnapshot{}, err
@@ -160,6 +166,9 @@ func chargeCurrency(driver string, cfg json.RawMessage, base string) (string, er
 			return "", fmt.Errorf("payment.CURRENCY_UNSUPPORTED: %s 不支持基础货币 %s", driver, base)
 		}
 		target = "CNY"
+	}
+	if base == "USD" && (target != "USD" || driver == "epusdt") {
+		return "", fmt.Errorf("payment.CURRENCY_UNSUPPORTED: USD 账本须使用美元实收渠道")
 	}
 	return target, nil
 }
@@ -518,7 +527,7 @@ func (r *PaymentRepoImpl) CreatePayment(ctx context.Context, orderID uint64, cha
 		}
 	}
 	var result *ent.Payment
-	err := data.Tx(ctx, r.data, func(ctx context.Context) error {
+	err := data.CurrencyTx(ctx, r.data, func(ctx context.Context) error {
 		client := data.Client(ctx, r.data)
 		o, err := client.Order.Get(ctx, orderID)
 		if err != nil {
@@ -549,8 +558,8 @@ func (r *PaymentRepoImpl) CreatePayment(ctx context.Context, orderID uint64, cha
 		if socialErr != nil {
 			return socialErr
 		}
-		if hasSocial && o.BaseCurrency != "CNY" {
-			return fmt.Errorf("payment.SOCIAL_CURRENCY_UNSUPPORTED: 服务购买仅支持人民币基础币种")
+		if hasSocial && !money.SupplySettlementCurrency(o.BaseCurrency) {
+			return fmt.Errorf("payment.SOCIAL_CURRENCY_UNSUPPORTED: 服务购买仅支持 CNY 或 USD")
 		}
 		if hasSocial && ch.Driver == "wallet" && (o.UserID == 0 || ch.Fee != 0) {
 			return fmt.Errorf("payment.SOCIAL_WALLET_ONLY: 服务余额支付需登录，且通道须免手续费")
@@ -577,6 +586,9 @@ func (r *PaymentRepoImpl) CreatePayment(ctx context.Context, orderID uint64, cha
 		}
 		if err != nil {
 			return err
+		}
+		if price.BaseCurrency != orderBaseCurrency(o) {
+			return fmt.Errorf("payment.CURRENCY_MISMATCH: 订单支付币种已变更，请重新下单")
 		}
 		if err = checkQuote(ctx, pricingQuote(price, ch.Code, ch.ID, o.OrderNo, 0)); err != nil {
 			return err
@@ -610,6 +622,13 @@ func (r *PaymentRepoImpl) CreateRechargePayment(ctx context.Context, rechargeOrd
 	ro, err := client.RechargeOrder.Get(ctx, rechargeOrderID)
 	if err != nil {
 		return nil, fmt.Errorf("payment.RECHARGE_NOT_FOUND")
+	}
+	base, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
+	if ro.BaseCurrency != "" && ro.BaseCurrency != base {
+		return nil, fmt.Errorf("payment.CURRENCY_MISMATCH: 充值单币种已变更，请重新下单")
 	}
 	ch, err := resolveChannel(ctx, r.data, 0, channel)
 	if ent.IsNotFound(err) {
@@ -648,25 +667,33 @@ func (r *PaymentRepoImpl) CreateRechargePayment(ctx context.Context, rechargeOrd
 	if isNativeCryptoDriver(ch.Driver) {
 		return r.createBepusdtPayment(ctx, ch.ID, 0, ro.ID, method)
 	}
-	price, err := r.price(ctx, ch, ro.Amount, method)
-	if err != nil {
-		return nil, err
-	}
-	if err = checkQuote(ctx, pricingQuote(price, ch.Code, ch.ID, scene, 0)); err != nil {
-		return nil, err
-	}
-	ref, err := bepusdtNonce()
-	if err != nil {
-		return nil, err
-	}
-	p, err := client.Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).SetGatewayOrderRef("ZP" + ref[:30]).
-		SetChargedUnits(price.Charge.Units).SetChargedCurrency(price.Charge.Currency).SetChargedPrecision(price.Charge.Precision).SetExchangeRate(price.Charge.Rate).
-		SetRechargeOrderID(ro.ID).
-		SetSubsiteID(0).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).
-		SetChannel(channel).
-		SetAmount(price.Total).
-		SetStatus(payment.StatusPending).
-		Save(ctx)
+	var price paymentPricing
+	var p *ent.Payment
+	err = data.CurrencyTx(ctx, r.data, func(ctx context.Context) error {
+		price, err = r.price(ctx, ch, ro.Amount, method)
+		if err != nil {
+			return err
+		}
+		if price.BaseCurrency != base {
+			return fmt.Errorf("payment.CURRENCY_MISMATCH: 充值支付币种已变更，请重新下单")
+		}
+		if err = checkQuote(ctx, pricingQuote(price, ch.Code, ch.ID, scene, 0)); err != nil {
+			return err
+		}
+		ref, err := bepusdtNonce()
+		if err != nil {
+			return err
+		}
+		p, err = data.Client(ctx, r.data).Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).SetGatewayOrderRef("ZP" + ref[:30]).
+			SetChargedUnits(price.Charge.Units).SetChargedCurrency(price.Charge.Currency).SetChargedPrecision(price.Charge.Precision).SetExchangeRate(price.Charge.Rate).
+			SetRechargeOrderID(ro.ID).
+			SetSubsiteID(0).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).
+			SetChannel(channel).
+			SetAmount(price.Total).
+			SetStatus(payment.StatusPending).
+			Save(ctx)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -762,6 +789,16 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			return err
 		}
 
+		var rechargeBase string
+		if p.RechargeOrderID > 0 && p.Status != payment.StatusSuccess {
+			// A recharge callback must serialize with the CNY/USD cutover. A locking
+			// read also sees the committed currency on MySQL repeatable read.
+			rechargeBase, err = data.LockCurrencyConfiguration(txCtx, r.data)
+			if err != nil {
+				return err
+			}
+		}
+
 		// Native crypto gateways must bind the exact attempt even for duplicate callbacks.
 		if isNativeCryptoDriver(p.DriverSnapshot) {
 			p, err = r.lockBepusdtPayment(txCtx, p.ID)
@@ -835,6 +872,19 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			if err != nil {
 				return err
 			}
+			if !paymentMatchesOrderCurrency(p, o) {
+				reviewReason = "付款快照与原订单币种不一致，实收待核对"
+			} else if o.Status == order.StatusCanceled || o.Status == order.StatusExpired {
+				reviewReason = "已关闭的订单收到迟到付款，请按原实收核对退款"
+			} else if orderBaseCurrency(o) != "USD" && (o.InviteL1 != 0 || (o.SubsiteID != 0 && o.SubsiteProfit > 0)) {
+				base, err := data.BaseCurrency(txCtx, r.data)
+				if err != nil {
+					return err
+				}
+				if base == "USD" {
+					reviewReason = "历史订单包含佣金或分站利润，到账后须按原币对账"
+				}
+			}
 			if fact.OrderNo != "" && fact.OrderNo != o.OrderNo && fact.OrderNo != p.GatewayOrderRef {
 				return fmt.Errorf("payment.ORDER_MISMATCH")
 			}
@@ -887,7 +937,7 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			}
 		}
 		if p.RechargeOrderID > 0 {
-			return r.settleRecharge(txCtx, p, fact)
+			return r.settleRecharge(txCtx, p, rechargeBase)
 		}
 		if p.OrderID > 0 {
 			// 钱包直付等内部路径 fact 不带单号——按支付单回填（MarkPaid 判据）
@@ -916,7 +966,7 @@ func (r *PaymentRepoImpl) settleOrder(ctx context.Context, p *ent.Payment, fact 
 		}
 		if err := r.wallet.DebitInTx(ctx, walletport.Entry{
 			UserID: o.UserID, Direction: walletport.DirectionOut,
-			Type: "order_pay", Amount: money.Cents(p.Amount), AmountUnits: p.AmountUnits,
+			Type: "order_pay", Currency: orderBaseCurrency(o), Amount: money.Cents(p.Amount), AmountUnits: p.AmountUnits,
 			Reference: fmt.Sprintf("order_pay:%d", p.OrderID),
 			OrderID:   p.OrderID,
 		}); err != nil {
@@ -938,17 +988,10 @@ func (r *PaymentRepoImpl) settleOrder(ctx context.Context, p *ent.Payment, fact 
 
 // settleRecharge 充值型推进：充值单 success → 余额入账（幂等键 recharge:<paymentID>）
 // → outbox recharge.succeeded。金额与赠送全部取服务端落库值（铁律 16）。
-func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, fact CallbackFact) error {
-	base, err := data.BaseCurrency(ctx, r.data)
-	if err != nil {
-		return err
-	}
+func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, base string) error {
 	paymentCurrency, err := r.paymentBaseCurrency(ctx, p)
 	if err != nil {
 		return err
-	}
-	if paymentCurrency != base {
-		return fmt.Errorf("payment.CURRENCY_MISMATCH: 充值单币种与基础货币不一致，需要迁移")
 	}
 	client := data.Client(ctx, r.data)
 	var ro *ent.RechargeOrder
@@ -963,6 +1006,28 @@ func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, fa
 	}
 	if err != nil {
 		return err
+	}
+	if paymentCurrency != base || (ro.BaseCurrency != "" && ro.BaseCurrency != paymentCurrency && (ro.BaseCurrency == "USD" || paymentCurrency == "USD")) {
+		if !money.SupplySettlementCurrency(paymentCurrency) || !money.SupplySettlementCurrency(base) {
+			return fmt.Errorf("payment.CURRENCY_MISMATCH: 充值单币种与基础货币不一致，需要迁移")
+		}
+		if err := client.Payment.UpdateOneID(p.ID).SetReviewReason(port.RechargeCurrencyHoldReason).Exec(ctx); err != nil {
+			return err
+		}
+		// Link an authenticated late receipt for reconciliation without scheduling
+		// a wallet credit or applying bonuses. Preserve any earlier winning payment.
+		if ro.Status != rechargeorder.StatusPending || (ro.BaseCurrency != "" && ro.BaseCurrency != paymentCurrency) {
+			return nil
+		}
+		n, err := client.RechargeOrder.Update().Where(rechargeorder.ID(ro.ID), rechargeorder.StatusEQ(rechargeorder.StatusPending)).
+			SetStatus(rechargeorder.StatusSuccess).SetPaymentID(p.ID).SetPaidAt(time.Now().UTC()).Save(ctx)
+		if err != nil || n != 1 {
+			return err
+		}
+		if hold, ok := r.supplier.(port.SupplierRechargeHoldRecorder); ok && ro.Target == rechargeorder.TargetSupply && ro.SupplierAccountID > 0 {
+			return hold.RecordRechargeHold(ctx, ro.SupplierAccountID, ro.Amount, paymentCurrency, fmt.Sprintf("recharge:%d", p.ID))
+		}
+		return nil
 	}
 	reviewOrReject := func() error {
 		if isNativeCryptoDriver(p.DriverSnapshot) {
@@ -1001,7 +1066,7 @@ func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, fa
 	} else if total > 0 && r.wallet != nil {
 		if err := r.wallet.CreditInTx(ctx, walletport.Entry{
 			UserID: ro.UserID, Direction: walletport.DirectionIn,
-			Type: "recharge", Amount: money.Cents(total),
+			Type: "recharge", Currency: paymentCurrency, Amount: money.Cents(total),
 			Reference: fmt.Sprintf("recharge:%d", p.ID),
 			OrderID:   0,
 			Remark:    fmt.Sprintf("充值到账（本金 %d 分 + 赠送 %d 分）", ro.Amount, ro.GiftAmount),
@@ -1080,7 +1145,7 @@ func (r *PaymentRepoImpl) ListRefunds(ctx context.Context, status string, filter
 	if before > 0 {
 		q.Where(refundorder.IDLT(before))
 	}
-	return q.All(ctx)
+	return q.WithOrder().All(ctx)
 }
 
 // ── DTO 转换 ────────────────────────────────────────────────
@@ -1126,10 +1191,10 @@ func ToPaymentPB(p *ent.Payment, orderNo string) *adminv1.Payment {
 }
 
 // ToRefundPB 转退款单协议。
-func ToRefundPB(rf *ent.RefundOrder, orderNo string) *adminv1.RefundOrder {
+func ToRefundPB(rf *ent.RefundOrder, o *ent.Order) *adminv1.RefundOrder {
 	allocations, _ := json.Marshal(rf.ItemAllocations)
 	return &adminv1.RefundOrder{
-		Id: rf.ID, OrderId: rf.OrderID, OrderNo: orderNo,
+		Id: rf.ID, OrderId: rf.OrderID, OrderNo: o.OrderNo, Currency: orderBaseCurrency(o),
 		AmountCents: rf.Amount, Amount: money.FormatUnits(money.ResolveUnits(rf.AmountUnits, rf.Amount)), FeeCents: rf.FeeAmount, Channel: string(rf.Channel),
 		Status: string(rf.Status), Reason: rf.Reason,
 		UpstreamRefundId: rf.UpstreamRefundID, CreatedAt: rf.CreatedAt.Unix(), ShippingCents: rf.ShippingAmount, ItemAllocationsJson: string(allocations), OperatorId: rf.OperatorID,

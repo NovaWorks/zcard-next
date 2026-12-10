@@ -35,7 +35,7 @@ import {
 import ManualDeliverDialog from "./components/manual-deliver-dialog.vue";
 import PluginSlot from "@/components/plugin/plugin-slot.vue";
 import PendingDeliverTab from "./components/pending-deliver-tab.vue";
-import { currencyUnit, formatMoney, formatSignedMoney } from "@/utils/money";
+import { formatMoney, formatSignedMoney } from "@/utils/money";
 
 defineOptions({ name: "OrderManagement" });
 const route = useRoute();
@@ -301,7 +301,7 @@ const columns: DataTableColumns<any> = [
     title: "总额",
     key: "total_cents",
     width: 100,
-    render: (row) => formatExactMoney(row.total_amount,row.total_cents),
+    render: (row) => formatExactMoney(row.total_amount,row.total_cents,row.currency),
   },
   {
     title: "联系方式",
@@ -391,8 +391,8 @@ const itemColumns: DataTableColumns<any> = [
     width: 90,
     render: (row) => formatMoney(row.unit_price_cents),
   },
-  { title: "小计", key: "amount_cents", width: 90, render: (row) => formatExactMoney(row.amount,row.amount_cents) },
-  { title: "成本", key: "cost_cents", width: 90, render: (row) => formatExactMoney(row.cost_amount,row.cost_cents) },
+  { title: "小计", key: "amount_cents", width: 90, render: (row) => formatExactMoney(row.amount,row.amount_cents,detail.value?.currency) },
+  { title: "成本", key: "cost_cents", width: 90, render: (row) => formatExactMoney(row.cost_amount,row.cost_cents,detail.value?.currency) },
   {
     title: "来源",
     key: "is_self",
@@ -784,7 +784,7 @@ onMounted(async () => {
           <NDescriptionsItem label="订单号">{{ detail.order_no }}</NDescriptionsItem>
           <NDescriptionsItem label="状态">{{ statusText(detail.status) }}</NDescriptionsItem>
           <NDescriptionsItem label="已退本金">{{
-            formatExactMoney(detail.refunded_amount,detail.refunded_cents || 0)
+            formatExactMoney(detail.refunded_amount,detail.refunded_cents || 0,detail.currency)
           }}</NDescriptionsItem>
           <NDescriptionsItem label="支付手续费">{{
             formatMoney(detail.paid_fee_cents || 0)
@@ -792,8 +792,8 @@ onMounted(async () => {
           <NDescriptionsItem label="已退手续费">{{
             formatMoney(detail.refunded_fee_cents || 0)
           }}</NDescriptionsItem>
-          <NDescriptionsItem label="总额">{{ formatExactMoney(detail.total_amount,detail.total_cents) }}</NDescriptionsItem>
-          <NDescriptionsItem label="成本">{{ formatExactMoney(detail.cost_amount,detail.cost_cents) }}</NDescriptionsItem>
+          <NDescriptionsItem label="总额">{{ formatExactMoney(detail.total_amount,detail.total_cents,detail.currency) }}</NDescriptionsItem>
+          <NDescriptionsItem label="成本">{{ formatExactMoney(detail.cost_amount,detail.cost_cents,detail.currency) }}</NDescriptionsItem>
           <NDescriptionsItem label="联系方式">{{
             detail.contact || detail.guest_contact || "-"
           }}</NDescriptionsItem>
@@ -1044,7 +1044,7 @@ onMounted(async () => {
         <p class="mb-12px text-13px">
           退款将进入下单会员余额；关联佣金或分站利润的订单须全额退款。
         </p>
-        <NFormItem :label="`退本金(${currencyUnit()})`" required>
+        <NFormItem :label="`退本金(${detail?.currency || 'CNY'})`" required>
           <NInputNumber
             v-model:value="refundForm.amount_yuan"
             :min="0"
@@ -1068,6 +1068,7 @@ onMounted(async () => {
               Math.round(
                 (Number(refundForm.amount_yuan || 0) + Number(refundForm.fee_yuan || 0)) * 100,
               ),
+              detail?.currency || 'CNY',
             )
           }}。手续费单独退还，部分退款可调整或填 0。
         </p>

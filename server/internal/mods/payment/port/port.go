@@ -67,6 +67,14 @@ type SupplierRecharger interface {
 	Recharge(ctx context.Context, accountID uint64, amount int64, reference, remark string) error
 }
 
+// SupplierRechargeHoldRecorder records principal in the original currency
+// without affecting either spendable balance.
+type SupplierRechargeHoldRecorder interface {
+	RecordRechargeHold(ctx context.Context, accountID uint64, amount int64, currency, reference string) error
+}
+
+const RechargeCurrencyHoldReason = "充值实收币种待核对，请按原支付记录处理，未入可用余额"
+
 // CallbackFact 回调事实（VerifyCallback/ParseWebhook 的统一产出，四重校验的输入）。
 type CallbackFact struct {
 	GatewayOrderRef string

@@ -79032,6 +79032,7 @@ type RechargeOrderMutation struct {
 	adduser_id             *int64
 	amount                 *int64
 	addamount              *int64
+	base_currency          *string
 	gift_amount            *int64
 	addgift_amount         *int64
 	gift_points            *int32
@@ -79335,6 +79336,42 @@ func (m *RechargeOrderMutation) AddedAmount() (r int64, exists bool) {
 func (m *RechargeOrderMutation) ResetAmount() {
 	m.amount = nil
 	m.addamount = nil
+}
+
+// SetBaseCurrency sets the "base_currency" field.
+func (m *RechargeOrderMutation) SetBaseCurrency(s string) {
+	m.base_currency = &s
+}
+
+// BaseCurrency returns the value of the "base_currency" field in the mutation.
+func (m *RechargeOrderMutation) BaseCurrency() (r string, exists bool) {
+	v := m.base_currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldBaseCurrency returns the old "base_currency" field's value of the RechargeOrder entity.
+// If the RechargeOrder object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RechargeOrderMutation) OldBaseCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldBaseCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldBaseCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldBaseCurrency: %w", err)
+	}
+	return oldValue.BaseCurrency, nil
+}
+
+// ResetBaseCurrency resets all changes to the "base_currency" field.
+func (m *RechargeOrderMutation) ResetBaseCurrency() {
+	m.base_currency = nil
 }
 
 // SetGiftAmount sets the "gift_amount" field.
@@ -79744,7 +79781,7 @@ func (m *RechargeOrderMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RechargeOrderMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.created_at != nil {
 		fields = append(fields, rechargeorder.FieldCreatedAt)
 	}
@@ -79756,6 +79793,9 @@ func (m *RechargeOrderMutation) Fields() []string {
 	}
 	if m.amount != nil {
 		fields = append(fields, rechargeorder.FieldAmount)
+	}
+	if m.base_currency != nil {
+		fields = append(fields, rechargeorder.FieldBaseCurrency)
 	}
 	if m.gift_amount != nil {
 		fields = append(fields, rechargeorder.FieldGiftAmount)
@@ -79794,6 +79834,8 @@ func (m *RechargeOrderMutation) Field(name string) (ent.Value, bool) {
 		return m.UserID()
 	case rechargeorder.FieldAmount:
 		return m.Amount()
+	case rechargeorder.FieldBaseCurrency:
+		return m.BaseCurrency()
 	case rechargeorder.FieldGiftAmount:
 		return m.GiftAmount()
 	case rechargeorder.FieldGiftPoints:
@@ -79825,6 +79867,8 @@ func (m *RechargeOrderMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldUserID(ctx)
 	case rechargeorder.FieldAmount:
 		return m.OldAmount(ctx)
+	case rechargeorder.FieldBaseCurrency:
+		return m.OldBaseCurrency(ctx)
 	case rechargeorder.FieldGiftAmount:
 		return m.OldGiftAmount(ctx)
 	case rechargeorder.FieldGiftPoints:
@@ -79875,6 +79919,13 @@ func (m *RechargeOrderMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAmount(v)
+		return nil
+	case rechargeorder.FieldBaseCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetBaseCurrency(v)
 		return nil
 	case rechargeorder.FieldGiftAmount:
 		v, ok := value.(int64)
@@ -80081,6 +80132,9 @@ func (m *RechargeOrderMutation) ResetField(name string) error {
 		return nil
 	case rechargeorder.FieldAmount:
 		m.ResetAmount()
+		return nil
+	case rechargeorder.FieldBaseCurrency:
+		m.ResetBaseCurrency()
 		return nil
 	case rechargeorder.FieldGiftAmount:
 		m.ResetGiftAmount()

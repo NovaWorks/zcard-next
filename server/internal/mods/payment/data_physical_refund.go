@@ -107,6 +107,9 @@ func (r *PaymentRepoImpl) RefundPhysical(ctx context.Context, oid, actor uint64,
 		}
 		var fee int64
 		if paid != nil {
+			if !paymentMatchesOrderCurrency(paid, o) {
+				return refundInvalid("付款记录与原订单币种不一致，请先核对")
+			}
 			fee = paid.Fee
 		}
 		if req.FeeCents > fee-feeRefunded || (req.FeeCents > 0 && req.ExpectedRefundedFeeCents == nil) || (req.ExpectedRefundedFeeCents != nil && req.GetExpectedRefundedFeeCents() != feeRefunded) {

@@ -142,7 +142,8 @@ export function formatBaseMoney(cents: number, minPrecision = 0): string {
   return meta.position === 'suffix' ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
 }
 
-export function formatBaseExact(value: string | undefined, cents = 0): string {
+export function formatBaseExact(value: string | undefined, cents = 0, currency?: string): string {
+  if (currency && currency !== getBaseCurrency().code) return `${currency} ${exactDecimal(value) ?? formatCents(cents, 2)}`;
   const amount = exactDecimal(value); if (amount === undefined) return formatBaseMoney(cents);
   const meta = getBaseCurrency(); return meta.position === "suffix" ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
 }

@@ -154,7 +154,7 @@ func (s *StoreOrderService) GetOrder(ctx context.Context, req *storefrontv1.GetO
 			}
 		}
 	}
-	reply := &storefrontv1.GetOrderReply{
+	reply := &storefrontv1.GetOrderReply{Currency: historicalOrderCurrency(o),
 		ShippingStatus: o.ShippingStatus, ShippingCents: o.ShippingAmount, ShippingAddress: o.ShippingAddress, CommerceVersion: o.CommerceVersion,
 		OrderNo: o.OrderNo, Status: string(o.Status), TotalCents: o.TotalAmount, TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)),
 		CreatedAt: o.CreatedAt.Unix(),
@@ -242,7 +242,7 @@ func (s *StoreOrderService) ListMyOrders(ctx context.Context, req *storefrontv1.
 	}
 	reply := &storefrontv1.ListMyOrdersReply{Total: total}
 	for _, o := range rows {
-		item := &storefrontv1.MyOrderItem{TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)), ShippingStatus: o.ShippingStatus,
+		item := &storefrontv1.MyOrderItem{Currency: historicalOrderCurrency(o), TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)), ShippingStatus: o.ShippingStatus,
 			OrderNo: o.OrderNo, Status: string(o.Status), TotalCents: o.TotalAmount,
 		}
 		names := []string{}
@@ -317,7 +317,7 @@ func (s *StoreOrderService) ListGuestOrders(ctx context.Context, req *storefront
 	}
 	reply := &storefrontv1.ListGuestOrdersReply{}
 	for _, o := range rows {
-		item := &storefrontv1.GuestOrderItem{TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)),
+		item := &storefrontv1.GuestOrderItem{Currency: historicalOrderCurrency(o), TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)),
 			OrderNo: o.OrderNo, Status: string(o.Status), TotalCents: o.TotalAmount,
 			CreatedAt: o.CreatedAt.Unix(), ExpiresAt: o.ExpiredAt.Unix(),
 		}
@@ -545,7 +545,7 @@ func (s *AdminOrderService) CancelOrder(ctx context.Context, req *adminv1.Cancel
 
 func toAdminOrderPB(o *ent.Order, items []*ent.OrderItem, lines []*ent.OrderAmountLine, events []*ent.OrderStatusEvent,
 	products map[uint64]*ent.Product, connections map[uint64]*ent.SupplyConnection) *adminv1.AdminOrder {
-	out := &adminv1.AdminOrder{ShippingStatus: o.ShippingStatus, ShippingCents: o.ShippingAmount, ShippingAddress: o.ShippingAddress, CommerceVersion: o.CommerceVersion,
+	out := &adminv1.AdminOrder{Currency: historicalOrderCurrency(o), ShippingStatus: o.ShippingStatus, ShippingCents: o.ShippingAmount, ShippingAddress: o.ShippingAddress, CommerceVersion: o.CommerceVersion,
 		Id: o.ID, OrderNo: o.OrderNo, Status: string(o.Status),
 		TotalCents: o.TotalAmount, CostCents: o.Cost, TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)), CostAmount: money.FormatUnits(money.ResolveUnits(o.CostUnits, o.Cost)),
 		UserId: o.UserID, GuestContact: o.GuestContact, Contact: o.Contact,
@@ -690,4 +690,11 @@ func orderClientIP(ctx context.Context) string {
 		return r.RemoteAddr
 	}
 	return ""
+}
+
+func historicalOrderCurrency(o *ent.Order) string {
+	if o.BaseCurrency == "" {
+		return data.DefaultBaseCurrency
+	}
+	return o.BaseCurrency
 }

@@ -3,6 +3,7 @@ package order
 import (
 	"context"
 	"encoding/json"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"strconv"
 	"strings"
 
@@ -33,8 +34,8 @@ func (s *StoreSocialProductService) Page(ctx context.Context, req *storefrontv1.
 	if e != nil {
 		return nil, e
 	}
-	if currency != "CNY" {
-		return nil, errors.BadRequest("social.CURRENCY_UNSUPPORTED", "服务购买仅支持人民币基础币种")
+	if !money.SupplySettlementCurrency(currency) {
+		return nil, errors.BadRequest("social.CURRENCY_UNSUPPORTED", "服务购买仅支持 CNY 或 USD")
 	}
 	c := data.Client(ctx, s.uc.Data)
 	conn, cfg, err := data.FindSocialPage(ctx, c, req.Slug)
@@ -45,6 +46,9 @@ func (s *StoreSocialProductService) Page(ctx context.Context, req *storefrontv1.
 		return nil, errors.NotFound("social.PAGE_NOT_FOUND", "服务页面不存在")
 	}
 	if cfg.Kind == "sms" {
+		if currency != "CNY" {
+			return nil, errors.BadRequest("sms.CURRENCY_UNSUPPORTED", "短信购买仅支持 CNY")
+		}
 		return s.smsPage(ctx, conn, cfg)
 	}
 	if !supplyport.SupportsSocialRetail(conn.Driver, conn.ExchangeRate) {
@@ -162,7 +166,7 @@ func (s *StoreSocialProductService) Page(ctx context.Context, req *storefrontv1.
 		if billing, ok := schema["billing"].(map[string]any); ok {
 			delete(billing, "rate")
 			billing["mode"] = "quoted_total"
-			billing["currency"] = "CNY"
+			billing["currency"] = currency
 		}
 		delete(schema, "display_price")
 		if price, ok := display[p.ID]; ok {

@@ -82,6 +82,7 @@ message Tx {
   // Authoritative decimal major units; legacy *_cents remain cent projections.
   string amount = 10;
   string balance_after = 11;
+  string currency = 12;
 }
 
 message CreateRechargeRequest {

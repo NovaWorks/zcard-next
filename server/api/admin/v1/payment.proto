@@ -217,6 +217,7 @@ message Payment {
   string driver_snapshot = 14;
   bool capture_supported = 15;
   bool can_close_unpaid = 16;
+  string currency = 17;
 }
 
 message CreateRefundRequest {
@@ -259,4 +260,5 @@ message RefundOrder {
   string item_allocations_json = 12;
   uint64 operator_id = 13;
   string amount = 14;
+  string currency = 15; // original order accounting currency
 }

@@ -7,7 +7,7 @@ export interface SocialField {
 export interface SocialSchema {
  version:number;revision:string;profile:string;fields:SocialField[];
  quantity:{mode:'explicit'|'derived_lines'|'absent'|'range_per_event';field?:string;lines_field?:string;line_policy?:'all'|'nonempty';min?:number;max?:number;step?:number;step_base?:number;min_field?:string;max_field?:string};
- billing:{mode:string;currency:string;verified:boolean};cancel:boolean;refill:boolean;purchasable:boolean;unavailable_reason?:string;
+ billing:{mode:string;currency:string;verified:boolean;runs_multiplier_verified?:boolean};cancel:boolean;refill:boolean;purchasable:boolean;unavailable_reason?:string;
 }
 export interface SocialQuote {quote_id:string;amount_cents:number;calculated_amount?:string;payable_amount?:string;currency:string;expires_at:number;quantity?:number}
 export interface SocialOrder {
@@ -16,7 +16,19 @@ export interface SocialOrder {
  operation_status?:string;operation_action?:string;operation_request_id?:string;
 }
 const productPath=(id:number|string,pageSlug?:string)=>`${pageSlug?'/social-pages/'+encodeURIComponent(pageSlug):''}/products/${encodeURIComponent(String(id))}/social`;
-export const socialSchema=(id:number|string,pageSlug?:string)=>api.get<SocialSchema>(productPath(id,pageSlug)+'/schema');
+export async function socialSchema(id:number|string,pageSlug?:string) {
+ const result = await api.get<SocialSchema>(productPath(id,pageSlug)+'/schema');
+ const schema = result.data;
+ if (!schema || schema.billing?.runs_multiplier_verified || !Array.isArray(schema.fields)) return result;
+ const scheduled = (field:SocialField) => field.key === 'runs' || field.key === 'interval';
+ const requiresSchedule = schema.fields.some(field => scheduled(field) && field.required);
+ return { ...result, data: {
+   ...schema,
+   fields: schema.fields.filter(field => !scheduled(field)),
+   purchasable: schema.purchasable && !requiresSchedule,
+   unavailable_reason: requiresSchedule ? '分批投放计费尚未确认' : schema.unavailable_reason,
+ } };
+}
 export const socialQuote=(id:number|string,schema_revision:string,parameters:Record<string,string>,pageSlug?:string)=>api.post<SocialQuote>(productPath(id,pageSlug)+'/quotes',{schema_revision,parameters,settlement_precision:5});
 export async function buySocial(id:number|string,quote_id:string,request_id:string,pageSlug?:string,extra?:{quote_ids?:string[];guest_contact?:string;captcha_id?:string;captcha_code?:string}) {
  const result = await api.post<{order_no:string;total_cents:number;total_amount?:string;order_access_token?:string}>(productPath(id,pageSlug)+'/orders',{quote_id,request_id,...extra});

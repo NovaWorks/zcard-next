@@ -11,6 +11,7 @@ export interface WalletBalance {
 }
 
 export interface WalletTransaction {
+  currency?: string;
  amount?:string;balance_before?:string;balance_after?:string;
   display_reference?: string;
   id: number;

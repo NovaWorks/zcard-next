@@ -206,7 +206,7 @@ func TestPhysicalRefundHistoryIsScopedAndDetailed(t *testing.T) {
 	if e != nil || len(rows) != 1 || rows[0].ID != rf.ID {
 		t.Fatalf("history scope %v %v", rows, e)
 	}
-	pb := ToRefundPB(rows[0], own.OrderNo)
+	pb := ToRefundPB(rows[0], own)
 	if pb.ShippingCents != 100 || pb.ItemAllocationsJson == "" || pb.OperatorId != 7 || pb.CreatedAt <= 0 {
 		t.Fatalf("missing refund details: %+v", pb)
 	}

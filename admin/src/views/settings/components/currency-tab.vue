@@ -3,7 +3,7 @@
 import { onMounted, ref, h, computed, watch } from "vue";
 import { NAlert, NButton, NDataTable, NInput, NInputNumber, NModal, NForm, NFormItem, NPopconfirm, NRadio, NRadioGroup, NSpin, NTag } from "naive-ui";
 import type { DataTableColumns } from "naive-ui";
-import { listCurrencies, createCurrency, updateCurrency, deleteCurrency, fetchSettings, updateSetting, previewBaseCurrencyChange } from "@/service/api";
+import { listCurrencies, createCurrency, updateCurrency, deleteCurrency, fetchSettings, updateSetting, previewBaseCurrencyChange, getCurrencyReferenceRate } from "@/service/api";
 import type { BaseCurrencyChangePreview } from "@/service/api";
 import { checkAuth } from "@/directives";
 import { currencyUnit, getCurrency, initCurrency } from "@/utils/money";
@@ -60,6 +60,24 @@ const moneyPreview = computed(() => {
   const num = formatCents(1000, form.value.precision ?? 2);
   return form.value.position === "suffix" ? `${num}${sym}` : `${sym}${num}`;
 });
+
+const fetchingRate = ref(false);
+const referenceRate = ref<{ base: string; quote: string; rate: string; date: string }>();
+const matchingReferenceRate = computed(() => {
+  const rate = referenceRate.value;
+  return rate?.base === baseCurrency.value && rate.quote === form.value.code ? rate : undefined;
+});
+
+async function lookupRate() {
+  fetchingRate.value = true;
+  referenceRate.value = undefined;
+  try {
+    const { data, error } = await getCurrencyReferenceRate(baseCurrency.value, form.value.code);
+    if (!error && data) referenceRate.value = data;
+  } finally {
+    fetchingRate.value = false;
+  }
+}
 
 const canWrite = () => checkAuth("settings:currency_write");
 
@@ -129,12 +147,14 @@ async function setDefaultCurrency() {
 }
 
 function openCreate() {
+  referenceRate.value = undefined;
   editing.value = null;
   form.value = { code: "", symbol: "", position: "prefix", precision: 2, rate_json: "1" };
   showModal.value = true;
 }
 
 function openEdit(row: any) {
+  referenceRate.value = undefined;
   editing.value = row.code;
   form.value = {
     code: row.code,
@@ -350,6 +370,13 @@ onMounted(() => {
         <NFormItem label="汇率" required>
           <NInput v-model:value="form.rate_json" :disabled="isBaseCurrency" :placeholder="isBaseCurrency ? '基础货币，固定为 1' : '如 0.14（1 基础货币 = 0.14 本币）'" />
         </NFormItem>
+        <div v-if="!isBaseCurrency && baseCurrency && form.code.length === 3" class="mb-8px flex flex-wrap items-center gap-8px">
+          <NButton size="small" :loading="fetchingRate" @click="lookupRate">查询参考汇率</NButton>
+          <template v-if="matchingReferenceRate">
+            <span>Frankfurter {{ matchingReferenceRate.date }} · {{ matchingReferenceRate.rate }}</span>
+            <NButton size="small" @click="form.rate_json = matchingReferenceRate.rate">填入表单</NButton>
+          </template>
+        </div>
         <!-- 提示区：上下两行（展示效果 / 汇率说明），避免左右两块基线错乱 -->
         <div class="mb-4px rounded-4px bg-gray-50 px-10px py-8px text-12px text-gray-500 dark:bg-gray-800 dark:text-gray-400">
           <div class="flex items-center gap-8px">

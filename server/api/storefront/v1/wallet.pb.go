@@ -234,6 +234,7 @@ type Tx struct {
 	// Authoritative decimal major units; legacy *_cents remain cent projections.
 	Amount        string `protobuf:"bytes,10,opt,name=amount,proto3" json:"amount,omitempty"`
 	BalanceAfter  string `protobuf:"bytes,11,opt,name=balance_after,json=balanceAfter,proto3" json:"balance_after,omitempty"`
+	Currency      string `protobuf:"bytes,12,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -341,6 +342,13 @@ func (x *Tx) GetAmount() string {
 func (x *Tx) GetBalanceAfter() string {
 	if x != nil {
 		return x.BalanceAfter
+	}
+	return ""
+}
+
+func (x *Tx) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -979,7 +987,7 @@ const file_storefront_v1_wallet_proto_rawDesc = "" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"d\n" +
 	"\vListTxReply\x12?\n" +
 	"\ftransactions\x18\x01 \x03(\v2\x1b.zcard.api.storefront.v1.TxR\ftransactions\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\"\xd8\x02\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\xf4\x02\n" +
 	"\x02Tx\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x1c\n" +
 	"\tdirection\x18\x02 \x01(\tR\tdirection\x12\x12\n" +
@@ -993,7 +1001,8 @@ const file_storefront_v1_wallet_proto_rawDesc = "" +
 	"\x11display_reference\x18\t \x01(\tR\x10displayReference\x12\x16\n" +
 	"\x06amount\x18\n" +
 	" \x01(\tR\x06amount\x12#\n" +
-	"\rbalance_after\x18\v \x01(\tR\fbalanceAfter\"\xa3\x01\n" +
+	"\rbalance_after\x18\v \x01(\tR\fbalanceAfter\x12\x1a\n" +
+	"\bcurrency\x18\f \x01(\tR\bcurrency\"\xa3\x01\n" +
 	"\x15CreateRechargeRequest\x12&\n" +
 	"\famount_cents\x18\x01 \x01(\x03B\x03\xe0A\x02R\vamountCents\x12\x1d\n" +
 	"\achannel\x18\x02 \x01(\tB\x03\xe0A\x02R\achannel\x12\x1b\n" +

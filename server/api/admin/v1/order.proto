@@ -92,6 +92,7 @@ message AdminOrder {
   string cost_amount = 46;
   string paid_total_amount = 47;
   string refunded_amount = 48;
+  string currency = 49;
 }
 
 message AdminOrderItem {

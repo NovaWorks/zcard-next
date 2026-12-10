@@ -56,6 +56,10 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 	}
 	cached, unknown := false, false
 	err = data.Tx(ctx, r.data, func(txCtx context.Context) error {
+		currency, err := data.LockCurrencyConfiguration(txCtx, r.data)
+		if err != nil {
+			return err
+		}
 		c := data.Client(txCtx, r.data)
 		ch, err := c.PaymentChannel.UpdateOneID(chID).AddSort(0).Save(txCtx)
 		if err != nil {
@@ -93,6 +97,9 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			if err != nil {
 				return err
 			}
+			if orderBaseCurrency(o) != currency {
+				return fmt.Errorf("payment.CURRENCY_MISMATCH: 订单币种与当前结算币种不一致")
+			}
 			if o.Status != order.StatusPendingPayment || o.ExpiryReview || !time.Now().Before(o.ExpiredAt) {
 				return fmt.Errorf("payment.ORDER_EXPIRED: 订单已关闭或待核对")
 			}
@@ -115,6 +122,9 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			ro, err := c.RechargeOrder.Get(txCtx, rechargeID)
 			if err != nil {
 				return err
+			}
+			if ro.BaseCurrency != "" && ro.BaseCurrency != currency {
+				return fmt.Errorf("payment.CURRENCY_MISMATCH: 充值单币种已变更")
 			}
 			if ro.Status != rechargeorder.StatusPending {
 				return fmt.Errorf("payment.RECHARGE_NOT_PENDING")
