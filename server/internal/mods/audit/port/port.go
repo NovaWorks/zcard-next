@@ -34,7 +34,7 @@ type GateInput struct {
 
 // RiskGate 风控闸门端口（order 下单 / fulfillment 取货消费，通道 A）。
 type RiskGate interface {
-	// Check 下单前闸门：IP 黑名单 → pending 闸门 → 频率限流（事务内复查防穿透）。
+	// Check 下单前检查 IP 黑名单。
 	Check(ctx context.Context, in GateInput) error
 	orderaccess.Gate
 }

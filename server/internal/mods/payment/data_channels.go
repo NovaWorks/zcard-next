@@ -609,6 +609,11 @@ func (r *PaymentRepoImpl) CreatePayment(ctx context.Context, orderID uint64, cha
 		if err != nil {
 			return err
 		}
+		if ch.Driver != "wallet" {
+			if err := data.AdmitOrderPayment(ctx, r.data, o, ref[:30]); err != nil {
+				return err
+			}
+		}
 		result, err = client.Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).SetGatewayOrderRef("ZP" + ref[:30]).SetOrderID(orderID).SetSubsiteID(o.SubsiteID).SetChannel(channel).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).SetExpiresAt(o.ExpiredAt).SetAmount(price.Total).SetAmountUnits(price.TotalUnits).SetChargedUnits(price.Charge.Units).SetChargedCurrency(price.Charge.Currency).SetChargedPrecision(price.Charge.Precision).SetExchangeRate(price.Charge.Rate).SetStatus(payment.StatusPending).SetIdempotencyKey(idemKey).Save(ctx)
 		return err
 	})

@@ -19,6 +19,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/adapter"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/port"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/checkoutguard"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/crypto"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/orderaccess"
@@ -314,7 +315,7 @@ func (s *AdminPaymentService) UpdateChannel(ctx context.Context, req *adminv1.Up
 }
 
 func paymentCreationError(err error) error {
-	if errors.Code(err) == 400 {
+	if errors.Code(err) == 400 || checkoutguard.IsError(err) {
 		return err
 	}
 	return errors.InternalServer("payment.CREATE_FAILED", "创建支付失败")

@@ -649,8 +649,18 @@ declare namespace App {
           captcha_length: string;
           captcha_charset: string;
           username_min_len: string;
-          max_pending_per_ip: string;
           risk_enabled: string;
+          order_risk_window_minutes: string;
+          max_pending_per_user: string;
+          max_pending_per_ip: string;
+          max_orders_per_user: string;
+          max_orders_per_ip: string;
+          max_unpaid_orders_per_user: string;
+          payment_risk_window_minutes: string;
+          max_payments_per_user: string;
+          max_payments_per_ip: string;
+          max_payments_per_order: string;
+          checkout_trusted_proxies: string;
         };
         ops: {
           maintenance: string;

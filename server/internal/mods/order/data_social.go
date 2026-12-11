@@ -110,6 +110,11 @@ func (uc *OrderUsecase) createSocialOrder(ctx context.Context, in CreateOrderInp
 	if uc.AccessCipher == nil || uc.Gen == nil {
 		return nil, fmt.Errorf("order.CREATE_FAILED: 服务购买暂不可用")
 	}
+	admission, riskErr := data.ResolveOrderRisk(ctx, uc.Data, in.SubsiteID, in.UserID, in.ClientIP)
+	if riskErr != nil {
+		return nil, riskErr
+	}
+	in.ClientIP = admission.ClientIP
 	if uc.Gate != nil && in.ClientIP != "" {
 		if e := uc.Gate.Check(ctx, auditport.GateInput{RiskIP: in.ClientIP, UserID: in.UserID}); e != nil {
 			return nil, e
@@ -127,6 +132,9 @@ func (uc *OrderUsecase) createSocialOrder(ctx context.Context, in CreateOrderInp
 	}
 	var out *CreateOrderResult
 	e := data.Tx(ctx, uc.Data, func(ctx context.Context) error {
+		if err := admission.Lock(ctx, uc.Data); err != nil {
+			return err
+		}
 		c := data.Client(ctx, uc.Data)
 		if old, e := uc.ReplayOrder(ctx, in); e != nil {
 			return e
@@ -227,6 +235,9 @@ func (uc *OrderUsecase) createSocialOrder(ctx context.Context, in CreateOrderInp
 		}
 		if preciseOrder && in.UserID == 0 && amountUnits%money.UnitsPerCent != 0 {
 			return fmt.Errorf("order.FORM_INVALID: 此金额需要五位精度余额付款，请先登录充值")
+		}
+		if e := admission.Check(ctx, uc.Data); e != nil {
+			return e
 		}
 		create := c.Order.Create().SetOrderNo(no).SetUserID(in.UserID).SetSubsiteID(0).SetStatus("pending_payment").SetTotalAmount(amount).SetCost(cost).SetTotalUnits(amountUnits).SetCostUnits(costUnits).SetBaseCurrency(currency).SetContact(in.Contact).SetGuestContact(in.GuestContact).SetClientIP(in.ClientIP).SetRiskIP(auditport.NormalizeIP(in.ClientIP)).SetExpiredAt(expires).SetRequestHash(orderRequestHash(in)).SetIdempotencyKey(orderIdemHash(in)).SetProfitEligible(false)
 		var accessToken string

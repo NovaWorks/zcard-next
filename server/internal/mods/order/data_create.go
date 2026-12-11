@@ -202,10 +202,18 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 	for _, it := range in.Items {
 		productIDs = append(productIDs, it.ProductID)
 	}
-	// 下单风控闸门（事务前快速失败；事务内 pending 计数复查见 Gate 实现说明）
-	if uc.Gate != nil && in.ClientIP != "" {
-		if err := uc.Gate.Check(ctx, auditport.GateInput{RiskIP: in.ClientIP, UserID: in.UserID}); err != nil {
-			return nil, err
+	var admission data.OrderRisk
+	if !in.QuoteOnly {
+		var riskErr error
+		admission, riskErr = data.ResolveOrderRisk(ctx, uc.Data, in.SubsiteID, in.UserID, in.ClientIP)
+		if riskErr != nil {
+			return nil, riskErr
+		}
+		in.ClientIP = admission.ClientIP
+		if uc.Gate != nil && in.ClientIP != "" {
+			if err := uc.Gate.Check(ctx, auditport.GateInput{RiskIP: in.ClientIP, UserID: in.UserID}); err != nil {
+				return nil, err
+			}
 		}
 	}
 
@@ -360,8 +368,14 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 	// 事务体两路复用：gated=false 为原下单事务（驱动默认隔离，不重试）；
 	// 读到必需插件要求时以哨兵放弃，改用 gated=true 的可重复读购买事务（PurchaseRetry + 门禁）。
 	createTx := func(txCtx context.Context, gated bool) error {
+		// Subject locks must precede the order snapshot, even across different products.
+		if !in.QuoteOnly && !in.UsePoints {
+			if err := admission.Lock(txCtx, uc.Data); err != nil {
+				return err
+			}
+		}
 		client := data.Client(txCtx, uc.Data)
-		// 商品行排他锁必须是事务第一条语句：要求读取与幂等查询都在锁之后，
+		// 商品行排他锁必须先于商品及幂等查询：要求读取与幂等查询都在锁之后，
 		// MySQL 可重复读的快照才能包含等锁期间提交的首条规则（规则写入持有商品排他锁）。
 		// 原下单事务稍后在 prepareServices 中本就对每个商品做 AddLockVersion(0) 排他锁，
 		// 这里只是按相同顺序（商品 ID 升序）提前获取；用共享锁会在其后升级为排他锁时死锁。
@@ -822,6 +836,11 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 				return fmt.Errorf("order.FORM_INVALID: 接码实付必须大于零")
 			}
 			invL1, invL2, invL3 = 0, 0, 0
+		}
+		if !in.QuoteOnly && !in.UsePoints && totalCents > 0 {
+			if err := admission.Check(txCtx, uc.Data); err != nil {
+				return err
+			}
 		}
 		create := client.Order.Create().
 			SetOrderNo(orderNo).

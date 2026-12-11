@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	notifyport "github.com/NovaWorks/zcard-next/server/internal/mods/notify/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/adminpath"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/checkoutguard"
 	"regexp"
 	"sort"
 	"strings"
@@ -83,7 +84,10 @@ func (s *AdminSettingsService) validateSettingValue(ctx context.Context, group, 
 	if group == "social_page_routes" {
 		return errors.BadRequest("settings.INVALID_KEY", "请在渠道配置中修改独立页面路由")
 	}
-	if group == "security" {
+	if group == checkoutguard.Group {
+		if err := checkoutguard.Validate(key, value); err != nil {
+			return errors.BadRequest("settings.INVALID_VALUE", err.Error())
+		}
 		switch key {
 		case "captcha_length":
 			var n *int

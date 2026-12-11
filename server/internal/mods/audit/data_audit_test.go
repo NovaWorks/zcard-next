@@ -6,7 +6,6 @@ package audit
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -15,7 +14,6 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
-	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/audit/port"
 	notifyport "github.com/NovaWorks/zcard-next/server/internal/mods/notify/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/db"
@@ -82,53 +80,17 @@ func TestBlacklist(t *testing.T) {
 	}
 }
 
-// TestGatePendingBlacklistFreq 闸门三件。
-func TestGatePendingBlacklistFreq(t *testing.T) {
-	r, d := newAuditRepo(t)
+func TestOrderGateIPBlacklist(t *testing.T) {
+	r, _ := newAuditRepo(t)
 	ctx := context.Background()
-
-	// 1) 黑名单
-	r.SetBlacklist([]string{"9.9.9.9"})
-	err := r.Check(ctx, port.GateInput{RiskIP: "9.9.9.9"})
-	if !errors.Is(err, ErrIPBlacklisted) {
-		t.Fatalf("黑名单应拒绝: %v", err)
-	}
-
-	// 2) pending 闸门：3 单 pending 后第 4 单拒绝（同 IP）
-	for i := 0; i < DefaultMaxPendingPerIP; i++ {
-		if _, err := d.Client.Order.Create().
-			SetOrderNo(fmt.Sprintf("T-PENDING-%d-%d", time.Now().UnixNano(), i)).
-			SetSubsiteID(0).
-			SetStatus(order.StatusPendingPayment).
-			SetTotalAmount(100).
-			SetRiskIP("5.5.5.5").
-			SetClientIP("5.5.5.5").
-			Save(ctx); err != nil {
-			t.Fatal(err)
+	r.SetBlacklist([]string{"9.9.9.9", "2001:db8:aa:bb::/64"})
+	for _, ip := range []string{"9.9.9.9", "2001:db8:aa:bb:2::2"} {
+		if err := r.Check(ctx, port.GateInput{RiskIP: ip}); !errors.Is(err, ErrIPBlacklisted) {
+			t.Fatalf("blacklisted address %s passed: %v", ip, err)
 		}
 	}
-	err = r.Check(ctx, port.GateInput{RiskIP: "5.5.5.5"})
-	if !errors.Is(err, ErrPendingExceed) {
-		t.Fatalf("pending 超限应拒绝: %v", err)
-	}
-
-	// 3) 频率限流：每 IP 每分钟 N 单
-	for i := 0; i < DefaultOrderPerMinPerIP; i++ {
-		if err := r.Check(ctx, port.GateInput{RiskIP: "7.7.7.7"}); err != nil {
-			t.Fatalf("频率内不应拒绝: %v", err)
-		}
-	}
-	if err := r.Check(ctx, port.GateInput{RiskIP: "7.7.7.7"}); !errors.Is(err, ErrFreqExceed) {
-		t.Fatalf("频率超限应拒绝: %v", err)
-	}
-
-	// IPv6 /64 聚合：同段不同后缀共享频率窗口
-	r2, _ := newAuditRepo(t)
-	for i := 0; i < DefaultOrderPerMinPerIP; i++ {
-		_ = r2.Check(ctx, port.GateInput{RiskIP: "2001:db8:aa:bb:1::1"})
-	}
-	if err := r2.Check(ctx, port.GateInput{RiskIP: "2001:db8:aa:bb:2::2"}); !errors.Is(err, ErrFreqExceed) {
-		t.Fatalf("同 /64 段应共享闸门: %v", err)
+	if err := r.Check(ctx, port.GateInput{RiskIP: "5.5.5.5"}); err != nil {
+		t.Fatal(err)
 	}
 }
 

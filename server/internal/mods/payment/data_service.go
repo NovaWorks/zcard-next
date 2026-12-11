@@ -28,6 +28,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/adapter"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/port"
 	walletport "github.com/NovaWorks/zcard-next/server/internal/mods/wallet/port"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/checkoutguard"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 
@@ -706,6 +707,9 @@ func (s *StorePaymentService) CreatePayment(ctx context.Context, req *storefront
 	if isNativeCryptoDriver(ch.Driver) {
 		info, err := s.repo.createBepusdtPayment(ctx, ch.ID, o.ID, 0, req.GetMethod())
 		if err != nil {
+			if checkoutguard.IsError(err) {
+				return nil, err
+			}
 			return nil, errors.BadRequest("payment.CREATE_FAILED", err.Error())
 		}
 		return &storefrontv1.CreatePaymentReply{PaymentId: info.PaymentID, Type: info.Type, Payload: info.Payload, Quote: &storefrontv1.PaymentQuote{BaseCents: info.BaseCents, FeeCents: info.FeeCents, TotalCents: info.TotalCents}}, nil

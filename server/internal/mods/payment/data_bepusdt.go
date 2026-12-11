@@ -175,7 +175,10 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 				prefix = "UP"
 			}
 			b := c.Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).SetSubsiteID(subsite).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).SetChannel(ch.Code).SetAmount(price.Total).SetAmountUnits(price.TotalUnits).SetExpiresAt(deadline).SetGatewayOrderRef(prefix + ref).SetStatus(payment.StatusPending)
-			if orderID > 0 {
+			if purchaseOrder != nil {
+				if e := data.AdmitOrderPayment(txCtx, r.data, purchaseOrder, ref[:30]); e != nil {
+					return e
+				}
 				b.SetOrderID(orderID)
 			} else {
 				b.SetRechargeOrderID(rechargeID)

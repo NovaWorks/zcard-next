@@ -8,6 +8,7 @@ import (
 	stderrors "errors"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/refundorder"
 	couponport "github.com/NovaWorks/zcard-next/server/internal/mods/coupon/port"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/checkoutguard"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/sanitize"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/upstreamsource"
 	"strconv"
@@ -612,6 +613,9 @@ func toAdminOrderPB(o *ent.Order, items []*ent.OrderItem, lines []*ent.OrderAmou
 }
 
 func mapOrderErr(err error) error {
+	if checkoutguard.IsError(err) {
+		return err
+	}
 	msg := err.Error()
 	switch {
 	case contains(msg, "QUOTE_CHANGED"):

@@ -16,7 +16,6 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/auditlog"
-	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/risklockkey"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/securityauditlog"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/visitlog"
@@ -24,21 +23,18 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/businessday"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/orderaccess"
+	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 
-// 闸门阈值（settings.security 可覆盖——读取侧 接线；默认值与文档一致）。
+// 取货密码失败锁定阈值。
 const (
-	DefaultMaxPendingPerIP  = 3
-	DefaultFetchFailLockN   = orderaccess.MaxFailures
-	DefaultFetchLockTTL     = orderaccess.LockTTL
-	DefaultOrderPerMinPerIP = 10
+	DefaultFetchFailLockN = orderaccess.MaxFailures
+	DefaultFetchLockTTL   = orderaccess.LockTTL
 )
 
 // 哨兵错误。
 var (
-	ErrIPBlacklisted = errors.New("audit: IP 已被列入黑名单")
-	ErrPendingExceed = errors.New("audit: 同 IP 待支付订单超限")
-	ErrFreqExceed    = errors.New("audit: 下单频率超限")
+	ErrIPBlacklisted = kerrors.Forbidden("order.RISK_IP_BLOCKED", "此网络无法下单，请联系店家")
 	ErrFetchLocked   = errors.New("audit: 取货失败锁定中（稍后再试）")
 )
 
@@ -52,15 +48,11 @@ type AuditRepo struct {
 	blacklistMu  sync.RWMutex
 	blacklist    *ipBlacklist
 	blacklistRaw []string
-
-	// 下单频率窗口（进程内滑动窗口；多实例由 pending 闸门 DB 复查兜底）
-	freqMu  sync.Mutex
-	freqWin map[string][]time.Time
 }
 
 // NewAuditRepo 构造。
 func NewAuditRepo(d *data.Data, logger *slog.Logger) *AuditRepo {
-	return &AuditRepo{data: d, log: logger, freqWin: map[string][]time.Time{}}
+	return &AuditRepo{data: d, log: logger}
 }
 
 // ── 操作审计 ───────────────────────────────────────────
@@ -192,55 +184,16 @@ func (r *AuditRepo) BlacklistRaw() []string {
 	return r.blacklistRaw
 }
 
-// Check 下单闸门：黑名单 → pending 数（事务内复查语义：本方法在下单事务内调用）→ 频率。
-func (r *AuditRepo) Check(ctx context.Context, in port.GateInput) error {
+// Check applies the explicit IP blacklist. Checkout quotas are enforced
+// transactionally when creating orders and payments.
+func (r *AuditRepo) Check(_ context.Context, in port.GateInput) error {
 	ip := port.NormalizeIP(in.RiskIP)
-
-	// 1) 黑名单
 	r.blacklistMu.RLock()
-	bl := r.blacklist
-	r.blacklistMu.RUnlock()
-	if bl.contains(ip) {
+	defer r.blacklistMu.RUnlock()
+	if r.blacklist.contains(ip) {
 		return ErrIPBlacklisted
 	}
-
-	// 2) pending 闸门（DB 复查——并发 50 单同 IP 不穿透：计数查询在同一事务，
-	// order 模块在下单事务内调用本方法）
-	count, err := data.Client(ctx, r.data).Order.Query().
-		Where(order.RiskIPEQ(ip), order.StatusEQ(order.StatusPendingPayment)).
-		Count(ctx)
-	if err != nil {
-		return nil // 查询失败 fail-open（可用性优先；黑名单仍生效）
-	}
-	if count >= DefaultMaxPendingPerIP {
-		return ErrPendingExceed
-	}
-
-	// 3) 频率限流（进程内滑动窗口）
-	if r.freqExceed(ip) {
-		return ErrFreqExceed
-	}
 	return nil
-}
-
-// freqExceed 滑动窗口频率检查（每 IP 每分钟）。
-func (r *AuditRepo) freqExceed(ip string) bool {
-	now := time.Now()
-	r.freqMu.Lock()
-	defer r.freqMu.Unlock()
-	win := r.freqWin[ip]
-	kept := win[:0]
-	for _, t := range win {
-		if now.Sub(t) < time.Minute {
-			kept = append(kept, t)
-		}
-	}
-	if len(kept) >= DefaultOrderPerMinPerIP {
-		r.freqWin[ip] = kept
-		return true
-	}
-	r.freqWin[ip] = append(kept, now)
-	return false
 }
 
 // FetchPasswordState reads durable counters shared by all application instances.

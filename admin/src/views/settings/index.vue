@@ -115,8 +115,24 @@ const groups = [
   { key: "i18n", label: "语言货币" },
 ];
 
+const CHECKOUT_RISK_KEYS = [
+  "risk_enabled",
+  "order_risk_window_minutes",
+  "max_pending_per_user",
+  "max_pending_per_ip",
+  "max_orders_per_user",
+  "max_orders_per_ip",
+  "max_unpaid_orders_per_user",
+  "payment_risk_window_minutes",
+  "max_payments_per_user",
+  "max_payments_per_ip",
+  "max_payments_per_order",
+  "checkout_trusted_proxies",
+];
+
 // ── 长文本/JSON 类设置键：渲染 textarea（JSON 键格式化展示 + 解析校验）──
 const TEXTAREA_KEYS: Record<string, string[]> = {
+  security: ["checkout_trusted_proxies"],
   service: ["widget_script", "stats_script"],
   site: ["robots_custom"],
   footer: ["about", "contact"],
@@ -363,6 +379,10 @@ async function loadSettings() {
         (item: any) => (item.group !== "template" || !THEME_APPEARANCE_KEYS.has(item.key)) &&
           (item.group !== "notify" || (item.key !== "smtp" && item.key !== "telegram" && !item.key.startsWith("telegram_"))),
       );
+      if (activeGroup.value === "security") {
+        const rank = (key: string) => CHECKOUT_RISK_KEYS.indexOf(key) + 1;
+        items.value.sort((a, b) => rank(a.key) - rank(b.key));
+      }
       if (activeGroup.value === "notify") {
         const order = ["smtp_host", "smtp_port", "smtp_security", "smtp_auth", "smtp_user", "smtp_password", "smtp_from", "smtp_name", "smtp_tls_verify"];
         const rank = (key: string) => order.includes(key) ? order.indexOf(key) : order.length;
@@ -483,9 +503,25 @@ onMounted(() => {
               前台可选择图形验证码、Turnstile 或极验 4，后台登录仍使用图形验证码。Turnstile 需填写 Site Key 和 Secret Key；极验 4 需填写验证 ID 和验证密钥，滑块、点选等交互在极验控制台配置。选择方式后开启需要保护的场景。第三方主题需先适配对应验证方式。密钥缺失或验证服务异常时将拒绝提交。
             </div>
             <NForm label-placement="left" label-width="172" class="mt-16px max-w-760px settings-form" :class="{ 'settings-form-wide': ['ops', 'recharge', 'supplier_recharge'].includes(activeGroup), 'settings-form-stock': activeGroup === 'supply', 'settings-form-smtp': activeGroup === 'notify', 'settings-form-i18n': activeGroup === 'i18n' }">
-              <NFormItem v-for="item in items" :key="item.key" :label="labelOf(item)">
+              <template v-for="item in items" :key="item.key">
+                <div v-if="item.group === 'security' && item.key === 'risk_enabled'" class="mb-16px mt-12px border-t border-gray-200 pt-16px">
+                  <h3 class="mb-6px font-600">下单与支付风控</h3>
+                  <p class="text-13px text-gray-500">各项上限填 0 表示不限。下单和在线支付分别使用滚动窗口。游客适用 IP 限额，已生成的支付单仍可使用。反向代理部署时，请填写代理自身的 IP 或网段，每行一个，系统仅接受来自这些代理的转发地址。</p>
+                </div>
+              <NFormItem :label="labelOf(item)">
                 <div class="flex w-full items-center gap-8px">
-                  <template v-if="linkListOf(item)">
+                  <template v-if="item.group === 'security' && CHECKOUT_RISK_KEYS.includes(item.key) && typeof getVal(item) === 'number'">
+                    <NInputNumber
+                      :value="getVal(item)"
+                      :min="item.key.endsWith('_window_minutes') ? 1 : 0"
+                      :max="item.key.endsWith('_window_minutes') ? 1440 : 10000"
+                      :precision="0"
+                      :input-props="{ 'aria-label': labelOf(item) }"
+                      class="w-200px"
+                      @update:value="(v: number | null) => v !== null && setVal(item, v)"
+                    />
+                  </template>
+                  <template v-else-if="linkListOf(item)">
                     <LinkListField
                       class="flex-1"
                       v-bind="linkListOf(item)"
@@ -659,6 +695,7 @@ onMounted(() => {
                   <span class="text-13px leading-6">{{ smtpHelpOf(item) }}</span>
                 </template>
               </NFormItem>
+              </template>
             </NForm>
 
             <div class="mt-24px flex items-center justify-end gap-8px border-t pt-16px max-w-760px">
