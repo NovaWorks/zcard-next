@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/affiliatecommission"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/card"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/currency"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplieraccount"
@@ -29,10 +31,25 @@ type usdCutoverRequest struct {
 }
 
 type usdCutoverResult struct {
-	BaseCurrency string   `json:"base_currency"`
-	Blockers     []string `json:"blockers"`
-	Products     int      `json:"products"`
-	Applied      bool     `json:"applied"`
+	BaseCurrency       string                 `json:"base_currency"`
+	Blockers           []string               `json:"blockers"`
+	Products           int                    `json:"products"`
+	Applied            bool                   `json:"applied"`
+	Connections        []usdCutoverConnection `json:"connections"`
+	Balances           []usdCutoverBalance    `json:"balances"`
+	CanMigrateBalances bool                   `json:"can_migrate_balances"`
+}
+
+type usdCutoverConnection struct {
+	ID   uint64 `json:"id,string"`
+	Name string `json:"name"`
+}
+
+type usdCutoverBalance struct {
+	ID       uint64 `json:"id,string"`
+	Kind     string `json:"kind"`
+	CNYUnits int64  `json:"cny_units,string"`
+	USDUnits int64  `json:"usd_units,string"`
 }
 
 func (s *AdminCurrencyService) RegisterUSDCutover(srv *khttp.Server) {
@@ -66,6 +83,8 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 		}
 		out.BaseCurrency = base
 		out.Blockers = []string{}
+		out.Connections = []usdCutoverConnection{}
+		out.Balances = []usdCutoverBalance{}
 		if base == "USD" {
 			out.Applied = true
 			return nil
@@ -98,17 +117,30 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 			case "订单", "支付记录", "钱包账户", "钱包流水", "充值单", "提现单", "退款单", "供货订单", "供货流水", "供货账户", "商品", "货源连接", "供货定价":
 				// Historical documents keep their recorded currency. The checks
 				// below handle live obligations and product prices.
+			case "佣金":
+				var statusCounts []struct {
+					Status string `json:"status"`
+					Count  int    `json:"count"`
+				}
+				if err := c.AffiliateCommission.Query().GroupBy(affiliatecommission.FieldStatus).
+					Aggregate(ent.Count()).Scan(ctx, &statusCounts); err != nil {
+					return err
+				}
+				counts := make(map[string]int, len(statusCounts))
+				for _, row := range statusCounts {
+					counts[row.Status] = row.Count
+				}
+				out.Blockers = append(out.Blockers, fmt.Sprintf("旧佣金须按原币核对（待确认 %d、可提现 %d、已提现 %d、已撤销 %d）",
+					counts["pending_confirm"], counts["available"], counts["withdrawn"], counts["reversed"]))
 			default:
 				out.Blockers = append(out.Blockers, item)
 			}
 		}
-		available, err := c.WalletAccount.Query().Where(walletaccount.Currency("CNY"),
-			walletaccount.Or(walletaccount.AvailableNEQ(0), walletaccount.AvailableRemainderNEQ(0))).Exist(ctx)
+		walletBalances := c.WalletAccount.Query().Where(walletaccount.Currency("CNY"),
+			walletaccount.Or(walletaccount.AvailableNEQ(0), walletaccount.AvailableRemainderNEQ(0)))
+		available, err := walletBalances.Clone().Exist(ctx)
 		if err != nil {
 			return err
-		}
-		if available {
-			out.Blockers = append(out.Blockers, "旧钱包仍有可用余额")
 		}
 		withdrawing, err := c.Withdrawal.Query().Where(withdrawal.StatusIn(withdrawal.StatusPending, withdrawal.StatusApproved)).Exist(ctx)
 		if err != nil {
@@ -133,9 +165,6 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 		if err != nil {
 			return err
 		}
-		if unmigrated {
-			out.Blockers = append(out.Blockers, "旧供应账户仍有可用余额")
-		}
 		connections, err := c.SupplyConnection.Query().All(ctx)
 		if err != nil {
 			return err
@@ -143,6 +172,7 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 		ratesByID := make(map[uint64]float64, len(connections))
 		max := decimal.RequireFromString("999999999999.99999999")
 		for _, row := range connections {
+			out.Connections = append(out.Connections, usdCutoverConnection{ID: row.ID, Name: row.Name})
 			code := strconv.FormatUint(row.ID, 10)
 			rate, e := decimal.NewFromString(input.ConnectionRates[code])
 			if e != nil || !rate.IsPositive() || rate.Exponent() < -8 || rate.GreaterThan(max) {
@@ -172,7 +202,33 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 				}
 			}
 		}
-		if input.Preview == nil || *input.Preview {
+		preview := input.Preview == nil || *input.Preview
+		if preview {
+			rows, err := walletBalances.Order(walletaccount.ByUserID()).Limit(30).All(ctx)
+			if err != nil {
+				return err
+			}
+			for _, row := range rows {
+				units, e := money.BalanceUnits(row.Available, row.AvailableRemainder)
+				if e == nil {
+					e = out.addBalance("wallet", row.UserID, units, input.Rate)
+				}
+				if e != nil {
+					out.Blockers = append(out.Blockers, fmt.Sprintf("会员 #%d 的旧余额须人工核对", row.UserID))
+				}
+			}
+			if unmigrated {
+				out.Blockers = append(out.Blockers, "旧供应账户余额须先按原资金来源核对")
+			}
+		}
+		out.CanMigrateBalances = len(out.Blockers) == 0
+		if available {
+			out.Blockers = append(out.Blockers, "旧钱包仍有可用余额")
+		}
+		if unmigrated {
+			out.Blockers = append(out.Blockers, "旧供应账户仍有可用余额")
+		}
+		if preview {
 			return nil
 		}
 		if len(out.Blockers) > 0 {
@@ -345,4 +401,13 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 		return nil
 	})
 	return
+}
+
+func (r *usdCutoverResult) addBalance(kind string, id uint64, units int64, rate string) error {
+	usd, _, err := money.USDOpeningUnits(units, rate)
+	if err != nil {
+		return err
+	}
+	r.Balances = append(r.Balances, usdCutoverBalance{ID: id, Kind: kind, CNYUnits: units, USDUnits: usd})
+	return nil
 }

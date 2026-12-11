@@ -326,6 +326,9 @@ func checkOrderItems(ctx context.Context, reader catalogport.ProductReader,
 		}
 		available, err := stock(p.UpstreamSourceID, p.UpstreamProductCode, skuCode, int(it.Quantity))
 		if err != nil {
+			if errors.Is(err, supplyport.ErrUpstreamCurrency) {
+				return err
+			}
 			return fmt.Errorf("supply.STOCK_UNAVAILABLE: 商品「%s」暂时无法确认库存，请稍后重试", p.Name)
 		}
 		if !available {

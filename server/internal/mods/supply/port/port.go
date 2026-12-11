@@ -83,7 +83,8 @@ var (
 	// ErrUpstreamUnavailable 上游商品下架（永久错误 → rejected）。
 	ErrUpstreamUnavailable = errorsNew("supply: upstream product unavailable")
 	// ErrUpstreamBalance 上游余额不足（永久错误 → rejected）。
-	ErrUpstreamBalance = errorsNew("supply: upstream balance insufficient")
+	ErrUpstreamBalance  = errorsNew("supply: upstream balance insufficient")
+	ErrUpstreamCurrency = errorsNew("supply: upstream settlement currency cannot be confirmed")
 	// ErrUpstreamDuplicate 防重键冲突（acg-faka request_no 重复即报错：上游可能
 	// 已受理首请求——禁止重试与自动退款，转人工核对）。
 	ErrUpstreamDuplicate = errorsNew("supply: upstream duplicate submit")

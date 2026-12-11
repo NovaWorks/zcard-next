@@ -3,6 +3,7 @@ package payment
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data"
@@ -58,6 +59,9 @@ func (r *PaymentRepoImpl) verifySupplyBeforePayment(ctx context.Context, order *
 			check = gate.CheckPurchasableItems
 		}
 		if err := check(ctx, order.SubsiteID, pending); err != nil {
+			if errors.Is(err, supplyport.ErrUpstreamCurrency) {
+				return kerrors.Conflict("payment.SUPPLY_CURRENCY_UNAVAILABLE", "暂无法确认供货 Key 按 USD 结算，请联系商家核对货源币种")
+			}
 			return kerrors.Conflict("payment.SUPPLY_UNAVAILABLE", "供货权限、价格或库存已变化，请重新确认后下单")
 		}
 	}

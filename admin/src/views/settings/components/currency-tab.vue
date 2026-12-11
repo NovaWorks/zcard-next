@@ -9,6 +9,7 @@ import { checkAuth } from "@/directives";
 import { currencyUnit, getCurrency, initCurrency } from "@/utils/money";
 import { formatCents } from "../../../../../packages/money/index";
 import FilterTabs from "@/components/common/filter-tabs.vue";
+import UsdCutoverPanel from "./usd-cutover-panel.vue";
 
 defineOptions({ name: "CurrencyTab" });
 const emit = defineEmits<{ updated: []; openSettings: [group: string] }>();
@@ -80,6 +81,16 @@ async function lookupRate() {
 }
 
 const canWrite = () => checkAuth("settings:currency_write");
+const usdCutover = computed(() => canWrite() && preview.value?.current_code === "CNY" && preview.value.target_code === "USD" && !preview.value.can_switch);
+const savedUSDRate = computed(() => String(currencies.value.find((row) => row.code === "USD")?.rate_json || ""));
+
+async function handleUSDCutover() {
+  showPreview.value = false;
+  await Promise.all([loadBaseCurrency(), initCurrency(true), load()]);
+  window.$message?.success("默认结算货币已设为 USD");
+  emit("updated");
+}
+
 
 // 输入基础货币代码时汇率自动固定为 1（与后端 settings.CURRENCY_BASE_RATE 约束一致）。
 watch(
@@ -303,6 +314,7 @@ onMounted(() => {
       <template v-else>
         <p class="mb-12px">当前结算币种 <strong>{{ preview.current_code }}</strong>，目标币种 <strong>{{ preview.target_code }}</strong>。</p>
         <NAlert v-if="preview.current_code === preview.target_code" type="info">当前已使用该币种结算。</NAlert>
+        <UsdCutoverPanel v-else-if="usdCutover" :rate="savedUSDRate" @applied="handleUSDCutover" />
         <NAlert v-else-if="preview.can_switch" type="success">预检通过。保存后，系统将按新的基础币种重新计算货币表汇率。</NAlert>
         <div v-else class="max-h-[55vh] space-y-12px overflow-y-auto pr-4px">
           <NAlert v-if="preview.settings?.length" type="warning" title="自定义金额设置">
@@ -333,7 +345,7 @@ onMounted(() => {
       <template #footer>
         <div class="flex justify-end gap-8px">
           <NButton :disabled="!!settingDefault" @click="showPreview = false">关闭</NButton>
-          <NButton v-if="preview?.can_switch" type="primary" :loading="!!settingDefault" @click="setDefaultCurrency">确认切换</NButton>
+          <NButton v-if="preview?.can_switch && !usdCutover" type="primary" :loading="!!settingDefault" @click="setDefaultCurrency">确认切换</NButton>
         </div>
       </template>
     </NModal>
