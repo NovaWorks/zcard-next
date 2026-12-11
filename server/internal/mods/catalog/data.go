@@ -89,9 +89,8 @@ func (r *ProductRepoImpl) ListVisible(ctx context.Context, f port.VisibleFilter)
 		q = q.Where(product.CategoryIDIn(ids...))
 	}
 	if f.Keyword != "" {
-		// 商品名搜索用包含匹配（用户预期：名称中段词也要能命中； 禁 %xx% 针对的是
-		// order_no/username 等等值索引列，商品名模糊检索不在此列，当前量级 LIKE 可接受）
-		q = q.Where(product.NameContains(f.Keyword))
+		// 商品名按不区分大小写的子串匹配。
+		q = q.Where(product.NameContainsFold(f.Keyword))
 	}
 	if f.PointsOnly {
 		q = q.Where(product.PointsRequiredGT(0)) // 积分商城视图（）

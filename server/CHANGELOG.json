@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.2.153",
+    "date": "2026-12-11",
+    "notes": "# ZCard v1.2.153\n\n发布日期 2026-12-11\n\n- 商城和后台商品列表按商品名称搜索时忽略英文字母大小写。输入 `apple`、`Apple` 或 `APPLE` 会返回同一批商品，关键词仍可匹配商品名中间的一段。\n\n本版无新增数据库迁移。\n\n[详情与下载](https://github.com/NovaWorks/zcard-next/releases/tag/v1.2.153)\n"
+  },
+  {
     "version": "v1.2.152",
     "date": "2026-12-11",
     "notes": "# ZCard v1.2.152\n\n发布日期 2026-12-11\n\n- 关闭「游客下单」后，未登录用户在内置商城的商品详情、购物车和独立服务页看到「登录后购买」，登录后可返回原页面。\n- 下单和报价接口同步校验游客下单开关。已有游客订单仍可按原方式付款、查询和找回。\n\n本版无新增数据库迁移。\n\n[详情与下载](https://github.com/NovaWorks/zcard-next/releases/tag/v1.2.152)\n"

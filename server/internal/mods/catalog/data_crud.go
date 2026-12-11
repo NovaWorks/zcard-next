@@ -64,7 +64,7 @@ func (r *ProductRepoImpl) ListAdmin(ctx context.Context, f port.AdminFilter) ([]
 		q = q.Where(product.StockTypeEQ(product.StockType(f.StockType)))
 	}
 	if f.Keyword != "" {
-		q = q.Where(product.NameContains(f.Keyword)) // 与前台一致：包含匹配（搜名称中段词可命中）
+		q = q.Where(product.NameContainsFold(f.Keyword)) // 与前台一致：不区分大小写的子串匹配
 	}
 	if f.ConnectionID > 0 {
 		q = q.Where(product.UpstreamSourceID(f.ConnectionID))
