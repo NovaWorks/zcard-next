@@ -130,6 +130,9 @@ func (s *StoreSocialProductService) Quote(ctx context.Context, req *storefrontv1
 	if e != nil {
 		return nil, e
 	}
+	if e := s.uc.requireGuestCheckout(ctx, uid); e != nil {
+		return nil, e
+	}
 	p, client, e := s.product(ctx, req.ProductId, req.PageSlug)
 	if e != nil {
 		return nil, e
@@ -279,6 +282,9 @@ func (s *StoreSocialProductService) Buy(ctx context.Context, req *storefrontv1.S
 			return nil, err
 		}
 		return &storefrontv1.CreateOrderReply{OrderNo: previous.OrderNo, TotalCents: previous.TotalCents, TotalAmount: money.FormatUnits(money.ResolveUnits(o.TotalUnits, o.TotalAmount)), ExpiresAt: previous.ExpiresAt.Unix(), OrderAccessToken: previous.OrderAccessToken}, nil
+	}
+	if err := s.uc.requireGuestCheckout(ctx, uid); err != nil {
+		return nil, err
 	}
 	if uid == 0 && s.captcha != nil {
 		if err := s.captcha.VerifyScene(ctx, captcha.SceneOrder, req.CaptchaId, req.CaptchaCode); err != nil {

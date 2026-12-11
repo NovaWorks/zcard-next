@@ -101,6 +101,9 @@ func (s *StoreOrderService) createOrder(ctx context.Context, req *storefrontv1.C
 	} else if replay != nil {
 		return &storefrontv1.CreateOrderReply{PointsTotal: replay.PointsTotal, OrderNo: replay.OrderNo, TotalCents: replay.TotalCents, ShippingCents: replay.ShippingCents, ShippingCollect: replay.ShippingCollect, ExpiresAt: replay.ExpiresAt.Unix(), OrderAccessToken: replay.OrderAccessToken}, nil
 	}
+	if err := s.uc.requireGuestCheckout(ctx, userID); err != nil {
+		return nil, err
+	}
 	if !quote && s.captcha != nil && claims == nil {
 		if err := s.captcha.VerifyScene(ctx, captcha.SceneOrder, req.GetCaptchaId(), req.GetCaptchaCode()); err != nil {
 			return nil, err

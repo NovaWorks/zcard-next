@@ -1,7 +1,7 @@
 import type { SocialSchema } from "./social";
 import { locale as activeLocale } from '@/i18n';
 import { t as $t } from '@/i18n';
-import { loadPublicConfig, publicConfig } from '@/config';
+import { guestCheckoutAllowed, loadPublicConfig, publicConfig } from '@/config';
 import { api } from './client';
 
 // ── 类型（字段名 snake_case，与 proto 一致）──
@@ -471,9 +471,10 @@ export function getOrderPassword(orderNo: string): string {
   }
 }
 
-// ── 交易设置（config 下发 trade.query_password / trade.contact_required）──
+// ── 交易设置（公开配置中的 trade 分组）──
 
 export interface TradeConfig {
+  guestCheckoutAllowed: boolean;
   queryPasswordRequired: boolean; // 下单必须设置查询密码
   contactRequired: string;        // none | phone | email | qq | any
   contactScope?: 'guest' | 'all';
@@ -496,9 +497,9 @@ export async function fetchTradeConfig(): Promise<TradeConfig> {
     }
     let contactScope: 'guest' | 'all' = 'guest';
     try { if (JSON.parse(find('trade.contact_scope') || '"guest"') === 'all') contactScope = 'all'; } catch { /* 兼容旧配置 */ }
-    return { queryPasswordRequired: pwdRequired, contactRequired: contactMode, contactScope };
+    return { guestCheckoutAllowed: guestCheckoutAllowed(json), queryPasswordRequired: pwdRequired, contactRequired: contactMode, contactScope };
   } catch {
-    return { queryPasswordRequired: true, contactRequired: 'any' };
+    return { guestCheckoutAllowed: guestCheckoutAllowed(), queryPasswordRequired: true, contactRequired: 'any' };
   }
 }
 

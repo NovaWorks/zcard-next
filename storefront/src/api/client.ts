@@ -8,7 +8,7 @@ import { loadPublicConfig } from '../config';
 import { readJSON } from './read';
 // 前台 API 客户端：fetch 封装，金额一律「分」int64。
 // 认证（）：user realm JWT 存 localStorage，请求自动带 Bearer；
-// 401 且本地有 token → 判定过期，清 token 跳登录（游客端点 401 不误伤）。
+// 会话失效或店铺关闭游客下单时跳转登录。
 
 // SSG 构建（vite-ssg）时服务端无同源 API：经 VITE_SSG_API 指向构建机可达的 API
 // （如 http://127.0.0.1:8000）；客户端恒用同源相对路径。
@@ -81,14 +81,10 @@ async function request<T>(method: string, path: string, body?: unknown, params?:
       json = text;
     }
     if (!res.ok) {
-      // token 过期/失效：清态跳登录（带回跳）；silent 模式（购物车等游客可降级
-      // 端点）只清 token 不跳转——由调用方降级游客本地购物车；无 token 的 401 不动
-      if (res.status === 401 && token) {
-        clearToken();
-        if (!silent) {
-          const redirect = encodeURIComponent(location.pathname + location.search);
-          location.href = `/login?redirect=${redirect}`;
-        }
+      if (res.status === 401 && token) clearToken();
+      if (res.status === 401 && !silent && (token || json?.reason === 'order.GUEST_CHECKOUT_DISABLED')) {
+        const redirect = encodeURIComponent(location.pathname + location.search + location.hash);
+        location.href = `/login?redirect=${redirect}`;
       }
       return { data: null, status: res.status, reason: typeof json?.reason === "string" ? json.reason : undefined, error: purchaseError(json?.reason) || apiError(json, res.status) };
     }

@@ -121,31 +121,33 @@
           <span class="pd-review-entry-go">{{ $t('查看 ›') }}</span>
         </button>
 
-        <!-- 自定义控件（下单收集） -->
-        <OrderFields :controls="p.controls || []" v-model="controlAnswers" />
         <p v-if="reusableDelivery" class="muted">{{ $t('此规格每次购买一份即可。') }}</p>
         <p v-if="manualDelivery" class="muted">{{ $t('人工处理：付款后请在订单详情查看处理进度与交付结果。') }}</p>
 
-        <div v-if="!physicalProduct" class="pd-field">
-          <label class="pd-label">{{ $t('查询密码（取货用，至少 4 位）') }}<span v-if="trade.queryPasswordRequired" class="pd-req">*</span></label>
-          <input v-model="queryPassword" type="text" class="pd-input" :placeholder="$t('用于取货验证（忘记将无法取货）')" />
-        </div>
-        <div v-if="physicalProduct && isGuest" class="pd-field">
-          <label class="pd-label">{{ $t('邮箱（订单通知与找回）') }} *</label>
-          <input v-model="contact" type="email" autocomplete="email" class="pd-input" :placeholder="$t('填写用于接收订单验证码的邮箱')" />
-        </div>
-        <div v-else-if="!physicalProduct && (isGuest || trade.contactScope === 'all')" class="pd-field">
-          <label class="pd-label">{{ $t('联系方式') }} {{ trade.contactRequired !== 'none' ? ' *' : $t('（选填）') }}</label>
-          <input v-model="contact" type="text" class="pd-input" :placeholder="$t('用于订单查询与售后（{0}）', [contactRequiredLabel(trade.contactRequired)])" />
-        </div>
-        <div v-if="isGuest && captchaCfg.order" class="pd-field">
-          <label class="pd-label">{{ $t('安全验证') }} <span class="pd-req">*</span></label>
-          <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
-        </div>
-        <div class="pd-field">
-          <label class="pd-label">{{ $t('优惠券码（选填）') }}</label>
-          <input v-if="!smsProduct" v-model="couponCode" type="text" class="pd-input" :placeholder="$t('输入优惠券码')" />
-        </div>
+        <template v-if="!requiresPurchaseLogin">
+          <!-- 自定义控件（下单收集） -->
+          <OrderFields :controls="p.controls || []" v-model="controlAnswers" />
+          <div v-if="!physicalProduct" class="pd-field">
+            <label class="pd-label">{{ $t('查询密码（取货用，至少 4 位）') }}<span v-if="trade.queryPasswordRequired" class="pd-req">*</span></label>
+            <input v-model="queryPassword" type="text" class="pd-input" :placeholder="$t('用于取货验证（忘记将无法取货）')" />
+          </div>
+          <div v-if="physicalProduct && isGuest" class="pd-field">
+            <label class="pd-label">{{ $t('邮箱（订单通知与找回）') }} *</label>
+            <input v-model="contact" type="email" autocomplete="email" class="pd-input" :placeholder="$t('填写用于接收订单验证码的邮箱')" />
+          </div>
+          <div v-else-if="!physicalProduct && (isGuest || trade.contactScope === 'all')" class="pd-field">
+            <label class="pd-label">{{ $t('联系方式') }} {{ trade.contactRequired !== 'none' ? ' *' : $t('（选填）') }}</label>
+            <input v-model="contact" type="text" class="pd-input" :placeholder="$t('用于订单查询与售后（{0}）', [contactRequiredLabel(trade.contactRequired)])" />
+          </div>
+          <div v-if="isGuest && captchaCfg.order" class="pd-field">
+            <label class="pd-label">{{ $t('安全验证') }} <span class="pd-req">*</span></label>
+            <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
+          </div>
+          <div class="pd-field">
+            <label class="pd-label">{{ $t('优惠券码（选填）') }}</label>
+            <input v-if="!smsProduct" v-model="couponCode" type="text" class="pd-input" :placeholder="$t('输入优惠券码')" />
+          </div>
+        </template>
 
         <div v-if="error" role="alert" class="error" style="margin-bottom: 12px;">{{ uiText(error) }}</div>
 
@@ -162,8 +164,8 @@
         <!-- 缺货和未知库存禁购；不限库存仍由后端按货源验证。 -->
         <p v-if="smsProduct" class="muted">{{ $t('单次短信接码，仅限会员余额单件购买。付款后在本站订单页查看号码与短信；取消须经供货确认后退款。') }}{{p.sms_sales_enabled ? '' : $t('接码新购暂未开放。')}}</p>
         <div class="pd-actions">
-          <button class="pd-btn-buy" :disabled="submitting || soldOut || stockUnknown || flashSoldOut || (smsProduct && !p.sms_sales_enabled)" @click="buy">
-            {{ submitting ? $t('提交中…') : stockUnknown ? $t('库存待确认') : soldOut ? $t('暂时缺货') : $t('立即购买') }}
+          <button class="pd-btn-buy" :disabled="(isGuest && !tradeConfigReady) || submitting || soldOut || stockUnknown || flashSoldOut || (smsProduct && !p.sms_sales_enabled)" @click="buy">
+            {{ submitting ? $t('提交中…') : stockUnknown ? $t('库存待确认') : soldOut ? $t('暂时缺货') : requiresPurchaseLogin ? $t('登录后购买') : $t('立即购买') }}
           </button>
           <button
             v-if="canCart"
@@ -466,12 +468,14 @@ function toggleCheck(id: number, val: string) {
 
 // 交易设置（查询密码强制 / 游客联系方式）；游客判定（authState 响应式——
 // 登出/登录后自动切换字段显隐）
-const trade = ref<TradeConfig>({ queryPasswordRequired: true, contactRequired: 'any' });
+const trade = ref<TradeConfig>({ guestCheckoutAllowed: true, queryPasswordRequired: true, contactRequired: 'any' });
+const tradeConfigReady = ref(false);
 const captchaCfg = ref<CaptchaConfig>({ login: false, register: true, order: false, reset: true });
 const captchaId = ref('');
 const captchaCode = ref('');
 const captchaRef = ref<InstanceType<typeof CaptchaInput> | null>(null);
 const isGuest = computed(() => !authState.loggedIn);
+const requiresPurchaseLogin = computed(() => isGuest.value && !trade.value.guestCheckoutAllowed);
 
 // 商品数据预取（setup 顶层：SSG 静态化商品页内容 + 输出 SEO head）
 const productResp = await getProduct(Number(route.params.id));
@@ -493,6 +497,7 @@ onMounted(async () => {
   ]);
   captchaCfg.value = capCfg;
   trade.value = cfg;
+  tradeConfigReady.value = true;
   const pick = (key: string) => tplResp?.entries?.find((e: any) => e.key === key)?.value_json;
   const parseFlag = (raw: string | undefined) => {
     if (raw === undefined) return true;
@@ -576,7 +581,11 @@ function validateTradeFields(requireContact = true): boolean {
 }
 
 async function buy() {
-  if (submitting.value || !p.value || soldOut.value || stockUnknown.value) return;
+  if (submitting.value || !p.value || soldOut.value || stockUnknown.value || (isGuest.value && !tradeConfigReady.value)) return;
+  if (requiresPurchaseLogin.value) {
+    await router.push({ path: '/login', query: { redirect: route.fullPath } });
+    return;
+  }
   if (isGuest.value && captchaCfg.value.order && !captchaCode.value) {
     error.value = $t('请先完成安全验证');
     scrollToFormError();

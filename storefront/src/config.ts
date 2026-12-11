@@ -18,6 +18,10 @@ if (publicConfig.value) applyLocaleConfig(publicConfig.value.entries);
 let loadedAt = publicConfig.value ? Date.now() : 0;
 let pending: Promise<PublicConfig> | undefined;
 
+export function guestCheckoutAllowed(config = publicConfig.value): boolean {
+  return config?.entries.find(entry => entry.key === 'trade.guest_checkout')?.value_json.trim() !== 'false';
+}
+
 // Request-local HTML is the initial authority. No persistent business/config cache:
 // a reload immediately sees new publications and never inherits another site's state.
 export async function loadPublicConfig(force = false): Promise<PublicConfig> {

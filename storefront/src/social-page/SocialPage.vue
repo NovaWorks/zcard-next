@@ -28,7 +28,7 @@ import { newRequestId } from "../../../packages/request-id";
 import { useBranding } from "@/branding";
 import CategoryIcon from "@/components/CategoryIcon.vue";
 import CaptchaInput from "@/components/CaptchaInput.vue";
-import { publicConfig } from "@/config";
+import { guestCheckoutAllowed, publicConfig } from "@/config";
 import brandIllustration from "@/assets/login-brand.svg";
 import {
   batchParameters,
@@ -85,7 +85,7 @@ const quoting = ref(false),
   captchaCode = ref(""),
   captchaInput = ref<InstanceType<typeof CaptchaInput>>();
 const captchaRequired = computed(() => {
-  if (loggedIn.value) return false;
+  if (loggedIn.value || requiresPurchaseLogin.value) return false;
   try {
     const value = publicConfig.value?.entries.find(entry => entry.key === "security.captcha_order")?.value_json;
     return JSON.parse(value || "false") === true;
@@ -133,9 +133,11 @@ const allPaid = computed(() => rows.value.length > 0 && rows.value.every((row) =
 const stale = computed(
   () => !committed.value && rows.value.some((row) => Number(row.expiresAt) * 1000 <= now.value),
 );
+const requiresPurchaseLogin = computed(() => !loggedIn.value && !committed.value && !guestCheckoutAllowed());
 const canPay = computed(
   () =>
     memberReady.value &&
+    !requiresPurchaseLogin.value &&
     rows.value.length > 0 &&
     !busy.value &&
     !loading.value &&
@@ -410,6 +412,7 @@ function intent(
   return row;
 }
 async function quoteSingle() {
+  if (requiresPurchaseLogin.value) return;
   if (
     !schema.value ||
     busy.value ||
@@ -455,6 +458,7 @@ async function quoteSingle() {
   }
 }
 async function quoteBatch() {
+  if (requiresPurchaseLogin.value) return;
   if (
     !schema.value ||
     !selected.value ||
@@ -1230,7 +1234,7 @@ onBeforeUnmount(() => {
               {{ $t("按量金额（结算取整前）：{0}", [calculatedTotal]) }}
             </p>
 
-            <div v-if="!loggedIn" class="service-field guest-checkout">
+            <div v-if="!loggedIn && !requiresPurchaseLogin" class="service-field guest-checkout">
               <label for="guest-contact">{{ $t("下单邮箱") }}</label>
               <input
                 id="guest-contact"
@@ -1276,8 +1280,11 @@ onBeforeUnmount(() => {
               {{ $t("余额不足，可切换在线支付或充值") }}
               <a href="/member?tab=recharge">{{ $t("余额充值") }}</a>
             </p>
+            <a v-if="requiresPurchaseLogin" class="service-primary" :href="loginURL">
+              {{ $t("登录后购买") }}
+            </a>
             <button
-              v-if="!allPaid && (!committed || locked)"
+              v-else-if="!allPaid && (!committed || locked)"
               class="service-primary"
               :disabled="!canPay"
               type="button"

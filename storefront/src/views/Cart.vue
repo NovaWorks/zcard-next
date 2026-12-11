@@ -75,21 +75,23 @@
             <div class="muted">{{ $t('优惠与实体运费将在结算时核算') }}</div>
           </div>
           <div class="cart-checkout-fields">
-            <input v-if="!physicalOnly" v-model="queryPwd" type="text" class="input" :placeholder="trade.queryPasswordRequired ? $t('查询密码 *（取货用，≥4 位）') : $t('查询密码（取货用，≥4 位）')" style="max-width: 170px;" />
-            <input v-if="physicalOnly && isGuestCart" v-model="contact" type="email" autocomplete="email" class="input" :placeholder="$t('邮箱（订单通知与找回）')" />
-            <input v-if="!physicalOnly && (isGuestCart || trade.contactScope === 'all') && trade.contactRequired !== 'none'" v-model="contact" type="text" class="input" :placeholder="$t('联系方式 *（{0}）', [contactRequiredLabel(trade.contactRequired)])" style="max-width: 170px;" />
-            <input v-model="couponCode" type="text" class="input" :placeholder="$t('优惠券码（选填）')" style="max-width: 150px;" />
-            <template v-if="isGuestCart && captchaCfg.order">
-              <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
+            <template v-if="!requiresPurchaseLogin">
+              <input v-if="!physicalOnly" v-model="queryPwd" type="text" class="input" :placeholder="trade.queryPasswordRequired ? $t('查询密码 *（取货用，≥4 位）') : $t('查询密码（取货用，≥4 位）')" style="max-width: 170px;" />
+              <input v-if="physicalOnly && isGuestCart" v-model="contact" type="email" autocomplete="email" class="input" :placeholder="$t('邮箱（订单通知与找回）')" />
+              <input v-if="!physicalOnly && (isGuestCart || trade.contactScope === 'all') && trade.contactRequired !== 'none'" v-model="contact" type="text" class="input" :placeholder="$t('联系方式 *（{0}）', [contactRequiredLabel(trade.contactRequired)])" style="max-width: 170px;" />
+              <input v-model="couponCode" type="text" class="input" :placeholder="$t('优惠券码（选填）')" style="max-width: 150px;" />
+              <template v-if="isGuestCart && captchaCfg.order">
+                <CaptchaInput ref="captchaRef" @update:code="captchaCode = $event" @update:captcha-id="captchaId = $event" />
+              </template>
             </template>
-            <button class="btn btn-primary cart-checkout-btn" :disabled="!selectedItems.length || checkingOut" @click="checkout">
-              {{ checkingOut ? $t('结算中…') : $t('去结算（{0}）', [selectedItems.length]) }}
+            <button class="btn btn-primary cart-checkout-btn" :disabled="(isGuestCart && !tradeConfigReady) || !selectedItems.length || checkingOut" @click="checkout">
+              {{ checkingOut ? $t('结算中…') : requiresPurchaseLogin ? $t('登录后购买') : $t('去结算（{0}）', [selectedItems.length]) }}
             </button>
           </div>
         </div>
 
         <!-- 必填控件收集 -->
-        <div v-if="controlsNeeded.length && showControls" class="cart-controls">
+        <div v-if="!requiresPurchaseLogin && controlsNeeded.length && showControls" class="cart-controls">
           <h3 class="cart-controls-title">{{ $t('核对下单资料') }}</h3>
           <div v-for="g in controlsNeeded" :key="g.key" class="cart-controls-group">
             <div class="cart-controls-name">{{ g.name }}</div>
@@ -116,7 +118,7 @@ import { useFlashOffers } from '@/composables/flash-offers';
 const flash=useFlashOffers();
 import ThemeIcon from '@/components/ThemeIcon.vue';
 import { ref, computed, onMounted, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { createOrder, getProduct, updateCart, rememberOrderPassword, fetchTradeConfig, contactRequiredLabel, contactValid, type CartItem, type ProductControl, type TradeConfig } from '@/api';
 import { formatMoney } from '@/api/client';
 import { loadCart, updateGuestQty, removeCartItem, clearPurchased, cartEnabled, cartSettingLoaded, cartSettingError, refreshCartSetting } from '@/cart';
@@ -127,6 +129,7 @@ import CaptchaInput from '@/components/CaptchaInput.vue';
 import { cartPriceCents } from '@/utils/commerce';
 import { minimumQuantity, maximumQuantity, validQuantity } from '@/utils/card-purchase';
 
+const route = useRoute();
 const router = useRouter();
 const items = ref<CartItem[]>([]);
 const skuNames = ref<Record<number, string>>({});
@@ -141,7 +144,9 @@ watch(cartEnabled, enabled => { if (enabled) load(); });
 const isGuestCart = ref(false);
 const couponCode = ref('');
 const contact = ref('');
-const trade = ref<TradeConfig>({ queryPasswordRequired: true, contactRequired: 'any' });
+const trade = ref<TradeConfig>({ guestCheckoutAllowed: true, queryPasswordRequired: true, contactRequired: 'any' });
+const tradeConfigReady = ref(false);
+const requiresPurchaseLogin = computed(() => isGuestCart.value && !trade.value.guestCheckoutAllowed);
 const captchaCfg = ref<CaptchaConfig>({ login: false, register: true, order: false, reset: true });
 const captchaId = ref('');
 const captchaCode = ref('');
@@ -170,6 +175,7 @@ onMounted(async () => {
   const [tc, cc] = await Promise.all([fetchTradeConfig(), fetchCaptchaConfig()]);
   trade.value = tc;
   captchaCfg.value = cc;
+  tradeConfigReady.value = true;
 });
 
 async function load() {
@@ -221,6 +227,11 @@ async function remove(id: number) {
 
 // 结算：先收必填控件（有则展开表单），后下单
 async function checkout() {
+  if (isGuestCart.value && !tradeConfigReady.value) return;
+  if (requiresPurchaseLogin.value) {
+    await router.push({ path: '/login', query: { redirect: route.fullPath } });
+    return;
+  }
   if (!(await refreshCartSetting(true))) return;
   // 交易设置校验（与后端同口径：查询密码强制 + 游客联系方式）
   if (!physicalOnly.value && trade.value.queryPasswordRequired && queryPwd.value.trim().length < 4) {

@@ -12,8 +12,10 @@ import (
 	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/inventory"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/notify"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/order"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/procurement"
+	settingsmod "github.com/NovaWorks/zcard-next/server/internal/mods/settings"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/id"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
@@ -53,6 +55,8 @@ func TestSocialWorkspaceGuestAndMemberBatchJourney(t *testing.T) {
 				t.Fatal(e)
 			}
 			uc := &order.OrderUsecase{Data: d, Gen: gen, AccessCipher: cipher, StockGate: gateway}
+			tradeSettings := settingsmod.NewRepoImpl(d)
+			uc.Settings = notify.ProvideSettingsReader(tradeSettings)
 			store := order.NewStoreSocialProductService(uc, nil)
 			root := d.Client.Category.Create().SetName("自定义业务").SetIcon("✨").SaveX(ctx)
 			child := d.Client.Category.Create().SetName("稳定服务").SetIcon("✅").SetParentID(root.ID).SaveX(ctx)
@@ -119,6 +123,12 @@ func TestSocialWorkspaceGuestAndMemberBatchJourney(t *testing.T) {
 			result, e := store.Buy(ctx, req)
 			if e != nil || result.GetTotalCents() != 8 || (guest && len(result.OrderAccessToken) != 43) {
 				t.Fatal("combined order", result, e)
+			}
+			if guest {
+				// Closing guest checkout must still permit replay of a committed order.
+				if e := tradeSettings.Put(ctx, "trade", "guest_checkout", json.RawMessage("false")); e != nil {
+					t.Fatal(e)
+				}
 			}
 			again, e := store.Buy(ctx, req)
 			if e != nil || again.OrderNo != result.OrderNo || again.OrderAccessToken != result.OrderAccessToken || d.Client.Order.Query().CountX(ctx) != 1 {
