@@ -51,6 +51,15 @@ func TestInstallGuardRedirects(t *testing.T) {
 		}
 	})
 
+	t.Run("前台 API 返回可重试的 JSON", func(t *testing.T) {
+		h := installGuard(func() bool { return false })(next)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/storefront/categories", nil))
+		if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Location") != "" || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("unexpected storefront response: %d %v %s", rec.Code, rec.Header(), rec.Body)
+		}
+	})
+
 	t.Run("已安装：/install 静态提示页", func(t *testing.T) {
 		h := installGuard(func() bool { return true })(next)
 		rec := httptest.NewRecorder()

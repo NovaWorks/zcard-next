@@ -55,6 +55,13 @@ func installGuard(isInstalled func() bool) func(http.Handler) http.Handler {
 					next.ServeHTTP(w, r)
 					return
 				}
+				if strings.HasPrefix(p, "/api/v1/storefront/") {
+					w.Header().Set("Content-Type", "application/json; charset=utf-8")
+					w.Header().Set("Cache-Control", "no-store")
+					w.WriteHeader(http.StatusServiceUnavailable)
+					_, _ = w.Write([]byte(`{"code":503,"reason":"settings.STORE_UNAVAILABLE","message":"商城暂时无法连接，请稍后重试"}`))
+					return
+				}
 				// 业务 API：302 安装向导
 				if strings.HasPrefix(p, "/api/") {
 					w.Header().Set("Location", "/install")
