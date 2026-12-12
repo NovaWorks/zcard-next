@@ -133,7 +133,7 @@ onMounted(preview);
       <NAlert v-else type="success">预检通过，切换时将换算 {{ plan.products }} 个商品的定价。</NAlert>
       <NAlert v-if="plan.commission_counts" type="info" title="历史 CNY 佣金">
         <p>待确认 {{ plan.commission_counts.pending_confirm || 0 }} 笔 · 可提现 {{ plan.commission_counts.available || 0 }} 笔 · 已提现 {{ plan.commission_counts.withdrawn || 0 }} 笔 · 已撤销 {{ plan.commission_counts.reversed || 0 }} 笔。</p>
-        <p>待确认佣金到期后入账。由会员在商城推广中心申请提现，管理员在「钱包管理 → 提现审核」按 CNY 处理。已结清记录保留原币。</p>
+        <p>待确认佣金到期后入账。由会员在商城推广中心申请提现，管理员在「钱包管理 → 提现审核」按 CNY 处理。已结清记录保留原币。经核对需要撤回的测试佣金，可在佣金流水中冲正。</p>
         <RouterLink v-if="checkAuth('wallet:read') && checkAuth('dashboard:read')" class="text-primary" target="_blank" :to="{ name: 'wallet', query: { tab: 'commission' } }">查看佣金流水</RouterLink>
       </NAlert>
       <div v-if="plan.balances.length" class="space-y-8px">

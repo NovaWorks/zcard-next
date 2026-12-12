@@ -48,7 +48,7 @@ func (s *AffiliateService) reconcilePhysical(ctx context.Context, o *ent.Order) 
 	if refunded == 0 {
 		return nil
 	}
-	rows, e := c.AffiliateCommission.Query().Where(affiliatecommission.OrderIDIn(o.ID, o.ID+1_000_000_000_000), affiliatecommission.TierGT(0)).Order(ent.Asc(affiliatecommission.FieldID)).All(ctx)
+	rows, e := c.AffiliateCommission.Query().Where(affiliatecommission.OrderIDIn(o.ID, o.ID+commissionWithdrawalOffset), affiliatecommission.TierGT(0)).Order(ent.Asc(affiliatecommission.FieldID)).All(ctx)
 	if e != nil {
 		return e
 	}
@@ -67,7 +67,7 @@ func (s *AffiliateService) reconcilePhysical(ctx context.Context, o *ent.Order) 
 				currency = row.Currency
 			}
 		}
-		key := fmt.Sprintf("physical_commission_reversed_%d", tier)
+		key := physicalCommissionKey(tier)
 		target := data.Prorate(original, refunded, goods)
 		delta := target - data.SnapshotInt(o.Extra[key])
 		if delta <= 0 {
@@ -117,6 +117,10 @@ func (s *AffiliateService) reconcilePhysical(ctx context.Context, o *ent.Order) 
 	}
 	return c.Order.UpdateOneID(o.ID).SetExtra(o.Extra).Exec(ctx)
 }
+func physicalCommissionKey(tier int8) string {
+	return fmt.Sprintf("physical_commission_reversed_%d", tier)
+}
+
 func (s *AffiliateService) physicalRefund(ctx context.Context, id uint64) error {
 	return data.CurrencyTx(ctx, s.repo.data, func(ctx context.Context) error {
 		o, e := data.LockFinancialOrder(ctx, s.repo.data, id)

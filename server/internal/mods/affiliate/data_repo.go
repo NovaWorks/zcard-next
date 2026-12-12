@@ -287,6 +287,8 @@ func (r *CommissionRepo) FrozenWithdrawAmount(ctx context.Context, userID uint64
 	return sum, nil
 }
 
+const commissionWithdrawalOffset = 1_000_000_000_000
+
 // ConsumeAvailableFIFO 打款消耗：available 佣金行按 ID 升序置 withdrawn；
 // 末行超出部分拆分（原行减额 + 复制一行 withdrawn=所需）——dujiao 同款纪律。
 // 事务内调用；可用不足返回错误（整单回滚）。
@@ -325,9 +327,9 @@ func (r *CommissionRepo) ConsumeAvailableFIFO(ctx context.Context, userID uint64
 			}
 			if take < row.Amount {
 				// Preserve the historical split-row identity, accumulating subsequent withdrawals.
-				split, e := c.AffiliateCommission.Query().Where(affiliatecommission.OrderID(row.OrderID+1_000_000_000_000), affiliatecommission.Tier(row.Tier)).Only(ctx)
+				split, e := c.AffiliateCommission.Query().Where(affiliatecommission.OrderID(row.OrderID+commissionWithdrawalOffset), affiliatecommission.Tier(row.Tier)).Only(ctx)
 				if ent.IsNotFound(e) {
-					create := c.AffiliateCommission.Create().SetReferrerID(row.ReferrerID).SetOrderID(row.OrderID + 1_000_000_000_000).SetBuyerID(row.BuyerID).SetTier(row.Tier).SetRate(row.Rate).SetBaseAmount(row.BaseAmount).SetAmount(take).SetCurrency(row.Currency).SetStatus(affiliatecommission.StatusWithdrawn)
+					create := c.AffiliateCommission.Create().SetReferrerID(row.ReferrerID).SetOrderID(row.OrderID + commissionWithdrawalOffset).SetBuyerID(row.BuyerID).SetTier(row.Tier).SetRate(row.Rate).SetBaseAmount(row.BaseAmount).SetAmount(take).SetCurrency(row.Currency).SetStatus(affiliatecommission.StatusWithdrawn)
 					if !row.AvailableAt.IsZero() {
 						create.SetAvailableAt(row.AvailableAt)
 					}

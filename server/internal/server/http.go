@@ -229,6 +229,7 @@ func NewHTTPServer(
 	adminv1.RegisterAdminLotteryServiceHTTPServer(srv, lotteryAdmin)
 	storefrontv1.RegisterStoreLotteryServiceHTTPServer(srv, lotteryStore)
 	adminv1.RegisterAdminDashboardServiceHTTPServer(srv, dashboardSvc)
+	affiliate.RegisterAdminCommissionReversal(srv, d, wallet.ProvidePortWallet(wallet.NewWalletRepoImpl(d)))
 	storefrontv1.RegisterStorefrontConfigServiceHTTPServer(srv, confSvc)
 	storefrontv1.RegisterStoreCaptchaServiceHTTPServer(srv, captchaSvc)
 	storefrontv1.RegisterStoreMediaServiceHTTPServer(srv, storeMediaSvc)
