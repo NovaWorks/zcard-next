@@ -92,6 +92,20 @@ func (_c *AffiliateCommissionCreate) SetAmount(v int64) *AffiliateCommissionCrea
 	return _c
 }
 
+// SetCurrency sets the "currency" field.
+func (_c *AffiliateCommissionCreate) SetCurrency(v string) *AffiliateCommissionCreate {
+	_c.mutation.SetCurrency(v)
+	return _c
+}
+
+// SetNillableCurrency sets the "currency" field if the given value is not nil.
+func (_c *AffiliateCommissionCreate) SetNillableCurrency(v *string) *AffiliateCommissionCreate {
+	if v != nil {
+		_c.SetCurrency(*v)
+	}
+	return _c
+}
+
 // SetStatus sets the "status" field.
 func (_c *AffiliateCommissionCreate) SetStatus(v affiliatecommission.Status) *AffiliateCommissionCreate {
 	_c.mutation.SetStatus(v)
@@ -169,6 +183,10 @@ func (_c *AffiliateCommissionCreate) defaults() {
 		v := affiliatecommission.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.Currency(); !ok {
+		v := affiliatecommission.DefaultCurrency
+		_c.mutation.SetCurrency(v)
+	}
 	if _, ok := _c.mutation.Status(); !ok {
 		v := affiliatecommission.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -203,6 +221,14 @@ func (_c *AffiliateCommissionCreate) check() error {
 	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		return &ValidationError{Name: "amount", err: errors.New(`ent: missing required field "AffiliateCommission.amount"`)}
+	}
+	if _, ok := _c.mutation.Currency(); !ok {
+		return &ValidationError{Name: "currency", err: errors.New(`ent: missing required field "AffiliateCommission.currency"`)}
+	}
+	if v, ok := _c.mutation.Currency(); ok {
+		if err := affiliatecommission.CurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "AffiliateCommission.currency": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.Status(); !ok {
 		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "AffiliateCommission.status"`)}
@@ -280,6 +306,10 @@ func (_c *AffiliateCommissionCreate) createSpec() (*AffiliateCommission, *sqlgra
 	if value, ok := _c.mutation.Amount(); ok {
 		_spec.SetField(affiliatecommission.FieldAmount, field.TypeInt64, value)
 		_node.Amount = value
+	}
+	if value, ok := _c.mutation.Currency(); ok {
+		_spec.SetField(affiliatecommission.FieldCurrency, field.TypeString, value)
+		_node.Currency = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(affiliatecommission.FieldStatus, field.TypeEnum, value)
@@ -476,6 +506,18 @@ func (u *AffiliateCommissionUpsert) UpdateAmount() *AffiliateCommissionUpsert {
 // AddAmount adds v to the "amount" field.
 func (u *AffiliateCommissionUpsert) AddAmount(v int64) *AffiliateCommissionUpsert {
 	u.Add(affiliatecommission.FieldAmount, v)
+	return u
+}
+
+// SetCurrency sets the "currency" field.
+func (u *AffiliateCommissionUpsert) SetCurrency(v string) *AffiliateCommissionUpsert {
+	u.Set(affiliatecommission.FieldCurrency, v)
+	return u
+}
+
+// UpdateCurrency sets the "currency" field to the value that was provided on create.
+func (u *AffiliateCommissionUpsert) UpdateCurrency() *AffiliateCommissionUpsert {
+	u.SetExcluded(affiliatecommission.FieldCurrency)
 	return u
 }
 
@@ -718,6 +760,20 @@ func (u *AffiliateCommissionUpsertOne) AddAmount(v int64) *AffiliateCommissionUp
 func (u *AffiliateCommissionUpsertOne) UpdateAmount() *AffiliateCommissionUpsertOne {
 	return u.Update(func(s *AffiliateCommissionUpsert) {
 		s.UpdateAmount()
+	})
+}
+
+// SetCurrency sets the "currency" field.
+func (u *AffiliateCommissionUpsertOne) SetCurrency(v string) *AffiliateCommissionUpsertOne {
+	return u.Update(func(s *AffiliateCommissionUpsert) {
+		s.SetCurrency(v)
+	})
+}
+
+// UpdateCurrency sets the "currency" field to the value that was provided on create.
+func (u *AffiliateCommissionUpsertOne) UpdateCurrency() *AffiliateCommissionUpsertOne {
+	return u.Update(func(s *AffiliateCommissionUpsert) {
+		s.UpdateCurrency()
 	})
 }
 
@@ -1131,6 +1187,20 @@ func (u *AffiliateCommissionUpsertBulk) AddAmount(v int64) *AffiliateCommissionU
 func (u *AffiliateCommissionUpsertBulk) UpdateAmount() *AffiliateCommissionUpsertBulk {
 	return u.Update(func(s *AffiliateCommissionUpsert) {
 		s.UpdateAmount()
+	})
+}
+
+// SetCurrency sets the "currency" field.
+func (u *AffiliateCommissionUpsertBulk) SetCurrency(v string) *AffiliateCommissionUpsertBulk {
+	return u.Update(func(s *AffiliateCommissionUpsert) {
+		s.SetCurrency(v)
+	})
+}
+
+// UpdateCurrency sets the "currency" field to the value that was provided on create.
+func (u *AffiliateCommissionUpsertBulk) UpdateCurrency() *AffiliateCommissionUpsertBulk {
+	return u.Update(func(s *AffiliateCommissionUpsert) {
+		s.UpdateCurrency()
 	})
 }
 

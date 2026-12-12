@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
+	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	notifyport "github.com/NovaWorks/zcard-next/server/internal/mods/notify/port"
 
@@ -131,6 +132,10 @@ func (s *StoreAffiliateService) ListCommissions(ctx context.Context, req *storef
 		return nil, fmt.Errorf("affiliate.UNAUTHORIZED")
 	}
 	page, size := pageParams(req.GetPage(), req.GetPageSize())
+	base, err := data.BaseCurrency(ctx, s.repo.data)
+	if err != nil {
+		return nil, err
+	}
 	rows, total, err := s.repo.ListByUser(ctx, userID, page, size)
 	if err != nil {
 		return nil, err
@@ -140,10 +145,13 @@ func (s *StoreAffiliateService) ListCommissions(ctx context.Context, req *storef
 		item := &storefrontv1.CommissionItem{
 			Id: c.ID, OrderId: c.OrderID, Tier: int32(c.Tier),
 			BaseAmount: c.BaseAmount, Amount: c.Amount,
-			Status: string(c.Status), CreatedAt: c.CreatedAt.Unix(),
+			Status: string(c.Status), CreatedAt: c.CreatedAt.Unix(), Currency: c.Currency,
 		}
 		if !c.AvailableAt.IsZero() {
 			item.AvailableAt = c.AvailableAt.Unix()
+		}
+		if item.Currency == "" {
+			item.Currency = base
 		}
 		reply.Commissions = append(reply.Commissions, item)
 	}

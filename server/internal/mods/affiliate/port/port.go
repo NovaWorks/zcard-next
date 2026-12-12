@@ -14,6 +14,7 @@ type CommissionStats struct {
 
 // CommissionRow 佣金行（dashboard 列表消费；零依赖 DTO）。
 type CommissionRow struct {
+	Currency    string
 	ID          uint64
 	OrderID     uint64
 	BuyerID     uint64

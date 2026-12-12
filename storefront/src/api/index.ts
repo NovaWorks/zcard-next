@@ -569,6 +569,7 @@ export function createWithdrawal(body: { amount_cents: number; method_type: stri
 // ── 提现记录 + 收款码上传（佣金提现闭环）──
 
 export interface MyWithdrawalItem {
+  currency?: string;
   withdrawal_id: number;
   amount_cents: number;
   fee_cents: number;
@@ -773,6 +774,7 @@ export interface TeamMember {
 }
 
 export interface CommissionItem {
+  currency?: string;
   id: number;
   order_id: number;
   tier: number;

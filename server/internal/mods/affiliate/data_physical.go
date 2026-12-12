@@ -28,7 +28,7 @@ func (s *AffiliateService) OnOrderPaid(ctx context.Context, env events.Envelope)
 	if o.CommerceVersion != 1 {
 		return s.onOrderPaid(ctx, env)
 	}
-	return data.Tx(ctx, s.repo.data, func(ctx context.Context) error {
+	return data.CurrencyTx(ctx, s.repo.data, func(ctx context.Context) error {
 		o, e := data.LockFinancialOrder(ctx, s.repo.data, p.OrderID)
 		if e != nil {
 			return e
@@ -59,10 +59,12 @@ func (s *AffiliateService) reconcilePhysical(ctx context.Context, o *ent.Order) 
 	for tier := int8(1); tier <= 3; tier++ {
 		var original int64
 		var referrer uint64
+		var currency string
 		for _, row := range rows {
 			if row.Tier == tier {
 				original = max(original, data.Prorate(row.BaseAmount, int64(row.Rate), 10000))
 				referrer = row.ReferrerID
+				currency = row.Currency
 			}
 		}
 		key := fmt.Sprintf("physical_commission_reversed_%d", tier)
@@ -101,12 +103,12 @@ func (s *AffiliateService) reconcilePhysical(ctx context.Context, o *ent.Order) 
 			return fmt.Errorf("订单佣金分摊余额异常")
 		}
 		if debit > 0 {
-			e = s.wallet.DebitInTx(ctx, walletport.Entry{UserID: referrer, Direction: "out", Type: "commission_reversal", Amount: centsOf(debit), Reference: fmt.Sprintf("physical_commission:%d:%d:%d", o.ID, tier, target), Remark: "商品退款佣金扣回"})
+			e = s.wallet.DebitInTx(ctx, walletport.Entry{UserID: referrer, Currency: currency, Direction: "out", Type: "commission_reversal", Amount: centsOf(debit), Reference: fmt.Sprintf("physical_commission:%d:%d:%d", o.ID, tier, target), Remark: "商品退款佣金扣回"})
 			if e != nil {
 				if !errors.Is(e, walletport.ErrInsufficientBalance) {
 					return e
 				}
-				if e = s.repo.InsertDebt(ctx, 3_000_000_000_000+receipt.ID, referrer, tier, debit); e != nil {
+				if e = s.repo.InsertDebt(ctx, 3_000_000_000_000+receipt.ID, referrer, tier, debit, currency); e != nil {
 					return e
 				}
 			}
@@ -116,7 +118,7 @@ func (s *AffiliateService) reconcilePhysical(ctx context.Context, o *ent.Order) 
 	return c.Order.UpdateOneID(o.ID).SetExtra(o.Extra).Exec(ctx)
 }
 func (s *AffiliateService) physicalRefund(ctx context.Context, id uint64) error {
-	return data.Tx(ctx, s.repo.data, func(ctx context.Context) error {
+	return data.CurrencyTx(ctx, s.repo.data, func(ctx context.Context) error {
 		o, e := data.LockFinancialOrder(ctx, s.repo.data, id)
 		if e != nil {
 			return e
@@ -126,7 +128,7 @@ func (s *AffiliateService) physicalRefund(ctx context.Context, id uint64) error 
 }
 
 func (s *AffiliateService) confirmOne(ctx context.Context, id uint64) error {
-	return data.Tx(ctx, s.repo.data, func(ctx context.Context) error {
+	return data.CurrencyTx(ctx, s.repo.data, func(ctx context.Context) error {
 		client := data.Client(ctx, s.repo.data)
 		row, e := client.AffiliateCommission.Get(ctx, id)
 		if e != nil {
@@ -156,10 +158,10 @@ func (s *AffiliateService) confirmOne(ctx context.Context, id uint64) error {
 			return fmt.Errorf("佣金状态已变化")
 		}
 		if row.Amount > 0 {
-			return s.wallet.CreditInTx(ctx, walletport.Entry{UserID: row.ReferrerID, Direction: "in", Type: "commission", Amount: centsOf(row.Amount), Reference: refKey(id), Remark: "佣金到期确认"})
+			return s.wallet.CreditInTx(ctx, walletport.Entry{UserID: row.ReferrerID, Currency: row.Currency, Direction: "in", Type: "commission", Amount: centsOf(row.Amount), Reference: refKey(id), Remark: "佣金到期确认"})
 		}
 		if row.Amount < 0 {
-			return s.wallet.DebitInTx(ctx, walletport.Entry{UserID: row.ReferrerID, Direction: "out", Type: "commission_debt", Amount: centsOf(-row.Amount), Reference: debtRefKey(id), Remark: "佣金负债抵扣"})
+			return s.wallet.DebitInTx(ctx, walletport.Entry{UserID: row.ReferrerID, Currency: row.Currency, Direction: "out", Type: "commission_debt", Amount: centsOf(-row.Amount), Reference: debtRefKey(id), Remark: "佣金负债抵扣"})
 		}
 		return nil
 	})

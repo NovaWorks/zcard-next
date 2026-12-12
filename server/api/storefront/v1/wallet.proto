@@ -134,6 +134,7 @@ message MyWithdrawalItem {
   int64 paid_at = 10;
   int64 created_at = 11;
   string receipt = 12; // 打款回执（流水号/备注）
+  string currency = 13;
 }
 
 // CreateWithdrawalRequest 提现申请（金额/收款方式；method_type 须在白名单内）。

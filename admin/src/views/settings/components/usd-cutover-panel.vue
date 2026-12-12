@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { NAlert, NButton, NFormItem, NInput, NPopconfirm } from "naive-ui";
 import { request } from "@/service/request";
+import { RouterLink } from "vue-router";
+import { checkAuth } from "@/directives";
 import { newRequestId } from "../../../../../packages/request-id";
 
 interface Balance {
@@ -17,6 +19,7 @@ interface Plan {
   connections: { id: string; name: string }[];
   balances: Balance[];
   can_migrate_balances: boolean;
+  commission_counts?: Record<string, number>;
 }
 
 const props = defineProps<{ rate: string }>();
@@ -128,6 +131,11 @@ onMounted(preview);
         <ul class="list-disc pl-20px"><li v-for="reason in plan.blockers" :key="reason">{{ reason }}</li></ul>
       </NAlert>
       <NAlert v-else type="success">预检通过，切换时将换算 {{ plan.products }} 个商品的定价。</NAlert>
+      <NAlert v-if="plan.commission_counts" type="info" title="历史 CNY 佣金">
+        <p>待确认 {{ plan.commission_counts.pending_confirm || 0 }} 笔 · 可提现 {{ plan.commission_counts.available || 0 }} 笔 · 已提现 {{ plan.commission_counts.withdrawn || 0 }} 笔 · 已撤销 {{ plan.commission_counts.reversed || 0 }} 笔。</p>
+        <p>待确认佣金到期后入账。由会员在商城推广中心申请提现，管理员在「钱包管理 → 提现审核」按 CNY 处理。已结清记录保留原币。</p>
+        <RouterLink v-if="checkAuth('wallet:read') && checkAuth('dashboard:read')" class="text-primary" target="_blank" :to="{ name: 'wallet', query: { tab: 'commission' } }">查看佣金流水</RouterLink>
+      </NAlert>
       <div v-if="plan.balances.length" class="space-y-8px">
         <p>当前待迁余额。每次最多显示 30 个会员钱包及 30 个专属账户。</p>
         <div v-for="row in plan.balances" :key="`${row.kind}:${row.id}`" class="flex flex-wrap items-center justify-between gap-8px">

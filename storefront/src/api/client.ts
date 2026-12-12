@@ -132,6 +132,10 @@ export function getCurrency(): CurrencyMeta {
   return { ...currencyMeta };
 }
 
+export function formatLedgerMoney(cents: number, currency?: string): string {
+  return currency ? formatCents(cents, 2) + " " + currency : formatBaseMoney(cents);
+}
+
 export function formatBaseMoney(cents: number, minPrecision = 0): string {
   const meta = getBaseCurrency();
   const amount = formatCents(cents, Math.max(meta.precision, minPrecision));

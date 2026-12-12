@@ -137,6 +137,7 @@ func (AffiliateCommission) Fields() []ent.Field {
 			Comment("费率快照（万分比）"),
 		field.Int64("base_amount").Comment("计算基数（分：订单金额或毛利，settings 口径）"),
 		field.Int64("amount").Comment("佣金（分）"),
+		field.String("currency").MaxLen(3).Default("").Comment("原始结算币种；空值为尚未切币的旧记录"),
 		field.Enum("status").Values("pending_confirm", "available", "withdrawn", "reversed").Default("pending_confirm"),
 		field.Time("available_at").SchemaType(mysqlTime).Optional().Comment("冻结到期"),
 	}

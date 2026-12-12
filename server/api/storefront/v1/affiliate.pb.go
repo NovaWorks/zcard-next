@@ -405,6 +405,7 @@ type CommissionItem struct {
 	Status        string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`  // pending_confirm | available | withdrawn | reversed
 	AvailableAt   int64                  `protobuf:"varint,7,opt,name=available_at,json=availableAt,proto3" json:"available_at,omitempty"`
 	CreatedAt     int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Currency      string                 `protobuf:"bytes,9,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -493,6 +494,13 @@ func (x *CommissionItem) GetCreatedAt() int64 {
 		return x.CreatedAt
 	}
 	return 0
+}
+
+func (x *CommissionItem) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
 }
 
 type ListMyCommissionsReply struct {
@@ -602,7 +610,7 @@ const file_storefront_v1_affiliate_proto_rawDesc = "" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"K\n" +
 	"\x18ListMyCommissionsRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"\xe2\x01\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"\xfe\x01\n" +
 	"\x0eCommissionItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x12\n" +
@@ -613,7 +621,8 @@ const file_storefront_v1_affiliate_proto_rawDesc = "" +
 	"\x06status\x18\x06 \x01(\tR\x06status\x12!\n" +
 	"\favailable_at\x18\a \x01(\x03R\vavailableAt\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\b \x01(\x03R\tcreatedAt\"\xaa\x01\n" +
+	"created_at\x18\b \x01(\x03R\tcreatedAt\x12\x1a\n" +
+	"\bcurrency\x18\t \x01(\tR\bcurrency\"\xaa\x01\n" +
 	"\x16ListMyCommissionsReply\x12I\n" +
 	"\vcommissions\x18\x01 \x03(\v2'.zcard.api.storefront.v1.CommissionItemR\vcommissions\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +

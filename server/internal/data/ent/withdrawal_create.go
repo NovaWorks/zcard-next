@@ -62,6 +62,20 @@ func (_c *WithdrawalCreate) SetAmount(v int64) *WithdrawalCreate {
 	return _c
 }
 
+// SetCurrency sets the "currency" field.
+func (_c *WithdrawalCreate) SetCurrency(v string) *WithdrawalCreate {
+	_c.mutation.SetCurrency(v)
+	return _c
+}
+
+// SetNillableCurrency sets the "currency" field if the given value is not nil.
+func (_c *WithdrawalCreate) SetNillableCurrency(v *string) *WithdrawalCreate {
+	if v != nil {
+		_c.SetCurrency(*v)
+	}
+	return _c
+}
+
 // SetFee sets the "fee" field.
 func (_c *WithdrawalCreate) SetFee(v int64) *WithdrawalCreate {
 	_c.mutation.SetFee(v)
@@ -215,6 +229,10 @@ func (_c *WithdrawalCreate) defaults() {
 		v := withdrawal.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	if _, ok := _c.mutation.Currency(); !ok {
+		v := withdrawal.DefaultCurrency
+		_c.mutation.SetCurrency(v)
+	}
 	if _, ok := _c.mutation.Fee(); !ok {
 		v := withdrawal.DefaultFee
 		_c.mutation.SetFee(v)
@@ -238,6 +256,14 @@ func (_c *WithdrawalCreate) check() error {
 	}
 	if _, ok := _c.mutation.Amount(); !ok {
 		return &ValidationError{Name: "amount", err: errors.New(`ent: missing required field "Withdrawal.amount"`)}
+	}
+	if _, ok := _c.mutation.Currency(); !ok {
+		return &ValidationError{Name: "currency", err: errors.New(`ent: missing required field "Withdrawal.currency"`)}
+	}
+	if v, ok := _c.mutation.Currency(); ok {
+		if err := withdrawal.CurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "Withdrawal.currency": %w`, err)}
+		}
 	}
 	if _, ok := _c.mutation.Fee(); !ok {
 		return &ValidationError{Name: "fee", err: errors.New(`ent: missing required field "Withdrawal.fee"`)}
@@ -311,6 +337,10 @@ func (_c *WithdrawalCreate) createSpec() (*Withdrawal, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Amount(); ok {
 		_spec.SetField(withdrawal.FieldAmount, field.TypeInt64, value)
 		_node.Amount = value
+	}
+	if value, ok := _c.mutation.Currency(); ok {
+		_spec.SetField(withdrawal.FieldCurrency, field.TypeString, value)
+		_node.Currency = value
 	}
 	if value, ok := _c.mutation.Fee(); ok {
 		_spec.SetField(withdrawal.FieldFee, field.TypeInt64, value)
@@ -441,6 +471,18 @@ func (u *WithdrawalUpsert) UpdateAmount() *WithdrawalUpsert {
 // AddAmount adds v to the "amount" field.
 func (u *WithdrawalUpsert) AddAmount(v int64) *WithdrawalUpsert {
 	u.Add(withdrawal.FieldAmount, v)
+	return u
+}
+
+// SetCurrency sets the "currency" field.
+func (u *WithdrawalUpsert) SetCurrency(v string) *WithdrawalUpsert {
+	u.Set(withdrawal.FieldCurrency, v)
+	return u
+}
+
+// UpdateCurrency sets the "currency" field to the value that was provided on create.
+func (u *WithdrawalUpsert) UpdateCurrency() *WithdrawalUpsert {
+	u.SetExcluded(withdrawal.FieldCurrency)
 	return u
 }
 
@@ -686,6 +728,20 @@ func (u *WithdrawalUpsertOne) AddAmount(v int64) *WithdrawalUpsertOne {
 func (u *WithdrawalUpsertOne) UpdateAmount() *WithdrawalUpsertOne {
 	return u.Update(func(s *WithdrawalUpsert) {
 		s.UpdateAmount()
+	})
+}
+
+// SetCurrency sets the "currency" field.
+func (u *WithdrawalUpsertOne) SetCurrency(v string) *WithdrawalUpsertOne {
+	return u.Update(func(s *WithdrawalUpsert) {
+		s.SetCurrency(v)
+	})
+}
+
+// UpdateCurrency sets the "currency" field to the value that was provided on create.
+func (u *WithdrawalUpsertOne) UpdateCurrency() *WithdrawalUpsertOne {
+	return u.Update(func(s *WithdrawalUpsert) {
+		s.UpdateCurrency()
 	})
 }
 
@@ -1120,6 +1176,20 @@ func (u *WithdrawalUpsertBulk) AddAmount(v int64) *WithdrawalUpsertBulk {
 func (u *WithdrawalUpsertBulk) UpdateAmount() *WithdrawalUpsertBulk {
 	return u.Update(func(s *WithdrawalUpsert) {
 		s.UpdateAmount()
+	})
+}
+
+// SetCurrency sets the "currency" field.
+func (u *WithdrawalUpsertBulk) SetCurrency(v string) *WithdrawalUpsertBulk {
+	return u.Update(func(s *WithdrawalUpsert) {
+		s.SetCurrency(v)
+	})
+}
+
+// UpdateCurrency sets the "currency" field to the value that was provided on create.
+func (u *WithdrawalUpsertBulk) UpdateCurrency() *WithdrawalUpsertBulk {
+	return u.Update(func(s *WithdrawalUpsert) {
+		s.UpdateCurrency()
 	})
 }
 

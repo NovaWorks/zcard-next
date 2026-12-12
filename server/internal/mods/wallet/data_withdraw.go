@@ -29,7 +29,12 @@ func (r *WalletRepoImpl) SetCommissionConsumer(c CommissionConsumer) { r.commiss
 // 合计——不锁钱包余额、不逐行锁佣金行；打款时 FIFO 消耗佣金置 withdrawn）。
 // 可提校验由 service 层完成（stats.available − frozen ≥ amount）。
 func (r *WalletRepoImpl) CreateWithdrawal(ctx context.Context, userID uint64, amount, fee int64, method map[string]any) (*ent.Withdrawal, error) {
+	currency, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
 	return data.Client(ctx, r.data).Withdrawal.Create().
+		SetCurrency(currency).
 		SetUserID(userID).
 		SetAmount(amount).
 		SetFee(fee).
@@ -111,7 +116,7 @@ func (r *WalletRepoImpl) ReviewWithdrawal(ctx context.Context, id uint64, approv
 // （available→withdrawn，末行拆分；线下人工转账不动钱包账户）。
 func (r *WalletRepoImpl) PayWithdrawal(ctx context.Context, id uint64, receipt string) (*ent.Withdrawal, error) {
 	var w *ent.Withdrawal
-	err := data.Tx(ctx, r.data, func(txCtx context.Context) error {
+	err := data.CurrencyTx(ctx, r.data, func(txCtx context.Context) error {
 		client := data.Client(txCtx, r.data)
 		w, _ = client.Withdrawal.Get(txCtx, id)
 		if w == nil {
@@ -139,8 +144,8 @@ func (r *WalletRepoImpl) PayWithdrawal(ctx context.Context, id uint64, receipt s
 		if receipt != "" {
 			upd.SetReceipt(receipt)
 		}
-		w, _ = upd.Save(txCtx)
-		return nil
+		w, e = upd.Save(txCtx)
+		return e
 	})
 	return w, err
 }

@@ -37,6 +37,7 @@ type usdCutoverResult struct {
 	Applied            bool                   `json:"applied"`
 	Connections        []usdCutoverConnection `json:"connections"`
 	Balances           []usdCutoverBalance    `json:"balances"`
+	CommissionCounts   map[string]int         `json:"commission_counts,omitempty"`
 	CanMigrateBalances bool                   `json:"can_migrate_balances"`
 }
 
@@ -122,7 +123,8 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 					Status string `json:"status"`
 					Count  int    `json:"count"`
 				}
-				if err := c.AffiliateCommission.Query().GroupBy(affiliatecommission.FieldStatus).
+				commissionRows := c.AffiliateCommission.Query().Where(affiliatecommission.CurrencyIn("", "CNY"))
+				if err := commissionRows.Clone().GroupBy(affiliatecommission.FieldStatus).
 					Aggregate(ent.Count()).Scan(ctx, &statusCounts); err != nil {
 					return err
 				}
@@ -130,8 +132,16 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 				for _, row := range statusCounts {
 					counts[row.Status] = row.Count
 				}
-				out.Blockers = append(out.Blockers, fmt.Sprintf("旧佣金须按原币核对（待确认 %d、可提现 %d、已提现 %d、已撤销 %d）",
-					counts["pending_confirm"], counts["available"], counts["withdrawn"], counts["reversed"]))
+				out.CommissionCounts = counts
+				// Negative available rows are already collected debts, with no payout remaining.
+				payable, err := commissionRows.Where(affiliatecommission.StatusEQ(affiliatecommission.StatusAvailable), affiliatecommission.AmountGT(0)).Count(ctx)
+				if err != nil {
+					return err
+				}
+				counts["available"] = payable
+				if pending := counts["pending_confirm"]; pending > 0 || payable > 0 {
+					out.Blockers = append(out.Blockers, fmt.Sprintf("旧佣金须按 CNY 结清（待确认 %d 笔、可提现 %d 笔）", pending, payable))
+				}
 			default:
 				out.Blockers = append(out.Blockers, item)
 			}
@@ -383,6 +393,13 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 			if e := c.Currency.UpdateOneID(change.id).SetRate(change.rate).Exec(ctx); e != nil {
 				return e
 			}
+		}
+		// Preserve the currency of completed legacy rows before the base changes.
+		if err := c.AffiliateCommission.Update().Where(affiliatecommission.Currency("")).SetCurrency(base).Exec(ctx); err != nil {
+			return err
+		}
+		if err := c.Withdrawal.Update().Where(withdrawal.Currency("")).SetCurrency(base).Exec(ctx); err != nil {
+			return err
 		}
 		if err := repo.Put(ctx, "i18n", "base_currency", json.RawMessage(`"USD"`)); err != nil {
 			return err

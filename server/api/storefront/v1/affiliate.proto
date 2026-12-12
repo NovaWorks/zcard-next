@@ -71,6 +71,7 @@ message CommissionItem {
   string status = 6; // pending_confirm | available | withdrawn | reversed
   int64 available_at = 7;
   int64 created_at = 8;
+  string currency = 9;
 }
 
 message ListMyCommissionsReply {

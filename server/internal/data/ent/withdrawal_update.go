@@ -76,6 +76,20 @@ func (_u *WithdrawalUpdate) AddAmount(v int64) *WithdrawalUpdate {
 	return _u
 }
 
+// SetCurrency sets the "currency" field.
+func (_u *WithdrawalUpdate) SetCurrency(v string) *WithdrawalUpdate {
+	_u.mutation.SetCurrency(v)
+	return _u
+}
+
+// SetNillableCurrency sets the "currency" field if the given value is not nil.
+func (_u *WithdrawalUpdate) SetNillableCurrency(v *string) *WithdrawalUpdate {
+	if v != nil {
+		_u.SetCurrency(*v)
+	}
+	return _u
+}
+
 // SetFee sets the "fee" field.
 func (_u *WithdrawalUpdate) SetFee(v int64) *WithdrawalUpdate {
 	_u.mutation.ResetFee()
@@ -267,6 +281,11 @@ func (_u *WithdrawalUpdate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *WithdrawalUpdate) check() error {
+	if v, ok := _u.mutation.Currency(); ok {
+		if err := withdrawal.CurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "Withdrawal.currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := withdrawal.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Withdrawal.status": %w`, err)}
@@ -311,6 +330,9 @@ func (_u *WithdrawalUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.AddedAmount(); ok {
 		_spec.AddField(withdrawal.FieldAmount, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Currency(); ok {
+		_spec.SetField(withdrawal.FieldCurrency, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Fee(); ok {
 		_spec.SetField(withdrawal.FieldFee, field.TypeInt64, value)
@@ -422,6 +444,20 @@ func (_u *WithdrawalUpdateOne) SetNillableAmount(v *int64) *WithdrawalUpdateOne 
 // AddAmount adds value to the "amount" field.
 func (_u *WithdrawalUpdateOne) AddAmount(v int64) *WithdrawalUpdateOne {
 	_u.mutation.AddAmount(v)
+	return _u
+}
+
+// SetCurrency sets the "currency" field.
+func (_u *WithdrawalUpdateOne) SetCurrency(v string) *WithdrawalUpdateOne {
+	_u.mutation.SetCurrency(v)
+	return _u
+}
+
+// SetNillableCurrency sets the "currency" field if the given value is not nil.
+func (_u *WithdrawalUpdateOne) SetNillableCurrency(v *string) *WithdrawalUpdateOne {
+	if v != nil {
+		_u.SetCurrency(*v)
+	}
 	return _u
 }
 
@@ -629,6 +665,11 @@ func (_u *WithdrawalUpdateOne) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *WithdrawalUpdateOne) check() error {
+	if v, ok := _u.mutation.Currency(); ok {
+		if err := withdrawal.CurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "Withdrawal.currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := withdrawal.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "Withdrawal.status": %w`, err)}
@@ -690,6 +731,9 @@ func (_u *WithdrawalUpdateOne) sqlSave(ctx context.Context) (_node *Withdrawal, 
 	}
 	if value, ok := _u.mutation.AddedAmount(); ok {
 		_spec.AddField(withdrawal.FieldAmount, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Currency(); ok {
+		_spec.SetField(withdrawal.FieldCurrency, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Fee(); ok {
 		_spec.SetField(withdrawal.FieldFee, field.TypeInt64, value)

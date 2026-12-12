@@ -22,6 +22,8 @@ const (
 	FieldUserID = "user_id"
 	// FieldAmount holds the string denoting the amount field in the database.
 	FieldAmount = "amount"
+	// FieldCurrency holds the string denoting the currency field in the database.
+	FieldCurrency = "currency"
 	// FieldFee holds the string denoting the fee field in the database.
 	FieldFee = "fee"
 	// FieldMethod holds the string denoting the method field in the database.
@@ -49,6 +51,7 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldUserID,
 	FieldAmount,
+	FieldCurrency,
 	FieldFee,
 	FieldMethod,
 	FieldStatus,
@@ -76,6 +79,10 @@ var (
 	DefaultUpdatedAt func() time.Time
 	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
 	UpdateDefaultUpdatedAt func() time.Time
+	// DefaultCurrency holds the default value on creation for the "currency" field.
+	DefaultCurrency string
+	// CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
+	CurrencyValidator func(string) error
 	// DefaultFee holds the default value on creation for the "fee" field.
 	DefaultFee int64
 	// RejectReasonValidator is a validator for the "reject_reason" field. It is called by the builders before save.
@@ -138,6 +145,11 @@ func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByAmount orders the results by the amount field.
 func ByAmount(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAmount, opts...).ToFunc()
+}
+
+// ByCurrency orders the results by the currency field.
+func ByCurrency(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCurrency, opts...).ToFunc()
 }
 
 // ByFee orders the results by the fee field.

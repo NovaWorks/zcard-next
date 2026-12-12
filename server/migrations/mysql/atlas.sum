@@ -1,4 +1,4 @@
-h1:8z3wwFlKioFH0x73Ob6EsTc1uYIbPlpucKl0BM1FZUw=
+h1:u1IoORQlS8umT64cCqSbIlquNW2zNdP7L/gbaOfLXpU=
 20260815190733_init.sql h1:aTI2MMPniza4QyrpCy0f3vnBpQNott2wpRT9w4UF7Y0=
 20260815195921_add_failed_tasks.sql h1:Nnr87jsjSLxKmhYvtqAcTPXw8qPMrZ4WP0UG9h3r0qg=
 20260815201551_v1_full_schema.sql h1:/iBXYqYVfieY/o73I07xmhjaYwlzY98ujJGY9EdWl+Y=
@@ -61,3 +61,4 @@ h1:8z3wwFlKioFH0x73Ob6EsTc1uYIbPlpucKl0BM1FZUw=
 20261206061607_plugin_foundation.sql h1:LiGMUonNQ0Z0tA6LBhGe3qVZCbT98wjdnzmRI3XeM3I=
 20261206074857_plugin_ui.sql h1:SKknOwlui0jUUxBhJ6N1Xk4h0bzfxaXPVtbAgfde3Ps=
 20261210080000_usd_settlement_ledgers.sql h1:glnM/duDot9I+1KTcSy3GIWcA1dq0PP1qUU89QmKSJI=
+20261212080000_affiliate_commission_currency.sql h1:VrgkI/KVWN941BCd84OulcbZONLP2TCxp9Z2mJRzR3U=

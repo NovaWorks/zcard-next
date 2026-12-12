@@ -90,8 +90,8 @@
             <td class="muted">{{ fmtTime(c.created_at) }}</td>
             <td>#{{ c.order_id }}</td>
             <td>L{{ c.tier }}</td>
-            <td>{{ formatMoney(c.base_amount) }}</td>
-            <td :class="c.amount >= 0 ? 'success' : 'error'">{{ formatSignedMoney(c.amount) }}</td>
+            <td>{{ commissionMoney(c.base_amount, c.currency) }}</td>
+            <td :class="c.amount >= 0 ? 'success' : 'error'">{{ commissionMoney(c.amount, c.currency, true) }}</td>
             <td><span :class="commissionBadge(c.status)">{{ commissionText(c.status) }}</span></td>
           </tr>
           <tr v-if="!commissions.length"><td colspan="6" class="muted" style="text-align: center;">{{ $t('暂无佣金记录') }}</td></tr>
@@ -105,8 +105,8 @@
             <span :class="commissionBadge(c.status)">{{ commissionText(c.status) }}</span>
           </div>
           <div class="mcard-row">
-            <span class="muted">{{ fmtTime(c.created_at) }} {{ $t('· 基数') }} {{ formatMoney(c.base_amount) }}</span>
-            <span :class="c.amount >= 0 ? 'success' : 'error'" style="font-weight: 700;">{{ formatSignedMoney(c.amount) }}</span>
+            <span class="muted">{{ fmtTime(c.created_at) }} {{ $t('· 基数') }} {{ commissionMoney(c.base_amount, c.currency) }}</span>
+            <span :class="c.amount >= 0 ? 'success' : 'error'" style="font-weight: 700;">{{ commissionMoney(c.amount, c.currency, true) }}</span>
           </div>
         </div>
         <div v-if="!commissions.length" class="muted" style="text-align: center; padding: 16px 0;">{{ $t('暂无佣金记录') }}</div>
@@ -142,6 +142,13 @@ import {
   type MyAffiliateReply, type TeamMember, type CommissionItem
 } from '@/api';
 import { formatMoney, formatSignedMoney } from '@/api/client';
+import { formatCents } from '../../../packages/money/index';
+
+function commissionMoney(cents: number, currency?: string, signed = false) {
+  if (!currency) return signed ? formatSignedMoney(cents) : formatMoney(cents);
+  const value = formatCents(cents, 2);
+  return `${signed && cents > 0 ? '+' : ''}${value} ${currency}`;
+}
 
 const affiliateConfig = ref<AffiliateConfig | null>(null);
 const configError = ref('');

@@ -63,9 +63,9 @@ const columns: DataTableColumns<any> = [
     title: "金额",
     key: "amount_cents",
     width: 90,
-    render: (row) => formatMoney(row.amount_cents),
+    render: (row) => formatMoney(row.amount_cents, row.currency),
   },
-  { title: "手续费", key: "fee_cents", width: 84, render: (row) => formatMoney(row.fee_cents) },
+  { title: "手续费", key: "fee_cents", width: 84, render: (row) => formatMoney(row.fee_cents, row.currency) },
   {
     title: "方式",
     key: "method_type",
@@ -216,7 +216,7 @@ onMounted(load);
 <NModal :show="showPay" preset="card" :title="`确认打款 #${payTarget?.id || ''}`" style="width: 440px" @update:show="(v: boolean) => (showPay = v)">
   <div v-if="payTarget" class="flex flex-col gap-10px">
     <div class="rounded-8px bg-#f8fafc px-12px py-10px text-13px">
-      <div>提现金额：<b class="text-#ff5722">{{ formatMoney(payTarget.amount_cents) }}</b></div>
+      <div>提现金额：<b class="text-#ff5722">{{ formatMoney(payTarget.amount_cents, payTarget.currency) }}</b></div>
       <div class="mt-4px">收款方式：{{ payTarget.method_name || methodText(payTarget.method_type) }}</div>
       <div class="mt-4px break-all">收款账号：{{ payTarget.account }}</div>
       <div class="mt-4px text-#d03050">请核对已线下转账完成后再确认</div>
@@ -245,7 +245,7 @@ onMounted(load);
 <NModal :show="showPay" preset="card" :title="`确认打款 #${payTarget?.id || ''}`" style="width: 440px" @update:show="(v: boolean) => (showPay = v)">
   <div v-if="payTarget" class="flex flex-col gap-10px">
     <div class="rounded-8px bg-#f8fafc px-12px py-10px text-13px">
-      <div>提现金额：<b class="text-#ff5722">{{ formatMoney(payTarget.amount_cents) }}</b></div>
+      <div>提现金额：<b class="text-#ff5722">{{ formatMoney(payTarget.amount_cents, payTarget.currency) }}</b></div>
       <div class="mt-4px">收款方式：{{ payTarget.method_name || methodText(payTarget.method_type) }}</div>
       <div class="mt-4px break-all">收款账号：{{ payTarget.account }}</div>
       <div class="mt-4px text-#d03050">请核对已线下转账完成后再确认</div>

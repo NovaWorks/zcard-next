@@ -51,7 +51,12 @@ func (r *CommissionRepo) Insert(ctx context.Context, row CommissionRow) error {
 	if exists {
 		return ErrDuplicate
 	}
-	_, err := data.Client(ctx, r.data).AffiliateCommission.Create().
+	currency, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return err
+	}
+	_, err = data.Client(ctx, r.data).AffiliateCommission.Create().
+		SetCurrency(currency).
 		SetOrderID(row.OrderID).
 		SetBuyerID(row.BuyerID).
 		SetReferrerID(row.ReferrerID).
@@ -105,7 +110,7 @@ func (r *CommissionRepo) MarkReversed(ctx context.Context, id uint64) error {
 
 // InsertDebt 负债行（负数佣金；tier 取负标记与原行区分 UNIQUE(order_id,tier)；
 // cron 重试扣款直至余额充足——负债态抵扣后续佣金语义）。
-func (r *CommissionRepo) InsertDebt(ctx context.Context, orderID, referrerID uint64, tier int8, amount int64) error {
+func (r *CommissionRepo) InsertDebt(ctx context.Context, orderID, referrerID uint64, tier int8, amount int64, currency string) error {
 	_, err := data.Client(ctx, r.data).AffiliateCommission.Create().
 		SetOrderID(orderID).
 		SetBuyerID(0). // 负债行无买家语义（逆向产生）
@@ -114,6 +119,7 @@ func (r *CommissionRepo) InsertDebt(ctx context.Context, orderID, referrerID uin
 		SetRate(0).
 		SetBaseAmount(0).
 		SetAmount(-amount). // 负数 = 负债
+		SetCurrency(currency).
 		SetStatus(affiliatecommission.StatusPendingConfirm).
 		SetAvailableAt(time.Now().UTC()).
 		Save(ctx)
@@ -138,8 +144,12 @@ func (r *CommissionRepo) ListByUser(ctx context.Context, userID uint64, page, si
 
 // StatsByUser 用户统计（port.CommissionReader 实现）。
 func (r *CommissionRepo) StatsByUser(ctx context.Context, userID uint64) (*port.CommissionStats, error) {
+	base, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := data.Client(ctx, r.data).AffiliateCommission.Query().
-		Where(affiliatecommission.ReferrerID(userID)).
+		Where(affiliatecommission.ReferrerID(userID), affiliatecommission.CurrencyIn("", base)).
 		All(ctx)
 	if err != nil {
 		return nil, err
@@ -183,6 +193,10 @@ func (r *CommissionRepo) ListAll(ctx context.Context, status string, page, size 
 
 // ListCommissions port 方法（DTO 转换）。
 func (r *CommissionRepo) ListCommissions(ctx context.Context, status string, page, size int) ([]port.CommissionRow, int64, error) {
+	base, err := data.BaseCurrency(ctx, r.data)
+	if err != nil {
+		return nil, 0, err
+	}
 	rows, total, err := r.ListAll(ctx, status, page, size)
 	if err != nil {
 		return nil, 0, err
@@ -193,6 +207,10 @@ func (r *CommissionRepo) ListCommissions(ctx context.Context, status string, pag
 			ID: c.ID, OrderID: c.OrderID, BuyerID: c.BuyerID, ReferrerID: c.ReferrerID,
 			Tier: int32(c.Tier), Rate: c.Rate, BaseAmount: c.BaseAmount, Amount: c.Amount,
 			Status: string(c.Status), CreatedAt: c.CreatedAt.Unix(),
+		}
+		row.Currency = c.Currency
+		if row.Currency == "" {
+			row.Currency = base
 		}
 		if !c.AvailableAt.IsZero() {
 			row.AvailableAt = c.AvailableAt.Unix()
@@ -278,7 +296,11 @@ func (r *CommissionRepo) ConsumeAvailableFIFO(ctx context.Context, userID uint64
 	}
 	return data.Tx(ctx, r.data, func(ctx context.Context) error {
 		c := data.Client(ctx, r.data)
-		rows, err := c.AffiliateCommission.Query().Where(affiliatecommission.ReferrerID(userID), affiliatecommission.StatusEQ(affiliatecommission.StatusAvailable), affiliatecommission.AmountGT(0)).Order(ent.Asc(affiliatecommission.FieldID)).All(ctx)
+		base, err := data.BaseCurrency(ctx, r.data)
+		if err != nil {
+			return err
+		}
+		rows, err := c.AffiliateCommission.Query().Where(affiliatecommission.ReferrerID(userID), affiliatecommission.CurrencyIn("", base), affiliatecommission.StatusEQ(affiliatecommission.StatusAvailable), affiliatecommission.AmountGT(0)).Order(ent.Asc(affiliatecommission.FieldID)).All(ctx)
 		if err != nil {
 			return err
 		}
@@ -305,7 +327,7 @@ func (r *CommissionRepo) ConsumeAvailableFIFO(ctx context.Context, userID uint64
 				// Preserve the historical split-row identity, accumulating subsequent withdrawals.
 				split, e := c.AffiliateCommission.Query().Where(affiliatecommission.OrderID(row.OrderID+1_000_000_000_000), affiliatecommission.Tier(row.Tier)).Only(ctx)
 				if ent.IsNotFound(e) {
-					create := c.AffiliateCommission.Create().SetReferrerID(row.ReferrerID).SetOrderID(row.OrderID + 1_000_000_000_000).SetBuyerID(row.BuyerID).SetTier(row.Tier).SetRate(row.Rate).SetBaseAmount(row.BaseAmount).SetAmount(take).SetStatus(affiliatecommission.StatusWithdrawn)
+					create := c.AffiliateCommission.Create().SetReferrerID(row.ReferrerID).SetOrderID(row.OrderID + 1_000_000_000_000).SetBuyerID(row.BuyerID).SetTier(row.Tier).SetRate(row.Rate).SetBaseAmount(row.BaseAmount).SetAmount(take).SetCurrency(row.Currency).SetStatus(affiliatecommission.StatusWithdrawn)
 					if !row.AvailableAt.IsZero() {
 						create.SetAvailableAt(row.AvailableAt)
 					}

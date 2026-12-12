@@ -101,27 +101,38 @@ func (s *StoreWalletService) CreateWithdrawal(ctx context.Context, req *storefro
 	if matched.Type == "usdt_trc20" && !usdtTrc20Re.MatchString(req.GetAccount()) {
 		return nil, errors.BadRequest("wallet.USDT_ADDRESS_INVALID", "USDT TRC20 地址格式不正确（T 开头 34 位）")
 	}
-	// 佣金余额校验（可提 = available − 冻结中提现单）
-	if s.commissions != nil {
-		stats, err := s.commissions.StatsByUser(ctx, claims.Subject)
+	var w *ent.Withdrawal
+	err := data.CurrencyTx(ctx, s.data, func(ctx context.Context) error {
+		// 佣金余额校验（可提 = available − 冻结中提现单）
+		if s.commissions != nil {
+			stats, err := s.commissions.StatsByUser(ctx, claims.Subject)
+			if err != nil {
+				return errors.InternalServer("wallet.WITHDRAW_FAILED", "佣金查询失败")
+			}
+			frozen, err := s.commissions.FrozenWithdrawAmount(ctx, claims.Subject)
+			if err != nil {
+				return errors.InternalServer("wallet.WITHDRAW_FAILED", "提现冻结金额查询失败")
+			}
+			if stats.AvailableCents-frozen < amount {
+				return errors.BadRequest("wallet.INSUFFICIENT_COMMISSION", "可提佣金不足")
+			}
+		}
+		method := map[string]any{
+			"type": matched.Type, "name": matched.Name, "account": req.GetAccount(),
+		}
+		if qr := req.GetQrCodeUrl(); qr != "" {
+			method["qr_code_url"] = qr // 收款码图片 URL（微信/支付宝；admin 审核展示）
+		}
+		fee := policy.feeOf(amount)
+		var err error
+		w, err = s.repo.CreateWithdrawal(ctx, claims.Subject, amount, fee, method)
 		if err != nil {
-			return nil, errors.InternalServer("wallet.WITHDRAW_FAILED", "佣金查询失败")
+			return mapWithdrawErr(err)
 		}
-		frozen, _ := s.commissions.FrozenWithdrawAmount(ctx, claims.Subject)
-		if stats.AvailableCents-frozen < amount {
-			return nil, errors.BadRequest("wallet.INSUFFICIENT_COMMISSION", "可提佣金不足")
-		}
-	}
-	method := map[string]any{
-		"type": matched.Type, "name": matched.Name, "account": req.GetAccount(),
-	}
-	if qr := req.GetQrCodeUrl(); qr != "" {
-		method["qr_code_url"] = qr // 收款码图片 URL（微信/支付宝；admin 审核展示）
-	}
-	fee := policy.feeOf(amount)
-	w, err := s.repo.CreateWithdrawal(ctx, claims.Subject, amount, fee, method)
+		return nil
+	})
 	if err != nil {
-		return nil, mapWithdrawErr(err)
+		return nil, err
 	}
 	return &storefrontv1.CreateWithdrawalReply{
 		WithdrawalId: w.ID, AmountCents: w.Amount, FeeCents: w.Fee,
@@ -144,7 +155,7 @@ func (s *StoreWalletService) ListMyWithdrawals(ctx context.Context, req *storefr
 	for _, w := range rows {
 		item := &storefrontv1.MyWithdrawalItem{
 			WithdrawalId: w.ID, AmountCents: w.Amount, FeeCents: w.Fee,
-			Status: string(w.Status), RejectReason: w.RejectReason,
+			Status: string(w.Status), RejectReason: w.RejectReason, Currency: w.Currency,
 		}
 		var m struct {
 			Type    string `json:"type"`
@@ -248,7 +259,7 @@ func withdrawPage(page, pageSize int32) (int, int) {
 func toWithdrawalPB(w *ent.Withdrawal) *adminv1.WithdrawalItem {
 	out := &adminv1.WithdrawalItem{
 		Id: w.ID, UserId: w.UserID, AmountCents: w.Amount, FeeCents: w.Fee,
-		Status: string(w.Status), RejectReason: w.RejectReason,
+		Status: string(w.Status), RejectReason: w.RejectReason, Currency: w.Currency,
 	}
 	var m struct {
 		Type      string `json:"type"`

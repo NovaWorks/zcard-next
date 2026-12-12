@@ -6,7 +6,7 @@ package affiliate
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"fmt"
 	"testing"
 	"time"
@@ -15,6 +15,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/affiliatecommission"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/user"
 	walletport "github.com/NovaWorks/zcard-next/server/internal/mods/wallet/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/db"
@@ -50,7 +51,7 @@ func (w *fakeWallet) DebitInTx(_ context.Context, e walletport.Entry) error {
 		}
 	}
 	if w.balance[e.UserID] < int64(e.Amount) {
-		return errors.New("wallet.BALANCE_INSUFFICIENT")
+		return walletport.ErrInsufficientBalance
 	}
 	w.debits = append(w.debits, e)
 	w.balance[e.UserID] -= int64(e.Amount)
@@ -327,5 +328,36 @@ func TestStatsAndTeam(t *testing.T) {
 	stats, _ := repo.StatsByUser(ctx, 7)
 	if stats.PendingCents != 500 {
 		t.Fatalf("7 冻结中应 500: %+v", stats)
+	}
+}
+
+func TestOldCommissionRefundKeepsOriginalCurrency(t *testing.T) {
+	ctx := t.Context()
+	w := newFakeWallet()
+	svc, repo, d := newEngine(t, w, `confirm_days=0`)
+	d.Client.AffiliateCommission.Create().SetOrderID(901).SetReferrerID(7).SetBuyerID(8).
+		SetTier(1).SetRate(500).SetBaseAmount(10000).SetAmount(500).
+		SetCurrency("CNY").SetStatus(affiliatecommission.StatusWithdrawn).SaveX(ctx)
+	d.Client.Setting.Create().SetGroup("i18n").SetKey("base_currency").SetValue(json.RawMessage(`"USD"`)).SaveX(ctx)
+	if err := svc.OnOrderRefunded(ctx, refundedEnv(901, 10000)); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := repo.ListByOrder(ctx, 901)
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("expected historical commission and CNY debt: %v, %v", rows, err)
+	}
+	for _, row := range rows {
+		if row.Currency != "CNY" || row.Amount == -500 && row.Status != affiliatecommission.StatusPendingConfirm {
+			t.Fatalf("refund changed historical money: %+v", row)
+		}
+	}
+	stats, err := repo.StatsByUser(ctx, 7)
+	if err != nil || stats.DebtCents != 0 {
+		t.Fatalf("CNY debt counted in USD totals: %+v, %v", stats, err)
+	}
+	w.balance[7] = 500
+	svc.ConfirmDue(ctx)
+	if len(w.debits) != 1 || w.debits[0].Currency != "CNY" || w.debits[0].Amount != 500 {
+		t.Fatalf("expected a CNY debit: %+v", w.debits)
 	}
 }

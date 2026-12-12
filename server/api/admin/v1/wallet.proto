@@ -136,6 +136,7 @@ message WithdrawalItem {
   int64 paid_at = 10;
   int64 created_at = 11;
   string receipt = 15; // 打款回执（流水号/备注）
+  string currency = 16;
 }
 
 message ReviewWithdrawalRequest {

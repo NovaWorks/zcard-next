@@ -227,6 +227,12 @@ func init() {
 	affiliatecommission.DefaultUpdatedAt = affiliatecommissionDescUpdatedAt.Default.(func() time.Time)
 	// affiliatecommission.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	affiliatecommission.UpdateDefaultUpdatedAt = affiliatecommissionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// affiliatecommissionDescCurrency is the schema descriptor for currency field.
+	affiliatecommissionDescCurrency := affiliatecommissionFields[8].Descriptor()
+	// affiliatecommission.DefaultCurrency holds the default value on creation for the currency field.
+	affiliatecommission.DefaultCurrency = affiliatecommissionDescCurrency.Default.(string)
+	// affiliatecommission.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
+	affiliatecommission.CurrencyValidator = affiliatecommissionDescCurrency.Validators[0].(func(string) error)
 	auditlogFields := schema.AuditLog{}.Fields()
 	_ = auditlogFields
 	// auditlogDescPermissionPoint is the schema descriptor for permission_point field.
@@ -4734,16 +4740,22 @@ func init() {
 	withdrawal.DefaultUpdatedAt = withdrawalDescUpdatedAt.Default.(func() time.Time)
 	// withdrawal.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	withdrawal.UpdateDefaultUpdatedAt = withdrawalDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// withdrawalDescCurrency is the schema descriptor for currency field.
+	withdrawalDescCurrency := withdrawalFields[3].Descriptor()
+	// withdrawal.DefaultCurrency holds the default value on creation for the currency field.
+	withdrawal.DefaultCurrency = withdrawalDescCurrency.Default.(string)
+	// withdrawal.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
+	withdrawal.CurrencyValidator = withdrawalDescCurrency.Validators[0].(func(string) error)
 	// withdrawalDescFee is the schema descriptor for fee field.
-	withdrawalDescFee := withdrawalFields[3].Descriptor()
+	withdrawalDescFee := withdrawalFields[4].Descriptor()
 	// withdrawal.DefaultFee holds the default value on creation for the fee field.
 	withdrawal.DefaultFee = withdrawalDescFee.Default.(int64)
 	// withdrawalDescRejectReason is the schema descriptor for reject_reason field.
-	withdrawalDescRejectReason := withdrawalFields[7].Descriptor()
+	withdrawalDescRejectReason := withdrawalFields[8].Descriptor()
 	// withdrawal.RejectReasonValidator is a validator for the "reject_reason" field. It is called by the builders before save.
 	withdrawal.RejectReasonValidator = withdrawalDescRejectReason.Validators[0].(func(string) error)
 	// withdrawalDescReceipt is the schema descriptor for receipt field.
-	withdrawalDescReceipt := withdrawalFields[10].Descriptor()
+	withdrawalDescReceipt := withdrawalFields[11].Descriptor()
 	// withdrawal.ReceiptValidator is a validator for the "receipt" field. It is called by the builders before save.
 	withdrawal.ReceiptValidator = withdrawalDescReceipt.Validators[0].(func(string) error)
 }

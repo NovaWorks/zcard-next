@@ -2203,6 +2203,7 @@ type AffiliateCommissionMutation struct {
 	addbase_amount *int64
 	amount         *int64
 	addamount      *int64
+	currency       *string
 	status         *affiliatecommission.Status
 	available_at   *time.Time
 	clearedFields  map[string]struct{}
@@ -2779,6 +2780,42 @@ func (m *AffiliateCommissionMutation) ResetAmount() {
 	m.addamount = nil
 }
 
+// SetCurrency sets the "currency" field.
+func (m *AffiliateCommissionMutation) SetCurrency(s string) {
+	m.currency = &s
+}
+
+// Currency returns the value of the "currency" field in the mutation.
+func (m *AffiliateCommissionMutation) Currency() (r string, exists bool) {
+	v := m.currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCurrency returns the old "currency" field's value of the AffiliateCommission entity.
+// If the AffiliateCommission object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AffiliateCommissionMutation) OldCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCurrency: %w", err)
+	}
+	return oldValue.Currency, nil
+}
+
+// ResetCurrency resets all changes to the "currency" field.
+func (m *AffiliateCommissionMutation) ResetCurrency() {
+	m.currency = nil
+}
+
 // SetStatus sets the "status" field.
 func (m *AffiliateCommissionMutation) SetStatus(a affiliatecommission.Status) {
 	m.status = &a
@@ -2898,7 +2935,7 @@ func (m *AffiliateCommissionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AffiliateCommissionMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.created_at != nil {
 		fields = append(fields, affiliatecommission.FieldCreatedAt)
 	}
@@ -2925,6 +2962,9 @@ func (m *AffiliateCommissionMutation) Fields() []string {
 	}
 	if m.amount != nil {
 		fields = append(fields, affiliatecommission.FieldAmount)
+	}
+	if m.currency != nil {
+		fields = append(fields, affiliatecommission.FieldCurrency)
 	}
 	if m.status != nil {
 		fields = append(fields, affiliatecommission.FieldStatus)
@@ -2958,6 +2998,8 @@ func (m *AffiliateCommissionMutation) Field(name string) (ent.Value, bool) {
 		return m.BaseAmount()
 	case affiliatecommission.FieldAmount:
 		return m.Amount()
+	case affiliatecommission.FieldCurrency:
+		return m.Currency()
 	case affiliatecommission.FieldStatus:
 		return m.Status()
 	case affiliatecommission.FieldAvailableAt:
@@ -2989,6 +3031,8 @@ func (m *AffiliateCommissionMutation) OldField(ctx context.Context, name string)
 		return m.OldBaseAmount(ctx)
 	case affiliatecommission.FieldAmount:
 		return m.OldAmount(ctx)
+	case affiliatecommission.FieldCurrency:
+		return m.OldCurrency(ctx)
 	case affiliatecommission.FieldStatus:
 		return m.OldStatus(ctx)
 	case affiliatecommission.FieldAvailableAt:
@@ -3064,6 +3108,13 @@ func (m *AffiliateCommissionMutation) SetField(name string, value ent.Value) err
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAmount(v)
+		return nil
+	case affiliatecommission.FieldCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCurrency(v)
 		return nil
 	case affiliatecommission.FieldStatus:
 		v, ok := value.(affiliatecommission.Status)
@@ -3250,6 +3301,9 @@ func (m *AffiliateCommissionMutation) ResetField(name string) error {
 		return nil
 	case affiliatecommission.FieldAmount:
 		m.ResetAmount()
+		return nil
+	case affiliatecommission.FieldCurrency:
+		m.ResetCurrency()
 		return nil
 	case affiliatecommission.FieldStatus:
 		m.ResetStatus()
@@ -131739,6 +131793,7 @@ type WithdrawalMutation struct {
 	adduser_id     *int64
 	amount         *int64
 	addamount      *int64
+	currency       *string
 	fee            *int64
 	addfee         *int64
 	method         *map[string]interface{}
@@ -132041,6 +132096,42 @@ func (m *WithdrawalMutation) AddedAmount() (r int64, exists bool) {
 func (m *WithdrawalMutation) ResetAmount() {
 	m.amount = nil
 	m.addamount = nil
+}
+
+// SetCurrency sets the "currency" field.
+func (m *WithdrawalMutation) SetCurrency(s string) {
+	m.currency = &s
+}
+
+// Currency returns the value of the "currency" field in the mutation.
+func (m *WithdrawalMutation) Currency() (r string, exists bool) {
+	v := m.currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCurrency returns the old "currency" field's value of the Withdrawal entity.
+// If the Withdrawal object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WithdrawalMutation) OldCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCurrency: %w", err)
+	}
+	return oldValue.Currency, nil
+}
+
+// ResetCurrency resets all changes to the "currency" field.
+func (m *WithdrawalMutation) ResetCurrency() {
+	m.currency = nil
 }
 
 // SetFee sets the "fee" field.
@@ -132471,7 +132562,7 @@ func (m *WithdrawalMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *WithdrawalMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 13)
 	if m.created_at != nil {
 		fields = append(fields, withdrawal.FieldCreatedAt)
 	}
@@ -132483,6 +132574,9 @@ func (m *WithdrawalMutation) Fields() []string {
 	}
 	if m.amount != nil {
 		fields = append(fields, withdrawal.FieldAmount)
+	}
+	if m.currency != nil {
+		fields = append(fields, withdrawal.FieldCurrency)
 	}
 	if m.fee != nil {
 		fields = append(fields, withdrawal.FieldFee)
@@ -132524,6 +132618,8 @@ func (m *WithdrawalMutation) Field(name string) (ent.Value, bool) {
 		return m.UserID()
 	case withdrawal.FieldAmount:
 		return m.Amount()
+	case withdrawal.FieldCurrency:
+		return m.Currency()
 	case withdrawal.FieldFee:
 		return m.Fee()
 	case withdrawal.FieldMethod:
@@ -132557,6 +132653,8 @@ func (m *WithdrawalMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldUserID(ctx)
 	case withdrawal.FieldAmount:
 		return m.OldAmount(ctx)
+	case withdrawal.FieldCurrency:
+		return m.OldCurrency(ctx)
 	case withdrawal.FieldFee:
 		return m.OldFee(ctx)
 	case withdrawal.FieldMethod:
@@ -132609,6 +132707,13 @@ func (m *WithdrawalMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAmount(v)
+		return nil
+	case withdrawal.FieldCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCurrency(v)
 		return nil
 	case withdrawal.FieldFee:
 		v, ok := value.(int64)
@@ -132810,6 +132915,9 @@ func (m *WithdrawalMutation) ResetField(name string) error {
 		return nil
 	case withdrawal.FieldAmount:
 		m.ResetAmount()
+		return nil
+	case withdrawal.FieldCurrency:
+		m.ResetCurrency()
 		return nil
 	case withdrawal.FieldFee:
 		m.ResetFee()

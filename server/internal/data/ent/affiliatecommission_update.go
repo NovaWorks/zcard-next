@@ -181,6 +181,20 @@ func (_u *AffiliateCommissionUpdate) AddAmount(v int64) *AffiliateCommissionUpda
 	return _u
 }
 
+// SetCurrency sets the "currency" field.
+func (_u *AffiliateCommissionUpdate) SetCurrency(v string) *AffiliateCommissionUpdate {
+	_u.mutation.SetCurrency(v)
+	return _u
+}
+
+// SetNillableCurrency sets the "currency" field if the given value is not nil.
+func (_u *AffiliateCommissionUpdate) SetNillableCurrency(v *string) *AffiliateCommissionUpdate {
+	if v != nil {
+		_u.SetCurrency(*v)
+	}
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *AffiliateCommissionUpdate) SetStatus(v affiliatecommission.Status) *AffiliateCommissionUpdate {
 	_u.mutation.SetStatus(v)
@@ -258,6 +272,11 @@ func (_u *AffiliateCommissionUpdate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *AffiliateCommissionUpdate) check() error {
+	if v, ok := _u.mutation.Currency(); ok {
+		if err := affiliatecommission.CurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "AffiliateCommission.currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := affiliatecommission.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "AffiliateCommission.status": %w`, err)}
@@ -322,6 +341,9 @@ func (_u *AffiliateCommissionUpdate) sqlSave(ctx context.Context) (_node int, er
 	}
 	if value, ok := _u.mutation.AddedAmount(); ok {
 		_spec.AddField(affiliatecommission.FieldAmount, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Currency(); ok {
+		_spec.SetField(affiliatecommission.FieldCurrency, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(affiliatecommission.FieldStatus, field.TypeEnum, value)
@@ -505,6 +527,20 @@ func (_u *AffiliateCommissionUpdateOne) AddAmount(v int64) *AffiliateCommissionU
 	return _u
 }
 
+// SetCurrency sets the "currency" field.
+func (_u *AffiliateCommissionUpdateOne) SetCurrency(v string) *AffiliateCommissionUpdateOne {
+	_u.mutation.SetCurrency(v)
+	return _u
+}
+
+// SetNillableCurrency sets the "currency" field if the given value is not nil.
+func (_u *AffiliateCommissionUpdateOne) SetNillableCurrency(v *string) *AffiliateCommissionUpdateOne {
+	if v != nil {
+		_u.SetCurrency(*v)
+	}
+	return _u
+}
+
 // SetStatus sets the "status" field.
 func (_u *AffiliateCommissionUpdateOne) SetStatus(v affiliatecommission.Status) *AffiliateCommissionUpdateOne {
 	_u.mutation.SetStatus(v)
@@ -595,6 +631,11 @@ func (_u *AffiliateCommissionUpdateOne) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_u *AffiliateCommissionUpdateOne) check() error {
+	if v, ok := _u.mutation.Currency(); ok {
+		if err := affiliatecommission.CurrencyValidator(v); err != nil {
+			return &ValidationError{Name: "currency", err: fmt.Errorf(`ent: validator failed for field "AffiliateCommission.currency": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Status(); ok {
 		if err := affiliatecommission.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "AffiliateCommission.status": %w`, err)}
@@ -676,6 +717,9 @@ func (_u *AffiliateCommissionUpdateOne) sqlSave(ctx context.Context) (_node *Aff
 	}
 	if value, ok := _u.mutation.AddedAmount(); ok {
 		_spec.AddField(affiliatecommission.FieldAmount, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.Currency(); ok {
+		_spec.SetField(affiliatecommission.FieldCurrency, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(affiliatecommission.FieldStatus, field.TypeEnum, value)

@@ -176,6 +176,7 @@ message AdminCommission {
   string status = 9;
   int64 available_at = 10;
   int64 created_at = 11;
+  string currency = 12;
 }
 
 message ListCommissionsReply {

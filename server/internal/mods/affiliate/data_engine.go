@@ -209,35 +209,46 @@ func (s *AffiliateService) OnOrderRefunded(ctx context.Context, env events.Envel
 	if ratio <= 0 {
 		ratio = 10000 // 全额
 	}
-	rows, err := s.repo.ListByOrder(ctx, p.OrderID)
-	if err != nil {
-		return err
-	}
-	for _, c := range rows {
-		if string(c.Status) == "reversed" {
-			continue // 幂等
+	return data.CurrencyTx(ctx, s.repo.data, func(ctx context.Context) error {
+		rows, err := s.repo.ListByOrder(ctx, p.OrderID)
+		if err != nil {
+			return err
 		}
-		clawback := c.Amount * ratio / 10000
-		if clawback <= 0 {
-			continue
-		}
-		switch string(c.Status) {
-		case "pending_confirm":
-			// 未入账：作废（按比例作废整行——简化口径：任何比例退款全额作废未确认行）
-			_ = s.repo.MarkReversed(ctx, c.ID)
-		case "available", "withdrawn":
-			// 已入 wallet：扣回；不足 → 负债行（后续佣金抵扣）
-			if err := s.wallet.DebitInTx(ctx, walletport.Entry{
-				UserID: c.ReferrerID, Direction: "out", Type: "commission_reversal",
-				Amount: centsOf(clawback), Reference: refKey(c.ID) + ":reversal",
-				Remark: "退款佣金扣回",
-			}); err != nil {
-				_ = s.repo.InsertDebt(ctx, p.OrderID, c.ReferrerID, c.Tier, clawback)
+		for _, c := range rows {
+			if string(c.Status) == "reversed" {
+				continue // 幂等
 			}
-			_ = s.repo.MarkReversed(ctx, c.ID)
+			clawback := c.Amount * ratio / 10000
+			if clawback <= 0 {
+				continue
+			}
+			switch string(c.Status) {
+			case "pending_confirm":
+				// 未入账：作废（按比例作废整行——简化口径：任何比例退款全额作废未确认行）
+				if err := s.repo.MarkReversed(ctx, c.ID); err != nil {
+					return err
+				}
+			case "available", "withdrawn":
+				// 已入 wallet：扣回；不足 → 负债行（后续佣金抵扣）
+				if err := s.wallet.DebitInTx(ctx, walletport.Entry{
+					UserID: c.ReferrerID, Currency: c.Currency, Direction: "out", Type: "commission_reversal",
+					Amount: centsOf(clawback), Reference: refKey(c.ID) + ":reversal",
+					Remark: "退款佣金扣回",
+				}); err != nil {
+					if !errors.Is(err, walletport.ErrInsufficientBalance) {
+						return err
+					}
+					if err := s.repo.InsertDebt(ctx, p.OrderID, c.ReferrerID, c.Tier, clawback, c.Currency); err != nil {
+						return err
+					}
+				}
+				if err := s.repo.MarkReversed(ctx, c.ID); err != nil {
+					return err
+				}
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func centsOf(v int64) money.Cents { return money.Cents(v) }

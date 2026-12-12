@@ -35,6 +35,8 @@ type AffiliateCommission struct {
 	BaseAmount int64 `json:"base_amount,omitempty"`
 	// 佣金（分）
 	Amount int64 `json:"amount,omitempty"`
+	// 原始结算币种；空值为尚未切币的旧记录
+	Currency string `json:"currency,omitempty"`
 	// Status holds the value of the "status" field.
 	Status affiliatecommission.Status `json:"status,omitempty"`
 	// 冻结到期
@@ -51,7 +53,7 @@ func (*AffiliateCommission) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullFloat64)
 		case affiliatecommission.FieldID, affiliatecommission.FieldOrderID, affiliatecommission.FieldBuyerID, affiliatecommission.FieldReferrerID, affiliatecommission.FieldTier, affiliatecommission.FieldBaseAmount, affiliatecommission.FieldAmount:
 			values[i] = new(sql.NullInt64)
-		case affiliatecommission.FieldStatus:
+		case affiliatecommission.FieldCurrency, affiliatecommission.FieldStatus:
 			values[i] = new(sql.NullString)
 		case affiliatecommission.FieldCreatedAt, affiliatecommission.FieldUpdatedAt, affiliatecommission.FieldAvailableAt:
 			values[i] = new(sql.NullTime)
@@ -130,6 +132,12 @@ func (_m *AffiliateCommission) assignValues(columns []string, values []any) erro
 			} else if value.Valid {
 				_m.Amount = value.Int64
 			}
+		case affiliatecommission.FieldCurrency:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field currency", values[i])
+			} else if value.Valid {
+				_m.Currency = value.String
+			}
 		case affiliatecommission.FieldStatus:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field status", values[i])
@@ -204,6 +212,9 @@ func (_m *AffiliateCommission) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Amount))
+	builder.WriteString(", ")
+	builder.WriteString("currency=")
+	builder.WriteString(_m.Currency)
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))

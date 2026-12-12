@@ -8371,6 +8371,8 @@ components:
                     type: string
                 createdAt:
                     type: string
+                currency:
+                    type: string
         zcard.api.admin.v1.AdminControl:
             type: object
             properties:
@@ -14812,6 +14814,8 @@ components:
                     type: string
                 receipt:
                     type: string
+                currency:
+                    type: string
         zcard.api.storefront.v1.AddCartItemRequest:
             required:
                 - productId
@@ -14980,6 +14984,8 @@ components:
                 availableAt:
                     type: string
                 createdAt:
+                    type: string
+                currency:
                     type: string
         zcard.api.storefront.v1.CreateOrderReply:
             type: object
@@ -15951,6 +15957,8 @@ components:
                 createdAt:
                     type: string
                 receipt:
+                    type: string
+                currency:
                     type: string
         zcard.api.storefront.v1.NotificationItem:
             type: object

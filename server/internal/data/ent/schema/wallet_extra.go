@@ -93,6 +93,7 @@ func (Withdrawal) Fields() []ent.Field {
 		field.Uint64("id"),
 		field.Uint64("user_id"),
 		field.Int64("amount").Comment("提现金额（分）"),
+		field.String("currency").MaxLen(3).Default("").Comment("原始结算币种"),
 		field.Int64("fee").Default(0).Comment("手续费（分）"),
 		field.JSON("method", map[string]any{}).Comment("收款方式快照（渠道/账号/姓名）"),
 		field.Enum("status").Values("pending", "approved", "paid", "rejected").Default("pending"),

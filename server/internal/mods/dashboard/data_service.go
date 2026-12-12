@@ -54,7 +54,7 @@ func (s *AdminDashboardService) ListCommissions(ctx context.Context, req *adminv
 		reply.Commissions = append(reply.Commissions, &adminv1.AdminCommission{
 			Id: c.ID, OrderId: c.OrderID, BuyerId: c.BuyerID, ReferrerId: c.ReferrerID,
 			Tier: c.Tier, Rate: c.Rate, BaseAmount: c.BaseAmount, Amount: c.Amount,
-			Status: c.Status, AvailableAt: c.AvailableAt, CreatedAt: c.CreatedAt,
+			Status: c.Status, AvailableAt: c.AvailableAt, CreatedAt: c.CreatedAt, Currency: c.Currency,
 		})
 	}
 	return reply, nil

@@ -99,13 +99,13 @@
           <div v-if="records.length" class="wd-records">
             <div v-for="r in records" :key="r.withdrawal_id" class="wd-record">
               <div class="wd-record-head">
-                <span class="wd-record-amount">{{ formatBaseMoney(r.amount_cents) }}</span>
+                <span class="wd-record-amount">{{ formatLedgerMoney(r.amount_cents, r.currency) }}</span>
                 <span :class="statusBadge(r.status)">{{ statusText(r.status) }}</span>
               </div>
               <div class="wd-record-meta muted">
                 {{ r.method_name || r.method_type }} · {{ maskAccount(r.account) }}
               </div>
-              <div class="wd-record-meta muted">{{ $t('手续费') }} {{ formatBaseMoney(r.fee_cents) }} · {{ fmtTime(r.created_at) }}</div>
+              <div class="wd-record-meta muted">{{ $t('手续费') }} {{ formatLedgerMoney(r.fee_cents, r.currency) }} · {{ fmtTime(r.created_at) }}</div>
               <div v-if="r.receipt" class="wd-record-receipt">{{ $t('打款回执：') }}{{ r.receipt }}</div>
               <div v-if="r.reject_reason" class="wd-record-reject">{{ $t('驳回原因：') }}{{ r.reject_reason }}</div>
             </div>
@@ -141,7 +141,7 @@ import {
   myAffiliate, listMyWithdrawals, createWithdrawal, uploadQrCode,
   fetchWithdrawConfig, type MyAffiliateReply, type MyWithdrawalItem, type WithdrawConfig,
 } from '@/api';
-import { getBaseCurrency, formatBaseMoney, yuanToFen, centsToYuan } from '@/api/client';
+import { getBaseCurrency, formatBaseMoney, formatLedgerMoney, yuanToFen, centsToYuan } from '@/api/client';
 
 const my = ref<MyAffiliateReply | null>(null);
 const cfg = ref<WithdrawConfig>({ enabled: false, minAmountCents: 1000, feeType: 'fixed', feeValue: 0, methods: [] });

@@ -68,6 +68,7 @@ var (
 		{Name: "rate", Type: field.TypeFloat64, SchemaType: map[string]string{"mysql": "decimal(20,8)", "postgres": "numeric(20,8)", "sqlite3": "real"}},
 		{Name: "base_amount", Type: field.TypeInt64},
 		{Name: "amount", Type: field.TypeInt64},
+		{Name: "currency", Type: field.TypeString, Size: 3, Default: ""},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending_confirm", "available", "withdrawn", "reversed"}, Default: "pending_confirm"},
 		{Name: "available_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"mysql": "datetime(3)"}},
 	}
@@ -85,12 +86,12 @@ var (
 			{
 				Name:    "affiliatecommission_referrer_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{AffiliateCommissionsColumns[5], AffiliateCommissionsColumns[10]},
+				Columns: []*schema.Column{AffiliateCommissionsColumns[5], AffiliateCommissionsColumns[11]},
 			},
 			{
 				Name:    "affiliatecommission_available_at",
 				Unique:  false,
-				Columns: []*schema.Column{AffiliateCommissionsColumns[11]},
+				Columns: []*schema.Column{AffiliateCommissionsColumns[12]},
 			},
 		},
 	}
@@ -3713,6 +3714,7 @@ var (
 		{Name: "updated_at", Type: field.TypeTime, SchemaType: map[string]string{"mysql": "datetime(3)"}},
 		{Name: "user_id", Type: field.TypeUint64},
 		{Name: "amount", Type: field.TypeInt64},
+		{Name: "currency", Type: field.TypeString, Size: 3, Default: ""},
 		{Name: "fee", Type: field.TypeInt64, Default: 0},
 		{Name: "method", Type: field.TypeJSON},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "approved", "paid", "rejected"}, Default: "pending"},
@@ -3731,12 +3733,12 @@ var (
 			{
 				Name:    "withdrawal_user_id_status",
 				Unique:  false,
-				Columns: []*schema.Column{WithdrawalsColumns[3], WithdrawalsColumns[7]},
+				Columns: []*schema.Column{WithdrawalsColumns[3], WithdrawalsColumns[8]},
 			},
 			{
 				Name:    "withdrawal_status_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{WithdrawalsColumns[7], WithdrawalsColumns[1]},
+				Columns: []*schema.Column{WithdrawalsColumns[8], WithdrawalsColumns[1]},
 			},
 		},
 	}

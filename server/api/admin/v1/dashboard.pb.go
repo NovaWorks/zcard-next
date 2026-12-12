@@ -1092,6 +1092,7 @@ type AdminCommission struct {
 	Status        string                 `protobuf:"bytes,9,opt,name=status,proto3" json:"status,omitempty"`
 	AvailableAt   int64                  `protobuf:"varint,10,opt,name=available_at,json=availableAt,proto3" json:"available_at,omitempty"`
 	CreatedAt     int64                  `protobuf:"varint,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Currency      string                 `protobuf:"bytes,12,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1201,6 +1202,13 @@ func (x *AdminCommission) GetCreatedAt() int64 {
 		return x.CreatedAt
 	}
 	return 0
+}
+
+func (x *AdminCommission) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
 }
 
 type ListCommissionsReply struct {
@@ -2028,7 +2036,7 @@ const file_admin_v1_dashboard_proto_rawDesc = "" +
 	"\x16ListCommissionsRequest\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"\xb3\x02\n" +
+	"\tpage_size\x18\x03 \x01(\x05R\bpageSize\"\xcf\x02\n" +
 	"\x0fAdminCommission\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x19\n" +
@@ -2044,7 +2052,8 @@ const file_admin_v1_dashboard_proto_rawDesc = "" +
 	"\favailable_at\x18\n" +
 	" \x01(\x03R\vavailableAt\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\v \x01(\x03R\tcreatedAt\"\xa4\x01\n" +
+	"created_at\x18\v \x01(\x03R\tcreatedAt\x12\x1a\n" +
+	"\bcurrency\x18\f \x01(\tR\bcurrency\"\xa4\x01\n" +
 	"\x14ListCommissionsReply\x12E\n" +
 	"\vcommissions\x18\x01 \x03(\v2#.zcard.api.admin.v1.AdminCommissionR\vcommissions\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x03R\x05total\x12\x12\n" +

@@ -713,6 +713,7 @@ type MyWithdrawalItem struct {
 	PaidAt        int64                  `protobuf:"varint,10,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
 	CreatedAt     int64                  `protobuf:"varint,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	Receipt       string                 `protobuf:"bytes,12,opt,name=receipt,proto3" json:"receipt,omitempty"` // 打款回执（流水号/备注）
+	Currency      string                 `protobuf:"bytes,13,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -827,6 +828,13 @@ func (x *MyWithdrawalItem) GetCreatedAt() int64 {
 func (x *MyWithdrawalItem) GetReceipt() string {
 	if x != nil {
 		return x.Receipt
+	}
+	return ""
+}
+
+func (x *MyWithdrawalItem) GetCurrency() string {
+	if x != nil {
+		return x.Currency
 	}
 	return ""
 }
@@ -1027,7 +1035,7 @@ const file_storefront_v1_wallet_proto_rawDesc = "" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\"{\n" +
 	"\x16ListMyWithdrawalsReply\x12K\n" +
 	"\vwithdrawals\x18\x01 \x03(\v2).zcard.api.storefront.v1.MyWithdrawalItemR\vwithdrawals\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x03R\x05total\"\x83\x03\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\"\x9f\x03\n" +
 	"\x10MyWithdrawalItem\x12#\n" +
 	"\rwithdrawal_id\x18\x01 \x01(\x04R\fwithdrawalId\x12!\n" +
 	"\famount_cents\x18\x02 \x01(\x03R\vamountCents\x12\x1b\n" +
@@ -1045,7 +1053,8 @@ const file_storefront_v1_wallet_proto_rawDesc = "" +
 	" \x01(\x03R\x06paidAt\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\v \x01(\x03R\tcreatedAt\x12\x18\n" +
-	"\areceipt\x18\f \x01(\tR\areceipt\"\xa6\x01\n" +
+	"\areceipt\x18\f \x01(\tR\areceipt\x12\x1a\n" +
+	"\bcurrency\x18\r \x01(\tR\bcurrency\"\xa6\x01\n" +
 	"\x17CreateWithdrawalRequest\x12&\n" +
 	"\famount_cents\x18\x01 \x01(\x03B\x03\xe0A\x02R\vamountCents\x12$\n" +
 	"\vmethod_type\x18\x02 \x01(\tB\x03\xe0A\x02R\n" +

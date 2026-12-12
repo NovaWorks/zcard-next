@@ -26,6 +26,8 @@ type Withdrawal struct {
 	UserID uint64 `json:"user_id,omitempty"`
 	// 提现金额（分）
 	Amount int64 `json:"amount,omitempty"`
+	// 原始结算币种
+	Currency string `json:"currency,omitempty"`
 	// 手续费（分）
 	Fee int64 `json:"fee,omitempty"`
 	// 收款方式快照（渠道/账号/姓名）
@@ -54,7 +56,7 @@ func (*Withdrawal) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case withdrawal.FieldID, withdrawal.FieldUserID, withdrawal.FieldAmount, withdrawal.FieldFee, withdrawal.FieldReviewedBy:
 			values[i] = new(sql.NullInt64)
-		case withdrawal.FieldStatus, withdrawal.FieldRejectReason, withdrawal.FieldReceipt:
+		case withdrawal.FieldCurrency, withdrawal.FieldStatus, withdrawal.FieldRejectReason, withdrawal.FieldReceipt:
 			values[i] = new(sql.NullString)
 		case withdrawal.FieldCreatedAt, withdrawal.FieldUpdatedAt, withdrawal.FieldPaidAt, withdrawal.FieldReviewedAt:
 			values[i] = new(sql.NullTime)
@@ -102,6 +104,12 @@ func (_m *Withdrawal) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field amount", values[i])
 			} else if value.Valid {
 				_m.Amount = value.Int64
+			}
+		case withdrawal.FieldCurrency:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field currency", values[i])
+			} else if value.Valid {
+				_m.Currency = value.String
 			}
 		case withdrawal.FieldFee:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -200,6 +208,9 @@ func (_m *Withdrawal) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("amount=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Amount))
+	builder.WriteString(", ")
+	builder.WriteString("currency=")
+	builder.WriteString(_m.Currency)
 	builder.WriteString(", ")
 	builder.WriteString("fee=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Fee))

@@ -3,6 +3,7 @@ import TablePager from "@/components/common/table-pager.vue";
 import { NTabs, NTabPane } from "naive-ui";
 import { checkAuth } from "@/directives";
 import WithdrawTab from "./components/withdraw-tab.vue";
+import CommissionTab from "./components/commission-tab.vue";
 import GiftcardTab from "./components/giftcard-tab.vue";
 import BillsTab from "./components/bills-tab.vue";
 import { useRoute } from "vue-router";
@@ -14,8 +15,13 @@ import { formatExactMoney, formatExactTransaction, currencyUnit, transactionType
 
 defineOptions({ name: "WalletManagement" });
 const route = useRoute();
-const activeTab = ref(route.query.tab === "withdraw" && checkAuth("wallet:withdraw") ? "withdraw" : "bills");
-watch(() => route.query.tab, tab => { activeTab.value = tab === "withdraw" && checkAuth("wallet:withdraw") ? "withdraw" : "bills"; });
+function tabFromQuery(tab: unknown) {
+  if (tab === "withdraw" && checkAuth("wallet:withdraw")) return "withdraw";
+  if (tab === "commission" && checkAuth("dashboard:read")) return "commission";
+  return "bills";
+}
+const activeTab = ref(tabFromQuery(route.query.tab));
+watch(() => route.query.tab, tab => { activeTab.value = tabFromQuery(tab); });
 
 const userId = ref<number | null>(null);
 const selectedUser = ref<any>(null);
@@ -337,6 +343,9 @@ async function handleAdjust() {
         @change="loadTransactions"
       />
           </NTabPane>
+      <NTabPane v-if="checkAuth('dashboard:read')" name="commission" tab="佣金流水">
+        <CommissionTab />
+      </NTabPane>
       <NTabPane v-if="checkAuth('wallet:withdraw')" name="withdraw" tab="提现审核">
         <WithdrawTab />
       </NTabPane>
