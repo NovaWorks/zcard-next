@@ -137,7 +137,7 @@ func (*Upay) Type() string                             { return "upay" }
 func (*Upay) SuccessAck() string                       { return "success" }
 func (*Upay) ValidateConfig(raw json.RawMessage) error { _, err := ParseUpayConfig(raw); return err }
 func (*Upay) Meta() port.DriverMeta {
-	return port.DriverMeta{Name: "UPAY PRO", Icon: "usdt", Description: "UPAY PRO 原生接口 · CNY 计价，支持 USDT、USDC 多链及 TRX"}
+	return port.DriverMeta{Name: "UPAY PRO", Icon: "usdt", Description: "UPAY PRO 原生接口。USD 订单按店铺汇率换为 CNY 报价，支持 USDT、USDC 多链及 TRX"}
 }
 func (*Upay) ConfigFields() []port.ConfigField {
 	return []port.ConfigField{
@@ -196,7 +196,14 @@ func (p *Upay) CreatePayment(ctx context.Context, req port.CreatePaymentRequest)
 	if err != nil {
 		return nil, err
 	}
-	if req.GatewayOrderRef == "" || len(req.GatewayOrderRef) > 64 || req.Amount <= 0 || (req.ChargedCurrency != "" && req.ChargedCurrency != "CNY") || !time.Now().Before(req.Deadline) {
+	gatewayCents := req.Amount
+	if req.ChargedUnits != 0 {
+		if req.ChargedCurrency != "CNY" || !money.ValidCents(req.ChargedUnits) {
+			return nil, fmt.Errorf("UPAY PRO 收款币种或金额无效")
+		}
+		gatewayCents = money.Cents(req.ChargedUnits)
+	}
+	if req.GatewayOrderRef == "" || len(req.GatewayOrderRef) > 64 || gatewayCents <= 0 || (req.ChargedCurrency != "" && req.ChargedCurrency != "CNY") || !time.Now().Before(req.Deadline) {
 		return nil, fmt.Errorf("UPAY PRO 支付参数无效或订单已过期")
 	}
 	for _, value := range []string{req.NotifyBaseURL, req.ReturnURL} {
@@ -209,7 +216,7 @@ func (p *Upay) CreatePayment(ctx context.Context, req port.CreatePaymentRequest)
 	if err != nil {
 		return nil, err
 	}
-	amount := json.Number(centsToYuan(int64(req.Amount)))
+	amount := json.Number(centsToYuan(int64(gatewayCents)))
 	f, err := upayNumber(amount)
 	if err != nil {
 		return nil, err
@@ -253,7 +260,7 @@ func (p *Upay) CreatePayment(ctx context.Context, req port.CreatePaymentRequest)
 	}
 	d := result.Data
 	got, err := upayCents(d.Amount)
-	if err != nil || got != req.Amount || d.OrderID != req.GatewayOrderRef || d.TradeID == "" || len(d.TradeID) > 80 || d.Token == "" {
+	if err != nil || got != gatewayCents || d.OrderID != req.GatewayOrderRef || d.TradeID == "" || len(d.TradeID) > 80 || d.Token == "" {
 		return nil, fmt.Errorf("UPAY PRO 返回订单信息不一致")
 	}
 	if _, err := upayNumber(d.ActualAmount); err != nil {

@@ -66,7 +66,8 @@ func ensureBaseRateOne(ctx context.Context, d *data.Data, code string, rate floa
 // AdminCurrencyService 货币管理（实现 adminv1）。
 type AdminCurrencyService struct {
 	adminv1.UnimplementedAdminCurrencyServiceServer
-	data *data.Data
+	data               *data.Data
+	usdCheckoutBlocker func(context.Context) (string, error)
 }
 
 // NewAdminCurrencyService 构造。

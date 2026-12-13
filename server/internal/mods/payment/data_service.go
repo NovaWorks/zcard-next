@@ -558,6 +558,32 @@ func (s *StorePaymentService) ListChannels(ctx context.Context, req *storefrontv
 	if scene != scenePurchase && scene != sceneMemberRecharge && scene != sceneSupplyRecharge {
 		return nil, errors.BadRequest("payment.SCENE_INVALID", "不支持的支付用途")
 	}
+	baseCurrency, err := data.BaseCurrency(ctx, s.data)
+	if err != nil {
+		return nil, err
+	}
+	// 游客不使用会员余额渠道。
+	return s.listChannelsForCurrency(ctx, scene, baseCurrency, identity.ClaimsFromContext(ctx) == nil)
+}
+
+// USDCheckoutBlocker prevents a store with online checkout from losing its
+// last usable external purchase channel during the currency cutover.
+func (s *StorePaymentService) USDCheckoutBlocker(ctx context.Context) (string, error) {
+	current, err := s.listChannelsForCurrency(ctx, scenePurchase, "CNY", true)
+	if err != nil || len(current.Channels) == 0 {
+		return "", err
+	}
+	target, err := s.listChannelsForCurrency(ctx, scenePurchase, "USD", true)
+	if err != nil {
+		return "", err
+	}
+	if len(target.Channels) == 0 {
+		return "切换 USD 后没有可用的在线购买渠道。请先配置可用于 USD 订单的店铺收款渠道；使用 UPAY PRO 时请保留已启用的 CNY 货币。", nil
+	}
+	return "", nil
+}
+
+func (s *StorePaymentService) listChannelsForCurrency(ctx context.Context, scene, baseCurrency string, guest bool) (*storefrontv1.ChannelListReply, error) {
 	rows, err := data.Client(ctx, s.data).PaymentChannel.Query().
 		Where(paymentchannel.Enabled(true), paymentchannel.DeletedAtIsNil()).
 		Order(ent.Asc(paymentchannel.FieldSort), ent.Asc(paymentchannel.FieldID)).
@@ -565,14 +591,16 @@ func (s *StorePaymentService) ListChannels(ctx context.Context, req *storefrontv
 	if err != nil {
 		return nil, errors.InternalServer("payment.LIST_FAILED", "读取渠道失败")
 	}
-	baseCurrency, err := data.BaseCurrency(ctx, s.data)
-	if err != nil {
-		return nil, err
+	var upayFXReady bool
+	if baseCurrency == "USD" && s.repo.currency != nil {
+		rate, _, err := s.repo.currency.CurrencyByCode(ctx, "CNY")
+		upayFXReady = err == nil && usableChargeRate(rate)
 	}
-	// 游客判定：无登录 claims（余额支付依赖钱包账户）
-	guest := identity.ClaimsFromContext(ctx) == nil
 	reply := &storefrontv1.ChannelListReply{}
 	for _, ch := range rows {
+		if ch.Driver == "upay" && baseCurrency == "USD" && !upayFXReady {
+			continue
+		}
 		if _, err := chargeCurrency(ch.Driver, s.repo.DecryptConfig(ch), baseCurrency); err != nil {
 			continue
 		}
@@ -861,7 +889,7 @@ func RegisterPaymentCallback(srv *khttp.Server, repo *PaymentRepoImpl, d *data.D
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "payment channel mismatch"})
 		}
 		if !f.Success {
-			if p.GatewayOrderRef != f.GatewayOrderRef || (p.ChannelOrderNo != "" && p.ChannelOrderNo != f.ChannelOrderNo) || p.Amount != int64(f.Amount) {
+			if p.GatewayOrderRef != f.GatewayOrderRef || (p.ChannelOrderNo != "" && p.ChannelOrderNo != f.ChannelOrderNo) || !nativeReceiptMatches(p, fact) {
 				return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "payment mismatch"})
 			}
 			return ctx.String(http.StatusOK, "success")

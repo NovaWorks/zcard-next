@@ -96,7 +96,7 @@ func (r *PaymentRepoImpl) price(ctx context.Context, ch *ent.PaymentChannel, bas
 	if !money.ValidCents(p.Total) {
 		return p, errors.BadRequest("payment.INVALID_AMOUNT", "含手续费金额超出允许范围")
 	}
-	if ch.Driver != "wallet" && !isNativeCryptoDriver(ch.Driver) {
+	if ch.Driver != "wallet" && ch.Driver != "bepusdt" {
 		var err error
 		p.Charge, err = r.computeChargeWithBase(ctx, ch.Driver, r.DecryptConfig(ch), money.Cents(p.Total), p.BaseCurrency)
 		if err != nil {

@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -9,6 +10,24 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/affiliate"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/wallet"
 )
+
+func TestUSDCutoverChecksCheckoutBeforeApplying(t *testing.T) {
+	ctx := t.Context()
+	d, _, service := i18nTestData(t)
+	d.Client.Currency.Create().SetCode("USD").SetSymbol("$").SetRate(0.125).ExecX(ctx)
+	msg := "切换 USD 后没有可用的在线购买渠道"
+	service.usdCheckoutBlocker = func(context.Context) (string, error) { return msg, nil }
+	preview := true
+	input := usdCutoverRequest{Rate: "0.125", Source: "test fixture", Preview: &preview}
+	plan, err := service.cutoverUSD(ctx, input, 1)
+	if err != nil || len(plan.Blockers) != 1 || plan.Blockers[0] != msg {
+		t.Fatalf("expected checkout blocker, got %+v: %v", plan, err)
+	}
+	preview = false
+	if _, err = service.cutoverUSD(ctx, input, 1); err == nil || baseCurrencyCode(ctx, d) != "CNY" {
+		t.Fatalf("currency switched despite checkout blocker: %v", err)
+	}
+}
 
 func TestUSDCutoverAllowsSettledCommissionHistory(t *testing.T) {
 	ctx := t.Context()

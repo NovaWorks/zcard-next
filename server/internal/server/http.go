@@ -221,7 +221,7 @@ func NewHTTPServer(
 	adminv1.RegisterAdminCurrencyServiceHTTPServer(srv, currencySvc)
 	settings.RegisterCurrencyReferenceRate(srv)
 	currencySvc.RegisterUSDWalletMigration(srv)
-	currencySvc.RegisterUSDCutover(srv)
+	currencySvc.RegisterUSDCutover(srv, payStoreSvc.USDCheckoutBlocker)
 	adminv1.RegisterAdminMemberLevelServiceHTTPServer(srv, memberLevelSvc)
 	storefrontv1.RegisterStoreMemberLevelServiceHTTPServer(srv, memberLevelStoreSvc)
 	storefrontv1.RegisterStoreLicenseServiceHTTPServer(srv, licenseStoreSvc)

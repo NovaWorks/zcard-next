@@ -128,6 +128,11 @@ func (r *PaymentRepoImpl) computeChargeWithBase(ctx context.Context, driver stri
 	return ChargeSnapshot{Units: units, Currency: target, Rate: rf, Precision: unit.Precision}, nil
 }
 
+func usableChargeRate(value string) bool {
+	rate, err := decimal.NewFromString(value)
+	return err == nil && rate.Round(8).IsPositive() && rate.Round(8).LessThanOrEqual(decimal.RequireFromString("999999999999.99999999"))
+}
+
 // CNY-only drivers must never interpret an AUD base amount as yuan. Multi-currency
 // drivers receive an explicit charge snapshot even for a same-currency AUD charge.
 func chargeCurrency(driver string, cfg json.RawMessage, base string) (string, error) {
@@ -142,6 +147,11 @@ func chargeCurrency(driver string, cfg json.RawMessage, base string) (string, er
 	switch driver {
 	case "wallet":
 		return base, nil
+	case "upay":
+		if (base != "CNY" && base != "USD") || (target != "" && target != "CNY") {
+			return "", fmt.Errorf("payment.CURRENCY_UNSUPPORTED: UPAY PRO 只能按人民币报价")
+		}
+		return "CNY", nil
 	case "stripe", "paypal":
 		if target == "" {
 			target = base
@@ -813,7 +823,7 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			if fact.GatewayOrderRef == "" || fact.GatewayOrderRef != p.GatewayOrderRef || fact.ChannelOrderNo == "" || (p.ChannelOrderNo != "" && p.ChannelOrderNo != fact.ChannelOrderNo) {
 				return fmt.Errorf("payment.GATEWAY_ORDER_MISMATCH")
 			}
-			if fact.Channel != p.Channel || fact.Amount != p.Amount || fact.Currency != "CNY" {
+			if fact.Channel != p.Channel || !nativeReceiptMatches(p, fact) {
 				return fmt.Errorf("payment.AMOUNT_MISMATCH")
 			}
 		}

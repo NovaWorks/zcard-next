@@ -53,7 +53,8 @@ type usdCutoverBalance struct {
 	USDUnits int64  `json:"usd_units,string"`
 }
 
-func (s *AdminCurrencyService) RegisterUSDCutover(srv *khttp.Server) {
+func (s *AdminCurrencyService) RegisterUSDCutover(srv *khttp.Server, checkoutBlocker func(context.Context) (string, error)) {
+	s.usdCheckoutBlocker = checkoutBlocker
 	srv.Route("/api/v1/admin/currencies").POST("/usd-cutover", func(c khttp.Context) error {
 		khttp.SetOperation(c, "/zcard.api.admin.v1.AdminCurrencyService/ApplyUSDCutover")
 		return currencyAdminResponse(c, func(ctx context.Context) (any, error) {
@@ -196,6 +197,15 @@ func (s *AdminCurrencyService) cutoverUSD(ctx context.Context, input usdCutoverR
 			return err
 		}
 		out.Blockers = append(out.Blockers, issues...)
+		if s.usdCheckoutBlocker != nil {
+			blocker, err := s.usdCheckoutBlocker(ctx)
+			if err != nil {
+				return err
+			}
+			if blocker != "" {
+				out.Blockers = append(out.Blockers, blocker)
+			}
+		}
 		convert := func(cents int64) (int64, error) {
 			result := decimal.NewFromInt(cents).Mul(rate).Round(0).IntPart()
 			if cents != 0 && result <= 0 || !money.ValidCents(result) {

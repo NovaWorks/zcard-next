@@ -22,6 +22,13 @@ import (
 // Shared by BEpusdt and UPAY PRO; protocol adapters remain independent.
 func isNativeCryptoDriver(driver string) bool { return driver == "bepusdt" || driver == "upay" }
 
+func nativeReceiptMatches(p *ent.Payment, fact CallbackFact) bool {
+	if p.ChargedUnits > 0 {
+		return fact.Amount == p.ChargedUnits && fact.Currency == p.ChargedCurrency
+	}
+	return fact.Amount == p.Amount && fact.Currency == "CNY"
+}
+
 // Contains no API token. Channel credentials cannot change while an attempt is unresolved.
 type bepusdtAttempt struct {
 	RequestSent bool      `json:"request_sent,omitempty"`
@@ -174,7 +181,14 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			if ch.Driver == "upay" {
 				prefix = "UP"
 			}
-			b := c.Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).SetSubsiteID(subsite).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).SetChannel(ch.Code).SetAmount(price.Total).SetAmountUnits(price.TotalUnits).SetExpiresAt(deadline).SetGatewayOrderRef(prefix + ref).SetStatus(payment.StatusPending)
+			b := c.Payment.Create().SetPricingSnapshot(pricingJSON(price)).SetFee(price.Fee).
+				SetSubsiteID(subsite).SetChannelID(ch.ID).SetDriverSnapshot(ch.Driver).SetChannel(ch.Code).
+				SetAmount(price.Total).SetAmountUnits(price.TotalUnits).SetExpiresAt(deadline).
+				SetGatewayOrderRef(prefix + ref).SetStatus(payment.StatusPending)
+			if price.Charge.Units > 0 {
+				b.SetChargedUnits(price.Charge.Units).SetChargedCurrency(price.Charge.Currency).
+					SetChargedPrecision(price.Charge.Precision).SetExchangeRate(price.Charge.Rate)
+			}
 			if purchaseOrder != nil {
 				if e := data.AdmitOrderPayment(txCtx, r.data, purchaseOrder, ref[:30]); e != nil {
 					return e
@@ -247,7 +261,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 	if err != nil {
 		return nil, err
 	}
-	info, createErr := provider.CreatePayment(ctx, port.CreatePaymentRequest{GatewayOrderRef: p.GatewayOrderRef, Deadline: p.ExpiresAt, Amount: money.Cents(p.Amount), Channel: p.Channel, Subject: a.Subject, ReturnURL: a.ReturnURL, NotifyBaseURL: a.NotifyURL, Config: cfg, MethodCode: pricingOf(p).Method})
+	info, createErr := provider.CreatePayment(ctx, port.CreatePaymentRequest{GatewayOrderRef: p.GatewayOrderRef, Deadline: p.ExpiresAt, Amount: money.Cents(p.Amount), ChargedUnits: p.ChargedUnits, ChargedCurrency: p.ChargedCurrency, Channel: p.Channel, Subject: a.Subject, ReturnURL: a.ReturnURL, NotifyBaseURL: a.NotifyURL, Config: cfg, MethodCode: pricingOf(p).Method})
 	if createErr == nil && info == nil {
 		createErr = fmt.Errorf("payment.EMPTY_GATEWAY_RESPONSE")
 	}

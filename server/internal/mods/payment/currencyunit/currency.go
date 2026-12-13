@@ -49,6 +49,10 @@ func CurrencyChargeUnit(driver, code string) (ChargeUnit, error) {
 		if unit.Precision <= 3 {
 			return unit, nil
 		}
+	case "upay":
+		if code == "CNY" {
+			return unit, nil
+		}
 	case "epusdt":
 		// GMPay amount is denominated in fiat CNY/USD, not token atomic units.
 		if code == "CNY" || code == "USD" {

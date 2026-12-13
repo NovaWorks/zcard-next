@@ -18,6 +18,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/payment"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/rechargeorder"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/setting"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
@@ -50,6 +51,98 @@ func upTestCallback(ref, trade string, amount float64, status int) []byte {
 	sign := fmt.Sprintf("actual_amount=1.5001&amount=%g&block_transaction_id=0&order_id=%s&status=%d&token=T-wallet&trade_id=%stest-secret", amount, ref, status, trade)
 	body, _ := json.Marshal(map[string]any{"trade_id": trade, "order_id": ref, "amount": amount, "actual_amount": 1.5001, "token": "T-wallet", "block_transaction_id": "0", "status": status, "signature": fmt.Sprintf("%x", md5.Sum([]byte(sign)))})
 	return body
+}
+
+func TestUSDCheckoutKeepsMerchantUpayChannel(t *testing.T) {
+	d, repo, ledger, _, life, _ := newCallbackEnv(t)
+	ctx := t.Context()
+	store := NewStorePaymentService(repo, d)
+	if blocker, err := store.USDCheckoutBlocker(ctx); err != nil || blocker == "" {
+		t.Fatalf("cutover would strand the existing CNY-only checkout: %q, %v", blocker, err)
+	}
+	var calls atomic.Int32
+	var wantCharge atomic.Int64
+	wantCharge.Store(6644)
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		calls.Add(1)
+		var params map[string]any
+		if err := json.NewDecoder(req.Body).Decode(&params); err != nil {
+			t.Error(err)
+			return
+		}
+		if params["amount"] != float64(wantCharge.Load())/100 {
+			t.Errorf("merchant gateway received %v", params["amount"])
+		}
+		upTestResponse(w, params)
+	}))
+	defer gateway.Close()
+	channel := upTestChannel(t, repo, gateway.URL)
+	if blocker, err := store.USDCheckoutBlocker(ctx); err != nil || blocker == "" {
+		t.Fatalf("cutover accepted a missing CNY exchange rate: %q, %v", blocker, err)
+	}
+	repo.currency = precisionCurrency{rate: "6.7114094", precision: 5}
+	if blocker, err := store.USDCheckoutBlocker(ctx); err != nil || blocker != "" {
+		t.Fatalf("cutover rejected valid merchant checkout: %q, %v", blocker, err)
+	}
+	d.Client.Setting.Update().Where(setting.Group("i18n"), setting.Key("base_currency")).SetValue(json.RawMessage(`"USD"`)).ExecX(ctx)
+	reply, err := store.ListChannels(ctx, &storefrontv1.ListPaymentChannelsRequest{})
+	if err != nil || len(reply.Channels) != 1 || reply.Channels[0].Code != channel.Code {
+		t.Fatalf("expected existing UPAY PRO for guest checkout: %+v, %v", reply, err)
+	}
+
+	o, _ := seedPendingOrder(t, d, channel.Code, 990)
+	d.Client.Order.UpdateOne(o).SetBaseCurrency("USD").SetTotalUnits(990000).ExecX(ctx)
+	var info *storefrontv1.CreatePaymentReply
+	upTestRequest(func(ctx context.Context) {
+		req := &storefrontv1.PaymentQuoteRequest{OrderNo: o.OrderNo, Channel: channel.Code}
+		q, err := store.QuotePayment(ctx, req)
+		if err != nil || q.TotalCents != 990 || q.ChargedUnits != 6644 || q.ChargedCurrency != "CNY" || q.ChargedPrecision != 2 {
+			t.Fatalf("USD order quote did not preserve both amounts: %+v, %v", q, err)
+		}
+		info, err = store.CreatePayment(ctx, &storefrontv1.CreatePaymentRequest{OrderNo: o.OrderNo, Channel: channel.Code, QuoteKey: q.QuoteKey})
+		if err != nil {
+			t.Fatal(err)
+		}
+		repo.currency = precisionCurrency{rate: "7", precision: 2}
+		q, err = store.QuotePayment(ctx, req)
+		if err != nil || q.ChargedUnits != 6644 || q.PaymentId != info.PaymentId {
+			t.Fatalf("existing attempt changed after exchange rate edit: %+v, %v", q, err)
+		}
+	})
+	p := d.Client.Payment.GetX(ctx, info.PaymentId)
+	if p.Amount != 990 || p.ChargedUnits != 6644 || p.ChargedCurrency != "CNY" || pricingOf(p).BaseCurrency != "USD" || calls.Load() != 1 {
+		t.Fatalf("wrong stored payment: %+v", p)
+	}
+	if rec := beServeCallback(d, repo, channel, upTestCallback(p.GatewayOrderRef, p.ChannelOrderNo, 9.90, 2)); rec.Code == 200 {
+		t.Fatal("accepted the USD amount as a CNY receipt")
+	}
+	for _, status := range []int{1, 2, 2} {
+		if rec := beServeCallback(d, repo, channel, upTestCallback(p.GatewayOrderRef, p.ChannelOrderNo, 66.44, status)); rec.Code != 200 {
+			t.Fatalf("CNY callback rejected: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	if p = d.Client.Payment.GetX(ctx, p.ID); p.Status != payment.StatusSuccess || p.ChargedAmount != 990 || len(life.markPaidCalls) != 1 || life.markPaidCalls[0] != o.OrderNo {
+		t.Fatalf("USD order settlement inconsistent: %+v", p)
+	}
+
+	// Recharge uses the same merchant and receipt units, then credits USD.
+	wantCharge.Store(7000)
+	ro := d.Client.RechargeOrder.Create().SetUserID(1).SetBaseCurrency("USD").SetAmount(1000).SaveX(ctx)
+	upTestRequest(func(ctx context.Context) {
+		info, err := repo.CreateRechargePayment(ctx, ro.ID, channel.Code, "", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p = d.Client.Payment.GetX(ctx, info.PaymentID)
+	})
+	rec := beServeCallback(d, repo, channel, upTestCallback(p.GatewayOrderRef, p.ChannelOrderNo, 70, 2))
+	if rec.Code != 200 {
+		t.Fatalf("USD recharge callback rejected: %d %s", rec.Code, rec.Body.String())
+	}
+	balance, _, err := ledger.GetBalance(ctx, 1)
+	if err != nil || balance != 1000 || p.ChargedUnits != 7000 {
+		t.Fatalf("expected 10.00 USD principal, got %d: %v", balance, err)
+	}
 }
 
 func TestUpayPurchaseHTTPAndChannelLifecycle(t *testing.T) {
