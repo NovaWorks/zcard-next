@@ -31,13 +31,14 @@ func nativeReceiptMatches(p *ent.Payment, fact CallbackFact) bool {
 
 // Contains no API token. Channel credentials cannot change while an attempt is unresolved.
 type bepusdtAttempt struct {
-	RequestSent bool      `json:"request_sent,omitempty"`
-	Subject     string    `json:"subject"`
-	NotifyURL   string    `json:"notify_url"`
-	ReturnURL   string    `json:"return_url"`
-	PaymentURL  string    `json:"payment_url,omitempty"`
-	Lease       string    `json:"lease,omitempty"`
-	LeaseUntil  time.Time `json:"lease_until,omitempty"`
+	RequestSent   bool                `json:"request_sent,omitempty"`
+	Subject       string              `json:"subject"`
+	NotifyURL     string              `json:"notify_url"`
+	ReturnURL     string              `json:"return_url"`
+	PaymentURL    string              `json:"payment_url,omitempty"`
+	CryptoPayment *port.CryptoPayment `json:"crypto_payment,omitempty"`
+	Lease         string              `json:"lease,omitempty"`
+	LeaseUntil    time.Time           `json:"lease_until,omitempty"`
 }
 
 func encodeBepusdtAttempt(a bepusdtAttempt) json.RawMessage { b, _ := json.Marshal(a); return b }
@@ -255,7 +256,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 		return nil, err
 	}
 	if cached {
-		return &port.RechargePaymentInfo{BaseCents: pricingOf(p).Base, FeeCents: p.Fee, TotalCents: p.Amount, PaymentID: p.ID, Type: "redirect", Payload: a.PaymentURL}, nil
+		return &port.RechargePaymentInfo{BaseCents: pricingOf(p).Base, FeeCents: p.Fee, TotalCents: p.Amount, PaymentID: p.ID, Type: "redirect", Payload: a.PaymentURL, CryptoPayment: a.CryptoPayment}, nil
 	}
 	provider, err := r.reg.Provider(p.DriverSnapshot)
 	if err != nil {
@@ -290,6 +291,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 				return fmt.Errorf("payment.GATEWAY_ORDER_MISMATCH")
 			}
 			state.PaymentURL = string(info.Payload)
+			state.CryptoPayment = info.CryptoPayment
 			update.SetChannelOrderNo(info.ChannelOrderNo)
 			if !info.Deadline.IsZero() && info.Deadline.Before(current.ExpiresAt) {
 				update.SetExpiresAt(info.Deadline)
@@ -313,7 +315,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			return nil, fmt.Errorf("payment.ORDER_NOT_PENDING: 订单状态已变化，请刷新页面查看结果")
 		}
 	}
-	return &port.RechargePaymentInfo{BaseCents: pricingOf(p).Base, FeeCents: p.Fee, TotalCents: p.Amount, PaymentID: p.ID, Type: info.Type, Payload: string(info.Payload)}, nil
+	return &port.RechargePaymentInfo{BaseCents: pricingOf(p).Base, FeeCents: p.Fee, TotalCents: p.Amount, PaymentID: p.ID, Type: info.Type, Payload: string(info.Payload), CryptoPayment: info.CryptoPayment}, nil
 }
 
 func (r *PaymentRepoImpl) checkBepusdtConfigChange(ctx context.Context, ch *ent.PaymentChannel, raw string) error {

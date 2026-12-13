@@ -42,16 +42,25 @@ type RedirectInfo struct {
 	Deadline       time.Time
 	Type           string // redirect / qrcode / params
 	Payload        json.RawMessage
+	CryptoPayment  *CryptoPayment
+}
+
+// CryptoPayment is the transfer amount returned by the gateway for a specific network.
+type CryptoPayment struct {
+	Amount  string `json:"amount"`
+	Asset   string `json:"asset"`
+	Network string `json:"network"`
 }
 
 // RechargePaymentInfo 充值支付单发起结果（wallet 模块消费）。
 type RechargePaymentInfo struct {
-	BaseCents  int64
-	FeeCents   int64
-	TotalCents int64
-	PaymentID  uint64
-	Type       string // redirect / qrcode / params
-	Payload    string
+	BaseCents     int64
+	FeeCents      int64
+	TotalCents    int64
+	PaymentID     uint64
+	Type          string // redirect / qrcode / params
+	Payload       string
+	CryptoPayment *CryptoPayment
 }
 
 // RechargePayer 充值支付单创建端口（wallet 模块消费，通道 A）：

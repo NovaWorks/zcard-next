@@ -103,4 +103,11 @@ message PaymentQuote {
   string base_amount = 14;
   string fee_amount = 15;
   string total_amount = 16;
+  CryptoPayment crypto_payment = 17; // Set after the gateway returns the on-chain amount.
+}
+
+message CryptoPayment {
+  string amount = 1; // Exact decimal amount in asset units.
+  string asset = 2;
+  string network = 3;
 }

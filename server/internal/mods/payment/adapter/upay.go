@@ -282,7 +282,16 @@ func (p *Upay) CreatePayment(ctx context.Context, req port.CreatePaymentRequest)
 	if expires.Before(deadline) {
 		deadline = expires
 	}
-	return &port.RedirectInfo{Type: "redirect", Payload: json.RawMessage(d.PaymentURL), ChannelOrderNo: d.TradeID, Deadline: deadline}, nil
+	asset, network, _ := strings.Cut(trade, "-")
+	if asset == "TRX" {
+		network = "Tron"
+	} else if network == "ArbitrumOne" {
+		network = "Arbitrum One"
+	}
+	return &port.RedirectInfo{
+		Type: "redirect", Payload: json.RawMessage(d.PaymentURL), ChannelOrderNo: d.TradeID, Deadline: deadline,
+		CryptoPayment: &port.CryptoPayment{Amount: d.ActualAmount.String(), Asset: asset, Network: network},
+	}, nil
 }
 
 func (*Upay) ParseWebhook(_ map[string]string, body []byte, cfg json.RawMessage) (*port.CallbackFact, error) {

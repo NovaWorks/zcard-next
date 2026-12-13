@@ -131,6 +131,12 @@ func checkQuote(ctx context.Context, q *storefrontv1.PaymentQuote) error {
 	return nil
 }
 
+func setCryptoPayment(q *storefrontv1.PaymentQuote, payment *port.CryptoPayment) {
+	if payment != nil {
+		q.CryptoPayment = &storefrontv1.CryptoPayment{Amount: payment.Amount, Asset: payment.Asset, Network: payment.Network}
+	}
+}
+
 func paymentOrderOwner(ctx context.Context, o *ent.Order) bool {
 	claims := identity.ClaimsFromContext(ctx)
 	return claims != nil && o.UserID != 0 && claims.Subject == o.UserID
@@ -241,7 +247,14 @@ func (s *StorePaymentService) QuotePayment(ctx context.Context, req *storefrontv
 			if old.Status != payment.StatusPending || !time.Now().Before(old.ExpiresAt) {
 				return nil, errors.BadRequest("payment.ORDER_EXPIRED", "支付已关闭或过期，请重新下单")
 			}
-			return pricingQuote(pricingOf(old), ch.Code, ch.ID, scope, old.ID), nil
+			q := pricingQuote(pricingOf(old), ch.Code, ch.ID, scope, old.ID)
+			if old.DriverSnapshot == "upay" {
+				var attempt bepusdtAttempt
+				if json.Unmarshal(old.GatewayContext, &attempt) == nil {
+					setCryptoPayment(q, attempt.CryptoPayment)
+				}
+			}
+			return q, nil
 		}
 		if e != nil && !ent.IsNotFound(e) {
 			return nil, e

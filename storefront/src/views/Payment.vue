@@ -104,7 +104,7 @@
     <div v-else-if="phase === 'redirect'" class="pay-center-card">
       <div class="pay-state-icon blue">🚀</div>
       <div class="pay-state-title">{{ $t('正在前往收银台') }}</div>
-      <PaymentBreakdown :quote="paidQuote" />
+      <PaymentBreakdown :quote="paidQuote" :crypto-gateway="payingChannel?.driver === 'upay'" :order-currency="order?.currency" />
       <div class="muted">{{ $t('使用 {0} 完成支付；支付后本页自动检测', [payingChannel?.name || $t('所选渠道')]) }}</div>
       <div class="pay-btn-row">
         <button class="btn btn-primary" @click="openRedirect">{{ $t('重新打开收银台') }}</button>
@@ -151,9 +151,9 @@
 
       <div v-if="error" class="error" style="margin-bottom: 12px;">{{ uiText(error) }}</div>
 
-      <PaymentBreakdown :quote="quote" :loading="quoteLoading" :error="quoteError" @retry="refreshQuote" />
+      <PaymentBreakdown :quote="quote" :loading="quoteLoading" :error="quoteError" :crypto-gateway="selectedUpay" :order-currency="order?.currency" @retry="refreshQuote" />
       <button class="pay-submit" :disabled="!selectedAvailable || submitting || !quote || quoteLoading" @click="pay">
-        {{ submitting ? $t('创建支付中…') : quote ? $t('立即支付 {0}', [formatPaymentAmount(quote)]) : $t('等待计算金额') }}
+        {{ submitting ? $t('创建支付中…') : !quote ? $t('等待计算金额') : selectedUpay ? $t('前往收银台') : $t('立即支付 {0}', [formatPaymentAmount(quote)]) }}
       </button>
       <div class="pay-assure">{{ $t('🔒 支付过程安全加密 · 付款后按商品交付方式处理') }}</div>
     </div>
@@ -193,6 +193,7 @@ const selected = ref<{ channel: string; method: string }>({ channel: '', method:
 let selectionTouched = false;
 function selectPayment(channel: string, method: string) { selectionTouched = true; selected.value = { channel, method }; error.value = ''; }
 const payingChannel = ref<ChannelItem | null>(null);
+const selectedUpay = computed(() => channels.value.some(channel => channel.code === selected.value.channel && channel.driver === 'upay'));
 const submitting = ref(false);
 const error = ref('');
 const queryPassword = ref('');

@@ -740,7 +740,9 @@ func (s *StorePaymentService) CreatePayment(ctx context.Context, req *storefront
 			}
 			return nil, errors.BadRequest("payment.CREATE_FAILED", err.Error())
 		}
-		return &storefrontv1.CreatePaymentReply{PaymentId: info.PaymentID, Type: info.Type, Payload: info.Payload, Quote: &storefrontv1.PaymentQuote{BaseCents: info.BaseCents, FeeCents: info.FeeCents, TotalCents: info.TotalCents}}, nil
+		q := &storefrontv1.PaymentQuote{BaseCents: info.BaseCents, FeeCents: info.FeeCents, TotalCents: info.TotalCents}
+		setCryptoPayment(q, info.CryptoPayment)
+		return &storefrontv1.CreatePaymentReply{PaymentId: info.PaymentID, Type: info.Type, Payload: info.Payload, Quote: q}, nil
 	}
 	p, err := s.repo.CreatePayment(ctx, o.ID, ch.Code, o.TotalAmount, "", req.GetMethod())
 	if err != nil {

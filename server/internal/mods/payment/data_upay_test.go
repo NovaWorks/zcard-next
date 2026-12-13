@@ -35,9 +35,13 @@ func upTestRequest(fn func(context.Context)) {
 	})
 	srv.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "https://shop.test/test", nil))
 }
-func upTestChannel(t *testing.T, r *PaymentRepoImpl, gateway string) *ent.PaymentChannel {
+func upTestChannel(t *testing.T, r *PaymentRepoImpl, gateway string, network ...string) *ent.PaymentChannel {
 	t.Helper()
-	cfg, _ := json.Marshal(map[string]any{"api_url": gateway, "secret_key": "test-secret", "trade_type": "USDT-TRC20", "timeout": 600})
+	trade := "USDT-TRC20"
+	if len(network) > 0 {
+		trade = network[0]
+	}
+	cfg, _ := json.Marshal(map[string]any{"api_url": gateway, "secret_key": "test-secret", "trade_type": trade, "timeout": 600})
 	ch, err := r.CreateChannel(context.Background(), "UPAY PRO", "upay", "upay", string(cfg), 0, "fixed", true, 0, "", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +80,7 @@ func TestUSDCheckoutKeepsMerchantUpayChannel(t *testing.T) {
 		upTestResponse(w, params)
 	}))
 	defer gateway.Close()
-	channel := upTestChannel(t, repo, gateway.URL)
+	channel := upTestChannel(t, repo, gateway.URL, "USDT-BSC")
 	if blocker, err := store.USDCheckoutBlocker(ctx); err != nil || blocker == "" {
 		t.Fatalf("cutover accepted a missing CNY exchange rate: %q, %v", blocker, err)
 	}
@@ -96,18 +100,32 @@ func TestUSDCheckoutKeepsMerchantUpayChannel(t *testing.T) {
 	upTestRequest(func(ctx context.Context) {
 		req := &storefrontv1.PaymentQuoteRequest{OrderNo: o.OrderNo, Channel: channel.Code}
 		q, err := store.QuotePayment(ctx, req)
-		if err != nil || q.TotalCents != 990 || q.ChargedUnits != 6644 || q.ChargedCurrency != "CNY" || q.ChargedPrecision != 2 {
+		if err != nil || q.TotalCents != 990 || q.ChargedUnits != 6644 || q.ChargedCurrency != "CNY" || q.ChargedPrecision != 2 || q.CryptoPayment != nil {
 			t.Fatalf("USD order quote did not preserve both amounts: %+v, %v", q, err)
 		}
 		info, err = store.CreatePayment(ctx, &storefrontv1.CreatePaymentRequest{OrderNo: o.OrderNo, Channel: channel.Code, QuoteKey: q.QuoteKey})
 		if err != nil {
 			t.Fatal(err)
 		}
+		assertCrypto := func(q *storefrontv1.PaymentQuote) {
+			t.Helper()
+			transfer := q.GetCryptoPayment()
+			if q.GetTotalCents() != 990 || transfer.GetAmount() != "1.5001" || transfer.GetAsset() != "USDT" || transfer.GetNetwork() != "BSC" {
+				t.Fatalf("USD order should include the exact gateway amount and network: %v", q)
+			}
+		}
+		assertCrypto(info.GetQuote())
 		repo.currency = precisionCurrency{rate: "7", precision: 2}
 		q, err = store.QuotePayment(ctx, req)
 		if err != nil || q.ChargedUnits != 6644 || q.PaymentId != info.PaymentId {
 			t.Fatalf("existing attempt changed after exchange rate edit: %+v, %v", q, err)
 		}
+		assertCrypto(q)
+		reused, err := store.CreatePayment(ctx, &storefrontv1.CreatePaymentRequest{OrderNo: o.OrderNo, Channel: channel.Code, QuoteKey: q.QuoteKey})
+		if err != nil || reused.GetPaymentId() != info.GetPaymentId() {
+			t.Fatalf("checkout should reuse the original attempt: %v, %v", reused, err)
+		}
+		assertCrypto(reused.GetQuote())
 	})
 	p := d.Client.Payment.GetX(ctx, info.PaymentId)
 	if p.Amount != 990 || p.ChargedUnits != 6644 || p.ChargedCurrency != "CNY" || pricingOf(p).BaseCurrency != "USD" || calls.Load() != 1 {

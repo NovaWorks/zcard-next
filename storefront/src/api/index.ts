@@ -963,6 +963,7 @@ export interface PaymentQuote {
   fee_type: string; fee_rate: number; fee_bearer: string; quote_key: string;
   payment_id?: number; channel: string; method: string;
   charged_currency?: string; charged_units?: number; charged_precision?: number;
+  crypto_payment?: { amount: string; asset: string; network: string };
 }
 export interface PaymentQuoteRequest {
   order_no?: string; channel: string; method?: string;

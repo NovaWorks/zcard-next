@@ -15186,6 +15186,15 @@ components:
                 qrCodeUrl:
                     type: string
             description: CreateWithdrawalRequest 提现申请（金额/收款方式；method_type 须在白名单内）。
+        zcard.api.storefront.v1.CryptoPayment:
+            type: object
+            properties:
+                amount:
+                    type: string
+                asset:
+                    type: string
+                network:
+                    type: string
         zcard.api.storefront.v1.Currencies:
             type: object
             properties:
@@ -16153,6 +16162,8 @@ components:
                     type: string
                 totalAmount:
                     type: string
+                cryptoPayment:
+                    $ref: '#/components/schemas/zcard.api.storefront.v1.CryptoPayment'
         zcard.api.storefront.v1.PaymentQuoteRequest:
             type: object
             properties:
