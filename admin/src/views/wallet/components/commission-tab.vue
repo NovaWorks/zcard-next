@@ -161,7 +161,8 @@ onMounted(() => load());
     <div v-else-if="plan" class="space-y-12px">
       <p>订单 #{{ plan.order_id }} · 收佣会员 #{{ plan.referrer_id }} · {{ statuses[plan.status] }}</p>
       <p>冲正金额 <strong>{{ formatMoney(plan.amount_cents, plan.currency) }}（{{ plan.currency }}）</strong></p>
-      <p>{{ plan.debit_cents ? '确认后按原币扣回钱包已入账的佣金，并保留原佣金和冲正流水。' : '确认后取消待入账佣金，并保留原佣金记录。' }}</p>
+      <p v-if="plan.debit_cents > 0">确认后按原币扣回钱包已入账的佣金，并保留原佣金和冲正流水。</p>
+      <p v-else>确认后取消待入账佣金，并保留原佣金记录。</p>
       <NFormItem label="冲正原因" :show-feedback="false">
         <NInput v-model:value="reason" type="textarea" :maxlength="160" show-count :disabled="reversing" placeholder="填写核对结果或测试订单说明" />
       </NFormItem>

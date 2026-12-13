@@ -25,6 +25,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	identityport "github.com/NovaWorks/zcard-next/server/internal/mods/identity/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/checkoutguard"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 
 	"github.com/go-kratos/kratos/v3/errors"
@@ -67,6 +68,13 @@ func (c *domainCache) put(host string, subsiteID uint64, siteName string) {
 	c.mu.Lock()
 	c.m[host] = domainCacheEntry{subsiteID: subsiteID, siteName: siteName, at: time.Now()}
 	c.mu.Unlock()
+}
+
+func checkoutPeerFilter(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := checkoutguard.WithHTTPPeer(r.Context(), r.RemoteAddr, r.Header.Values("X-Forwarded-For"))
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 // tenantFilter 域名解析过滤器（）。

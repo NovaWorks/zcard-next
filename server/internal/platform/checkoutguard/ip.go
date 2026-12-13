@@ -3,11 +3,24 @@ package checkoutguard
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"strings"
 
-	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"google.golang.org/grpc/peer"
 )
+
+type httpPeerKey struct{}
+
+type httpPeer struct {
+	remoteAddr string
+	forwarded  []string
+}
+
+// WithHTTPPeer snapshots the connection details at the HTTP boundary. The
+// trusted proxy configuration is applied later, when checkout limits are read.
+func WithHTTPPeer(ctx context.Context, remoteAddr string, forwarded []string) context.Context {
+	return context.WithValue(ctx, httpPeerKey{}, httpPeer{remoteAddr: remoteAddr, forwarded: slices.Clone(forwarded)})
+}
 
 func parseAddress(raw string) netip.Addr {
 	raw = strings.TrimSpace(raw)
@@ -24,12 +37,12 @@ func parseAddress(raw string) netip.Addr {
 // ClientIP resolves the transport peer first. Forwarded hops are only followed
 // from configured trusted proxies, starting at the right of the appended chain.
 func ClientIP(ctx context.Context, trusted []netip.Prefix, fallback string) string {
-	if req, ok := khttp.RequestFromServerContext(ctx); ok {
-		address := parseAddress(req.RemoteAddr)
+	if req, ok := ctx.Value(httpPeerKey{}).(httpPeer); ok {
+		address := parseAddress(req.remoteAddr)
 		if !isTrusted(trusted, address) {
 			return addressString(address)
 		}
-		for _, header := range reverseHeaders(req.Header.Values("X-Forwarded-For")) {
+		for _, header := range reverseHeaders(req.forwarded) {
 			if !isTrusted(trusted, address) {
 				break
 			}

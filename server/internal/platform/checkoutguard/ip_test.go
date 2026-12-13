@@ -1,11 +1,8 @@
 package checkoutguard
 
 import (
-	"net/http"
-	"net/http/httptest"
+	"context"
 	"testing"
-
-	khttp "github.com/go-kratos/kratos/v3/transport/http"
 )
 
 func TestClientIPTrustChain(t *testing.T) {
@@ -13,10 +10,6 @@ func TestClientIPTrustChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := khttp.NewServer()
-	srv.Route("/").GET("/ip", func(ctx khttp.Context) error {
-		return ctx.Result(http.StatusOK, ClientIP(ctx, proxies, ""))
-	})
 	for _, tc := range []struct {
 		addr, forwarded, want string
 	}{
@@ -25,13 +18,9 @@ func TestClientIPTrustChain(t *testing.T) {
 		{"[2001:db8:cafe::1]:45500", "2001:db8:aaaa::1234", "2001:db8:aaaa::1234"},
 		{"10.0.0.3:45500", "203.0.113.7, malformed", "10.0.0.3"},
 	} {
-		req := httptest.NewRequest("GET", "/ip", nil)
-		req.RemoteAddr = tc.addr
-		req.Header.Set("X-Forwarded-For", tc.forwarded)
-		rec := httptest.NewRecorder()
-		srv.ServeHTTP(rec, req)
-		if rec.Code != 200 || rec.Body.String() != `"`+tc.want+`"` {
-			t.Errorf("peer %s: expected %s, got %d %q", tc.addr, tc.want, rec.Code, rec.Body.String())
+		ctx := WithHTTPPeer(context.Background(), tc.addr, []string{tc.forwarded})
+		if got := ClientIP(ctx, proxies, ""); got != tc.want {
+			t.Errorf("peer %s: expected %s, got %q", tc.addr, tc.want, got)
 		}
 	}
 	if first, second := RiskIP("[2001:db8:aaaa:1::10]:4000"), RiskIP("2001:db8:aaaa:1::40"); first != "2001:db8:aaaa:1::" || second != first {

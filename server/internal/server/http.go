@@ -149,6 +149,7 @@ func NewHTTPServer(
 			plugin.RequestBodyLimit,
 			requestDeadlineFilter(requestTimeout),
 			privateOrderResponseFilter,
+			checkoutPeerFilter,
 			corsFilter,
 			// ：租户域名解析（Filter 层——中间件拿不到 Host；最外层确保全链路继承）
 			tenantFilter(tenancyMainDomain(c), resellerRepo),
