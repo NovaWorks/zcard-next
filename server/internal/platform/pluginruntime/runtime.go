@@ -246,6 +246,10 @@ const bootstrap = `(function(){
  };
 })()`
 
+// Compile the fixed validator once. Each call still creates a fresh VM and
+// captures that VM's own builtins before running any plugin code.
+var hookBootstrap = goja.MustCompile("", bootstrap, false)
+
 func (r *Runtime) invoke(parent context.Context, raw []byte) (result []byte, err error) {
 	if r.closed.Load() {
 		return nil, unavailable("runtime closed")
@@ -288,7 +292,7 @@ func (r *Runtime) invoke(parent context.Context, raw []byte) (result []byte, err
 			err = unavailable("runtime timeout")
 		}
 	}()
-	validation, e := vm.RunString(bootstrap)
+	validation, e := vm.RunProgram(hookBootstrap)
 	if e != nil {
 		return nil, unavailable("runtime initialization failed")
 	}

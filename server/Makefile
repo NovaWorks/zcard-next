@@ -84,12 +84,14 @@ endif
 run: build
 	./bin/zcard serve -conf configs
 
+# 固定时限的插件测试在其他包编译、测试结束后逐包运行，保留原时限和负载。
+PLUGIN_BUDGET_TESTS := ^(TestP4ConcurrentGenerationsAndResourceBudget|TestDeepJSONFromUpstreamIsCatchable)$$
+
 .PHONY: test
 # 全量测试（单元 + 架构守护；SQLite 线。MySQL/PG 集成线 起进 CI）
 test:
-	go test -skip '^TestP4ConcurrentGenerationsAndResourceBudget$$' ./...
-	# 插件 P4 负载用例有固定的生产时间预算，单独串行跑，不受其他包编译与测试干扰。
-	go test -p 1 -count=1 ./internal/mods/plugin -run '^TestP4ConcurrentGenerationsAndResourceBudget$$'
+	go test -skip '$(PLUGIN_BUDGET_TESTS)' ./...
+	go test -p 1 -count=1 -v -run '$(PLUGIN_BUDGET_TESTS)' ./internal/mods/plugin ./internal/platform/pluginruntime
 
 .PHONY: test-integration
 # 集成线（）：真 MySQL/PG。-tags=integration + DSN 环境变量

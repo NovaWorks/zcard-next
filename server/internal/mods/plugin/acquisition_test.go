@@ -485,22 +485,23 @@ func TestAcquisitionResumesFromEntitlementSyncAfterRestart(t *testing.T) {
 	stop := restarted.startEntitlementSync(time.Millisecond, 20*time.Millisecond)
 	defer stop()
 	deadline := time.Now().Add(10 * time.Second)
+	// 后台先启用插件，再保存购买意向。等意向落库后再核对插件状态。
 	for {
-		st, e := restarted.Status(f.ctx, "paid-gate")
-		if e != nil {
-			t.Fatal(e)
+		list, e := s.listAcquisitions(f.ctx)
+		if e != nil || len(list) != 1 || list[0].ID != created.Acquisition.ID {
+			t.Fatal(list, e)
 		}
-		if st.State.DesiredEnabled && st.DesiredDigest == pkg.artifact.Descriptor.ArchiveSHA256 {
+		if list[0].Phase == acqEnabled {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("background sync did not resume acquisition")
+			t.Fatalf("background sync did not resume acquisition: phase=%s reason=%s", list[0].Phase, list[0].Reason)
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	list, e := s.listAcquisitions(f.ctx)
-	if e != nil || len(list) != 1 || list[0].ID != created.Acquisition.ID || list[0].Phase != acqEnabled {
-		t.Fatal(list, e)
+	st, e := restarted.Status(f.ctx, "paid-gate")
+	if e != nil || !st.State.DesiredEnabled || st.DesiredDigest != pkg.artifact.Descriptor.ArchiveSHA256 {
+		t.Fatal(st, e)
 	}
 }
 
