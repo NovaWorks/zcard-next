@@ -951,7 +951,8 @@ const columns = computed<DataTableColumns<any>>(() => [
               {
                 manual: "人工设置",
                 stock_out: "缺货自动下架",
-                upstream_unavailable: "上游不可售，需人工核实",
+                upstream_unavailable: row.auto_listing ? "上游不可售，等待恢复" : "上游不可售，需人工核实",
+                upstream_recheck: "上游恢复有货，等待再次确认",
                 stock_recovered: "补货自动恢复",
               } as Record<string, string>
             )[row.listing_reason] ||

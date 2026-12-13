@@ -1200,6 +1200,9 @@ func (r *ProductRepoImpl) UpdateUpstreamStatus(ctx context.Context, connectionID
 		upd := c.Product.UpdateOneID(p.ID).SetStatus(status).SetUpstreamSyncedAt(time.Now().UTC())
 		if status == 0 && p.Status > 0 {
 			upd.SetListingReason("upstream_unavailable").SetListingRestoreStatus(p.Status).SetListingMessage("上游停售或商品已不存在，需人工核实")
+			if p.AutoListing {
+				upd.SetListingMessage("上游不可售，连续两次确认可售且有货后自动恢复")
+			}
 		}
 		if e := upd.Exec(ctx); e != nil {
 			return e

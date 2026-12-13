@@ -70,6 +70,29 @@ func TestListingSQLDialects(t *testing.T) {
 			if n := d.Client.AuditLog.Query().CountX(ctx); n != 3 {
 				t.Fatalf("duplicate changes: audit count %d", n)
 			}
+			// Retries of a single upstream observation must not count twice.
+			for i, step := range []struct {
+				active  bool
+				seconds int
+				want    int8
+			}{{false, 2, 0}, {true, 3, 0}, {true, 3, 0}, {true, 4, 2}} {
+				e = data.Tx(ctx, d, func(ctx context.Context) error {
+					current, err := data.GuardProductWrite(ctx, d, p.ID)
+					if err != nil {
+						return err
+					}
+					return data.ObserveListing(ctx, d, current, 12, step.active, at.Add(time.Duration(step.seconds)*time.Second))
+				})
+				if e != nil {
+					t.Fatal(e)
+				}
+				if got := d.Client.Product.GetX(ctx, p.ID).Status; got != step.want {
+					t.Fatalf("upstream recovery step %d: got %d, want %d", i, got, step.want)
+				}
+			}
+			if n := d.Client.AuditLog.Query().CountX(ctx); n != 5 {
+				t.Fatalf("expected two more status changes, got %d total", n)
+			}
 			// A response fetched before lock/unlock may not resume the product.
 			before := time.Now().Add(-time.Second)
 			_, e = s.SetProductLock(ctx, &adminv1.SetProductLockRequest{Id: p.ID, IsLocked: true})

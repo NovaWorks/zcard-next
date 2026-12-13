@@ -569,7 +569,7 @@ func (s *SyncService) runLoop(ctx context.Context, taskID uint64, task *ent.Supp
 			s.publishCompleted(ctx, conn.ID, taskID, "failed")
 			return nil
 		}
-		shelved, err := s.reconcileMissingListing(ctx, conn, seen, snapshotStarted)
+		shelved, err := s.reconcileMissingListing(ctx, conn, seen, snapshotStarted, false)
 		if err != nil {
 			return err
 		}
@@ -584,6 +584,12 @@ func (s *SyncService) runLoop(ctx context.Context, taskID uint64, task *ent.Supp
 				fmt.Sprintf("上游声称 %d 件但仅处理 %d 件（分页不完整），跳过删除对账防误删", reportedTotal, processed))
 			s.publishCompleted(ctx, conn.ID, taskID, "failed")
 			return nil
+		}
+		// ShelveOffMissing only handles products currently on sale.
+		if len(seen) == reportedTotal {
+			if _, err := s.reconcileMissingListing(ctx, conn, seen, snapshotStarted, true); err != nil {
+				return err
+			}
 		}
 		if s.maintainer != nil && len(seen) > 0 {
 			codes := make([]string, 0, len(seen))

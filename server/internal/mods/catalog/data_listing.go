@@ -214,7 +214,9 @@ func (s *AdminCatalogService) ManageProductListing(ctx context.Context, req *adm
 			switch req.Action {
 			case "enable":
 				q.SetAutoListing(true).SetListingChangedAt(time.Now().UnixMilli()).SetListingZeroSince(0).SetListingMessage("自动管理已开启，等待后台重新检查")
-				if p.Status == 0 {
+				if p.Status == 0 && (p.ListingReason == "upstream_unavailable" || p.ListingReason == data.ListingUpstreamRecheck) {
+					q.SetListingReason("upstream_unavailable")
+				} else if p.Status == 0 {
 					q.SetListingReason("stock_out")
 					if p.ListingReason != "stock_out" {
 						q.SetListingRestoreStatus(1)

@@ -7,6 +7,10 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
 )
 
+// ListingUpstreamRecheck records one confirmed sellable observation after an
+// upstream outage. Pre-upgrade stock caches do not count as confirmation.
+const ListingUpstreamRecheck = "upstream_recheck"
+
 // ManualListing must be used under GuardProductWrite. Explicit manual actions
 // pause automation, including a repeated "off" on an already-off product.
 func ManualListing(q *ent.ProductUpdateOne, status int8) *ent.ProductUpdateOne {
@@ -34,11 +38,15 @@ func ObserveListing(ctx context.Context, d *Data, p *ent.Product, stock int32, a
 	if p.ProductKind == "sms_channel" {
 		return q.SetAutoListing(false).SetListingZeroSince(0).SetListingRestocked(false).SetListingMessage("接码渠道库存由选项报价确认，普通库存自动管理已暂停").Exec(ctx)
 	}
+	available := active && (stock > 0 || stock == -1)
+	rechecking := p.ListingReason == ListingUpstreamRecheck
+	if rechecking && (!available || p.Price <= 0) {
+		q.SetListingReason("upstream_unavailable")
+	}
 	if stock < -1 && active {
 		return q.SetListingZeroSince(0).SetListingMessage("库存待确认，保留当前上下架状态").Exec(ctx)
 	}
 	q.SetListingLastStock(stock)
-	available := active && (stock > 0 || stock == -1)
 	if available && p.ListingLastStock == 0 && p.Status == 0 {
 		q.SetListingRestocked(true)
 	}
@@ -46,9 +54,11 @@ func ObserveListing(ctx context.Context, d *Data, p *ent.Product, stock int32, a
 	switch {
 	case !active:
 		if p.AutoListing {
-			q.SetListingReason("upstream_unavailable")
+			q.SetListingReason("upstream_unavailable").SetListingMessage("上游不可售，连续两次确认可售且有货后自动恢复")
+		} else {
+			q.SetListingMessage("上游不可售，自动管理未开启")
 		}
-		q.SetListingZeroSince(0).SetListingMessage("上游停售或不可售，请核实后人工恢复")
+		q.SetListingZeroSince(0)
 		if p.AutoListing && p.Status > 0 {
 			nextStatus, reason = 0, "upstream_unavailable"
 			q.SetListingRestoreStatus(p.Status)
@@ -64,10 +74,15 @@ func ObserveListing(ctx context.Context, d *Data, p *ent.Product, stock int32, a
 		}
 	case available:
 		q.SetListingZeroSince(0).SetListingMessage("上游有货")
-		if p.AutoListing && p.Status == 0 && p.ListingReason == "stock_out" {
-			if p.Price <= 0 {
+		upstream := p.ListingReason == "upstream_unavailable" || rechecking
+		if p.AutoListing && p.Status == 0 && (p.ListingReason == "stock_out" || upstream) {
+			switch {
+			case p.Price <= 0:
 				q.SetListingMessage("上游有货，但本地售价无效，暂不自动恢复")
-			} else {
+			case upstream && (!rechecking || p.ListingObservedAt <= p.ListingChangedAt):
+				// A manual change or lock/unlock invalidates any previous confirmation.
+				q.SetListingReason(ListingUpstreamRecheck).SetListingMessage("上游已恢复可售且有货，待下次确认后自动恢复")
+			default:
 				nextStatus = p.ListingRestoreStatus
 				if nextStatus != 2 {
 					nextStatus = 1

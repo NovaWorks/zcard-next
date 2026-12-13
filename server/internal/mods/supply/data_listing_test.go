@@ -311,3 +311,52 @@ func TestListingCollectionDoesNotRestoreFromReplacedSKU(t *testing.T) {
 		t.Fatal("collection reused stock from replaced SKU", e, current.Status, current.ListingLastStock, m.UpStock)
 	}
 }
+
+func TestListingRecoveryAfterMissingCatalog(t *testing.T) {
+	for _, scope := range []string{ScopeListing, ScopeStatus, ScopeCollect} {
+		t.Run(scope, func(t *testing.T) {
+			s, r, _, _ := newTestSyncService(t)
+			ctx := context.Background()
+			c := seedConnAndMapping(t, r, false, nil)
+			m, err := r.GetMapping(ctx, c.ID, "P1", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			db := r.entClient(ctx)
+			id := m.LocalProductID
+			db.Product.UpdateOneID(id).SetUpstreamSourceID(c.ID).SetUpstreamProductCode("P1").SetStatus(1).SetAutoListing(true).ExecX(ctx)
+			sync := func(active bool, at time.Time, status int8, reason string) {
+				t.Helper()
+				up := &adapter.Product{ID: "P1", IsActive: active, Stock: 12, StockCheckedAt: at}
+				if _, e := s.syncOne(ctx, 0, &ent.SupplySyncTask{Scope: ScopeListing}, c, up, nil, &TaskProgress{}); e != nil {
+					t.Fatal(e)
+				}
+				got := db.Product.GetX(ctx, id)
+				m, e := r.GetMapping(ctx, c.ID, "P1", "")
+				if e != nil || got.Status != status || got.ListingReason != reason || m.UpStock != 12 || got.ListingLastStock != 12 {
+					t.Fatalf("status %d reason %s mapping error %v", got.Status, got.ListingReason, e)
+				}
+			}
+			sync(false, time.Now().Add(-2*time.Minute), 0, "upstream_unavailable")
+			sync(true, time.Now().Add(-time.Minute), 0, data.ListingUpstreamRecheck)
+			task, e := r.CreateSyncTask(ctx, c.ID, "full", scope, false)
+			if e != nil {
+				t.Fatal(e)
+			}
+			up := &fakeUpstream{echo: true}
+			if e = s.runLoop(ctx, task.ID, task, c, up, loadScheduleSettings(c), scope, false, listOf(up)); e != nil {
+				t.Fatal(e)
+			}
+			off := db.Product.GetX(ctx, id)
+			if off.ListingReason != "upstream_unavailable" || off.Status != 0 {
+				t.Fatal("missing product retained previous confirmation", off.ListingReason)
+			}
+			at := time.UnixMilli(off.ListingObservedAt + 1)
+			sync(true, at, 0, data.ListingUpstreamRecheck)
+			sync(true, at.Add(time.Minute), 1, "stock_recovered")
+			if count := db.AuditLog.Query().CountX(ctx); count != 2 {
+				t.Fatalf("expected one unlisting and one recovery, got %d audit records", count)
+			}
+		})
+	}
+}

@@ -130,10 +130,16 @@ func (s *SyncService) observeListing(ctx context.Context, localID uint64, p *ada
 	return data.ObserveListing(ctx, s.repo.data, local, p.Stock, p.IsActive, stockObservationTime(p))
 }
 
-func (s *SyncService) reconcileMissingListing(ctx context.Context, conn *ent.SupplyConnection, seen map[string]bool, checked time.Time) (int, error) {
+func (s *SyncService) reconcileMissingListing(ctx context.Context, conn *ent.SupplyConnection, seen map[string]bool, checked time.Time, rechecksOnly bool) (int, error) {
 	c := s.repo.entClient(ctx)
+	// A complete catalog missing a pending product breaks the confirmation
+	// sequence even though the product is already off sale.
+	target := product.And(product.Status(0), product.ListingReason(data.ListingUpstreamRecheck))
+	if !rechecksOnly {
+		target = product.Or(product.StatusGT(0), target)
+	}
 	rows, err := c.Product.Query().Where(
-		product.SubsiteID(0), product.UpstreamSourceID(conn.ID), product.StatusGT(0),
+		product.SubsiteID(0), product.UpstreamSourceID(conn.ID), target,
 		product.AutoListing(true), product.IsLocked(false), product.ProductKindNEQ("sms_channel"), product.GoodsTypeNEQ("physical"),
 		product.CreatedAtLTE(checked),
 	).All(ctx)
@@ -153,14 +159,18 @@ func (s *SyncService) reconcileMissingListing(ctx context.Context, conn *ent.Sup
 			if err != nil {
 				return err
 			}
-			if !current.AutoListing || current.Status <= 0 || current.UpstreamSourceID != conn.ID || current.UpstreamProductCode != row.UpstreamProductCode {
+			pending := current.Status == 0 && current.ListingReason == data.ListingUpstreamRecheck
+			if !pending && (rechecksOnly || current.Status <= 0) {
+				return nil
+			}
+			if !current.AutoListing || current.UpstreamSourceID != conn.ID || current.UpstreamProductCode != row.UpstreamProductCode {
 				return nil
 			}
 			if err := data.ObserveListing(ctx, s.repo.data, current, -2, false, checked); err != nil {
 				return err
 			}
 			fresh, err := s.repo.entClient(ctx).Product.Get(ctx, current.ID)
-			if err == nil && fresh.Status == 0 {
+			if err == nil && current.Status > 0 && fresh.Status == 0 {
 				changed++
 			}
 			return err

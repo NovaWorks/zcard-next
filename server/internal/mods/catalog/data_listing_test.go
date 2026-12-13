@@ -71,7 +71,7 @@ func TestListingManualLockUnknownAndHiddenRecovery(t *testing.T) {
 	}
 }
 
-func TestListingUnavailableAndLocalSourcesNeverRestore(t *testing.T) {
+func TestListingSingleConfirmationAndLocalSourcesStayOff(t *testing.T) {
 	d, _ := newStatsEnv(t)
 	ctx := context.Background()
 	at := time.Now().Add(-time.Minute)
@@ -212,5 +212,116 @@ func TestHiddenChannelDetailMatchesMemberPurchaseVisibility(t *testing.T) {
 	d.Client.Product.UpdateOneID(p.ID).SetProductKind("sms_channel").SetStatus(0).ExecX(base)
 	if _, e := uc.GetVisible(member, 0, p.ID); e == nil {
 		t.Fatal("unlisted service became purchasable")
+	}
+}
+
+func TestListingUpstreamRecoveryGuards(t *testing.T) {
+	for _, scenario := range []string{"hidden", "unknown", "zero", "inactive", "price", "manual", "lock", "paused", "legacy"} {
+		t.Run(scenario, func(t *testing.T) {
+			d, s := newStatsEnv(t)
+			ctx := batchContext()
+			p := d.Client.Product.Create().SetName(scenario).SetSlug(scenario).SetStatus(2).SetPrice(100).SetUpstreamSourceID(1).SetAutoListing(true).SaveX(ctx)
+			get := func() *ent.Product { return d.Client.Product.GetX(ctx, p.ID) }
+			base := time.Now().Add(-3 * time.Minute)
+			observe := func(stock int32, active bool, at time.Time) error {
+				return data.Tx(ctx, d, func(ctx context.Context) error {
+					current, err := data.GuardProductWrite(ctx, d, p.ID)
+					if err != nil {
+						return err
+					}
+					return data.ObserveListing(ctx, d, current, stock, active, at)
+				})
+			}
+			check := func(stock int32, active bool, at time.Time, status int8, reason string) {
+				t.Helper()
+				if err := observe(stock, active, at); err != nil {
+					t.Fatal(err)
+				}
+				if got := get(); got.Status != status || got.ListingReason != reason {
+					t.Fatalf("got %d/%s, want %d/%s", got.Status, got.ListingReason, status, reason)
+				}
+			}
+			check(12, false, base, 0, "upstream_unavailable")
+			first := base.Add(time.Minute)
+			if scenario == "legacy" {
+				d.Client.Product.UpdateOneID(p.ID).SetListingLastStock(12).SetListingObservedAt(base.Add(time.Second).UnixMilli()).SetListingMessage("上游有货").ExecX(ctx)
+			}
+			check(12, true, first, 0, data.ListingUpstreamRecheck)
+			check(12, true, first, 0, data.ListingUpstreamRecheck)
+			check(-1, true, base.Add(10*time.Second), 0, data.ListingUpstreamRecheck)
+			next := first.Add(time.Second)
+			switch scenario {
+			case "unknown", "zero", "inactive", "price":
+				stock := map[string]int32{"unknown": -2, "zero": 0, "inactive": 12, "price": 12}[scenario]
+				if scenario == "price" {
+					d.Client.Product.UpdateOneID(p.ID).SetPrice(0).ExecX(ctx)
+				}
+				check(stock, scenario != "inactive", next, 0, "upstream_unavailable")
+				if scenario == "price" {
+					d.Client.Product.UpdateOneID(p.ID).SetPrice(100).ExecX(ctx)
+				}
+				next = next.Add(time.Second)
+				check(12, true, next, 0, data.ListingUpstreamRecheck)
+			case "manual":
+				if _, _, err := s.repo.batchStatus(ctx, []uint64{p.ID}, 0); err != nil {
+					t.Fatal(err)
+				}
+				next = time.UnixMilli(get().ListingChangedAt + 1)
+				check(12, true, next, 0, "manual")
+				check(-1, true, next.Add(time.Second), 0, "manual")
+				if get().AutoListing {
+					t.Fatal("manual action re-enabled automation")
+				}
+				return
+			case "paused":
+				d.Client.Product.UpdateOneID(p.ID).SetAutoListing(false).ExecX(ctx)
+				check(12, true, next, 0, data.ListingUpstreamRecheck)
+				check(12, true, next.Add(time.Second), 0, data.ListingUpstreamRecheck)
+				return
+			case "lock":
+				lock := func(on bool) {
+					if _, err := s.SetProductLock(ctx, &adminv1.SetProductLockRequest{Id: p.ID, IsLocked: on, ExpectedVersion: get().LockVersion}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				lock(true)
+				if err := observe(12, true, time.Now()); !data.IsProductLocked(err) {
+					t.Fatal("locked product accepted", err)
+				}
+				if got := get(); got.Status != 0 || got.ListingObservedAt != first.UnixMilli() {
+					t.Fatal("locked product changed")
+				}
+				lock(false)
+				check(12, true, next, 0, data.ListingUpstreamRecheck)
+				next = time.UnixMilli(get().ListingChangedAt + 1)
+				check(12, true, next, 0, data.ListingUpstreamRecheck)
+			}
+			check(-1, true, next.Add(time.Second), 2, "stock_recovered")
+			if get().ListingRestocked {
+				t.Fatal("restored product left flagged")
+			}
+		})
+	}
+}
+
+func TestListingReenableResetsPendingRecovery(t *testing.T) {
+	d, s := newStatsEnv(t)
+	ctx := batchContext()
+	conn := d.Client.SupplyConnection.Create().SetName("up").SetDriver("zcard").SetBaseURL("https://example.com").SetCredentials([]byte("test")).SaveX(ctx)
+	p := d.Client.Product.Create().SetName("hidden").SetSlug("pending-hidden").SetStatus(0).SetPrice(100).
+		SetUpstreamSourceID(conn.ID).SetUpstreamProductCode("p").SetAutoListing(true).
+		SetListingReason(data.ListingUpstreamRecheck).SetListingRestoreStatus(2).SaveX(ctx)
+	for _, action := range []string{"disable", "enable"} {
+		current := d.Client.Product.GetX(ctx, p.ID)
+		result, err := s.ManageProductListing(ctx, &adminv1.ManageProductListingRequest{
+			Action: action, Apply: true, Revisions: map[uint64]string{p.ID: listingRevision(current)},
+		})
+		if err != nil || result.Changed != 1 {
+			t.Fatal(action, result, err)
+		}
+	}
+	got := d.Client.Product.GetX(ctx, p.ID)
+	if !got.AutoListing || got.Status != 0 || got.ListingReason != "upstream_unavailable" || got.ListingRestoreStatus != 2 {
+		t.Fatal("re-enabling management lost the hidden status or bypassed recheck")
 	}
 }
