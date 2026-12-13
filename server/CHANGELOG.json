@@ -1,5 +1,10 @@
 [
   {
+    "version": "v1.2.158",
+    "date": "2026-12-13",
+    "notes": "# ZCard v1.2.158\n\n发布日期 2026-12-13\n\n- UPAY PRO 商城结账页按原币显示订单金额，例如 9.90 USD。网关返回后单独显示链上应付金额和网络，例如 10.01 USDT、BSC。\n- 重新打开同一笔支付单时显示已保存的网关金额。旧支付单没有保存链上报价时，页面提示以网关收银台为准。\n\n本版无新增数据库迁移。\n\n[详情与下载](https://github.com/NovaWorks/zcard-next/releases/tag/v1.2.158)\n"
+  },
+  {
     "version": "v1.2.157",
     "date": "2026-12-13",
     "notes": "# ZCard v1.2.157\n\n发布日期 2026-12-13\n\n- 修复商城切换到 USD 后，已启用的 UPAY PRO 渠道从结账页消失的问题。买家继续通过店铺原有的 UPAY PRO 商户付款，订单仍按 USD 记账。\n- 系统按店铺保存的汇率向 UPAY PRO 报 CNY 金额，锁定支付报价，并用该报价核对签名回调。\n- 切换 USD 前检查现有在线购买渠道。切换后没有可用渠道时，预检会提示先处理收款配置。\n\n本版无新增数据库迁移。\n\n[详情与下载](https://github.com/NovaWorks/zcard-next/releases/tag/v1.2.157)\n"
