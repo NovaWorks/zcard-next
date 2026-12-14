@@ -12,7 +12,7 @@ function load(file, overrides = {}) {
   const output = ts.transpileModule(source, {compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
   const exports = {};
   const requireMock = (id) => {
-    if (id.includes('packages/money/precise')) return precise;
+    if (id === './precise' || id.includes('packages/money/precise')) return precise;
     if (id.includes('packages/money')) return shared;
     if (id === '@/i18n') return { t: (source, parameters = []) => source.replace(/\{(\d+)\}/g, (token, index) => index < parameters.length ? String(parameters[index]) : token), languageHeaders: () => ({ 'Accept-Language': 'zh-CN' }), apiError: (problem, status) => problem?.message || `HTTP ${status}` };
     if (id === 'vue') return require('../admin/node_modules/vue');
@@ -30,13 +30,38 @@ function load(file, overrides = {}) {
   vm.runInNewContext(output, {exports,require:requireMock,localStorage:{getItem:()=>null},...overrides}, {filename:file});
   return exports;
 }
-const shared = load('packages/money/index.ts');
 const precise = load('packages/money/precise.ts');
+const shared = load('packages/money/index.ts');
 const admin = load('admin/src/utils/money.ts');
 const shop = load('storefront/src/api/client.ts');
 async function main() {
- assert.equal(shop.formatBaseExact("0.03960",4),"¥0.03960");
- assert.equal(admin.formatExactMoney("0.03960",4),"¥0.03960");
+  for (const fmt of [shop.formatBaseExact, admin.formatExactMoney]) {
+    assert.equal(fmt('9.90000', 990), '¥9.90');
+    assert.equal(fmt('0.03960', 4), '¥0.04');
+    assert.equal(fmt('9.12345', 913), '¥9.12'); // rounded display, not the ceiling in legacy cents
+    assert.equal(fmt('9.12500', 913), '¥9.13');
+    assert.equal(fmt('0.00000', 123), '¥0.00');
+    assert.equal(fmt('9007199254740991.99500'), '¥9007199254740992.00');
+    assert.equal(fmt(undefined, 990), '¥9.90');
+    assert.equal(fmt('invalid', 990), '¥9.90');
+  }
+  assert.equal(admin.formatExactMoney('-0.00100'), '¥0.00');
+  assert.equal(admin.formatExactMoney('-1.00500'), '¥-1.01');
+  for (const [precision, expected] of [[0,'10'], [1,'9.9'], [2,'9.88'], [3,'9.877'], [4,'9.8765'], [5,'9.87654'], [8,'9.87654']]) {
+    const currency = {code:'USD', symbol:'$', position:'suffix', precision};
+    admin.setCurrency(currency);
+    const client = load('storefront/src/api/client.ts');
+    client.api.get = async p => ({data: p === '/currencies' ? {currencies:[currency]} :
+      {entries:[{key:'i18n.base_currency',value_json:'"USD"'}]}});
+    await client.initCurrency();
+    assert.equal(admin.formatExactMoney('9.87654'), expected+'$');
+    assert.equal(client.formatBaseExact('9.87654'), expected+'$');
+    assert.equal(client.formatPaymentAmount({total_amount:'9.87654', total_cents:988}), expected+'$');
+    assert.equal(client.formatBaseAmount('9.87654', 988, 'USD'), expected);
+  }
+  admin.setCurrency({});
+  assert.equal(precise.fractionalCent('9.12345'), true);
+  assert.equal(precise.exactDecimal('9.90'), '9.90000');
  assert.equal(precise.amountUnits("0.03960"),3960n);
  assert.equal(precise.sameAmount("0.03960","0.03961"),false);
   for (const api of [admin,shop]) {
@@ -89,7 +114,9 @@ async function main() {
     shop.setCurrency({precision,rate,symbol:'元',position:'suffix'});
     assert.equal(shop.formatMoney(cents), expected+'元');
   }
+  currencies.push({code:'KWD',symbol:'KD',position:'suffix',precision:3,rate_json:'1',enabled:true});
   await admin.initCurrency(true);
+  assert.equal(admin.formatExactMoney('1.23456', 124, 'KWD'), 'KWD 1.235');
   assert.equal(admin.formatMoney(200),'¥2.00');
   assert.equal(admin.centsToYuan(200),2);
   assert.equal(admin.formatMoney(10084,'USD'),'100.84 USD');
@@ -99,6 +126,7 @@ async function main() {
   shop.api.get=async p=>({data:p==='/currencies'?{currencies}:{entries:[]}});
   await shop.initCurrency();
   assert.equal(shop.getCurrency().precision,0);
+  assert.equal(shop.formatBaseExact('1.23456', 124, 'KWD'), 'KWD 1.235');
   assert.equal(shop.formatMoney(200),'¥2');
   assert.equal(shop.yuanToFen(2),200);
   const multi = load('storefront/src/api/client.ts', {localStorage:{getItem:()=> 'USD'}});

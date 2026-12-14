@@ -1,9 +1,8 @@
-import { exactDecimal } from "../../../packages/money/precise";
 import { purchaseError } from "./purchase-error";
 import { shallowRef } from 'vue';
 import { apiError, languageHeaders } from '@/i18n';
 import { t as $t } from '@/i18n';
-import { displayPrecision, formatCents, formatDecimalTotal, fromCents, toCents } from '../../../packages/money/index';
+import { displayPrecision, formatCents, formatDecimalTotal, formatSettlementAmount, fromCents, toCents } from '../../../packages/money/index';
 import { loadPublicConfig } from '../config';
 import { readJSON } from './read';
 // 前台 API 客户端：fetch 封装，金额一律「分」int64。
@@ -142,10 +141,20 @@ export function formatBaseMoney(cents: number, minPrecision = 0): string {
   return meta.position === 'suffix' ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
 }
 
+// Use the order currency without applying the shopper's display exchange rate.
+export function formatBaseAmount(value: string | undefined, cents = 0, currency?: string): string {
+  const meta = getBaseCurrency();
+  const precision = currency && currency !== meta.code
+    ? currencyList.find(c => c.code === currency)?.precision ?? 2
+    : meta.precision;
+  return formatSettlementAmount(value, precision) ?? formatCents(Number(cents), precision);
+}
+
 export function formatBaseExact(value: string | undefined, cents = 0, currency?: string): string {
-  if (currency && currency !== getBaseCurrency().code) return `${currency} ${exactDecimal(value) ?? formatCents(cents, 2)}`;
-  const amount = exactDecimal(value); if (amount === undefined) return formatBaseMoney(cents);
-  const meta = getBaseCurrency(); return meta.position === "suffix" ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
+  const meta = getBaseCurrency();
+  const amount = formatBaseAmount(value, cents, currency);
+  if (currency && currency !== meta.code) return `${currency} ${amount}`;
+  return meta.position === 'suffix' ? `${amount}${meta.symbol}` : `${meta.symbol}${amount}`;
 }
 
 export function formatBaseDecimalTotal(values: (string | undefined)[]): string | undefined {

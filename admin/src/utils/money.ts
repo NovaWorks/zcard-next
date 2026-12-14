@@ -1,5 +1,4 @@
-import {exactDecimal} from "../../../packages/money/precise";
-import { displayPrecision, formatCents, fromCents, toCents } from '../../../packages/money/index';
+import { displayPrecision, formatCents, formatSettlementAmount, fromCents, toCents } from '../../../packages/money/index';
 // 金额工具（铁律 15：DB/API 一律 int64「分」，前端显示 /100 为元、提交 *100 为分）。
 // 符号与小数位取后台默认货币（settings i18n.base_currency → currencies 表）；
 // 未加载完成回退 ¥/2。显示与输入独立：两位之后按有效位显示，提交按十进制精确换算并拒绝不足一分。
@@ -19,6 +18,7 @@ export interface CurrencyMeta {
 const DEFAULT_META: CurrencyMeta = { code: "CNY", symbol: "¥", position: "prefix", precision: 2 };
 
 const current = reactive<CurrencyMeta>({ ...DEFAULT_META });
+const currencyPrecisions = reactive(new Map<string, number>());
 
 export function setCurrency(meta: Partial<CurrencyMeta>) {
   Object.assign(current, DEFAULT_META, meta);
@@ -48,7 +48,7 @@ export function centsToYuan(cents: number): number {
 
 // formatMoney 带符号格式化（显示唯一入口；符号位置感知）。
 export function formatMoney(cents: number, currency?: string): string {
-  if (currency && currency !== current.code) return `${formatCents(cents, 2)} ${currency}`;
+  if (currency && currency !== current.code) return `${formatCents(cents, currencyPrecisions.get(currency) ?? 2)} ${currency}`;
   const v = fenToYuan(cents);
   return current.position === "suffix" ? `${v}${current.symbol}` : `${current.symbol}${v}`;
 }
@@ -92,6 +92,8 @@ export function initCurrency(force = false): Promise<void> {
           }
         }
         const list: any[] = ((currencyRes as any)?.data as any)?.currencies || [];
+        currencyPrecisions.clear();
+        for (const item of list) currencyPrecisions.set(item.code, displayPrecision(item.precision ?? 0));
         const cur = list.find((c: any) => c.code === baseCode);
         current.code = baseCode;
         if (cur) {
@@ -151,10 +153,12 @@ export function transactionRemark(row: { id?: number; type?: string; remark?: st
 }
 
 export function formatExactMoney(value: string | undefined, cents = 0, currency?: string): string {
- const negative=typeof value==="string" && value.startsWith("-");
- const v=exactDecimal(negative?value!.slice(1):value); if(v===undefined)return formatMoney(cents,currency);
- const amount=(negative?"-":"")+v;
- if(currency && currency !== currencyUnit()) return `${currency} ${amount}`;return current.position==="suffix"?`${amount}${current.symbol}`:`${current.symbol}${amount}`;
+  const historical = currency && currency !== current.code ? currency : undefined;
+  const precision = historical ? currencyPrecisions.get(historical) ?? 2 : current.precision;
+  const amount = formatSettlementAmount(value, precision);
+  if (amount === undefined) return formatMoney(cents, currency);
+  if (historical) return `${historical} ${amount}`;
+  return current.position === "suffix" ? `${amount}${current.symbol}` : `${current.symbol}${amount}`;
 }
 export function formatExactTransaction(row: {amount?:string;amount_cents:number;direction:string;currency?:string}): string {
  if(row.amount===undefined)return formatSignedMoney(transactionAmount(row));

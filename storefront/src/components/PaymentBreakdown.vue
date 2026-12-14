@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { formatCents } from '../../../packages/money/index';
 import { uiText, t as $t } from '@/i18n';
 
 import type { PaymentQuote } from '@/api';
-import { formatBaseExact, formatMoney, formatPaymentAmount, getBaseCurrency, getCurrency } from '@/api/client';
+import { formatBaseAmount, formatBaseExact, formatMoney, formatPaymentAmount, getBaseCurrency, getCurrency } from '@/api/client';
 defineProps<{ quote: PaymentQuote | null; loading?: boolean; error?: string; recharge?: boolean; cryptoGateway?: boolean; orderCurrency?: string }>();
 defineEmits<{ retry: [] }>();
 </script>
@@ -15,10 +14,10 @@ defineEmits<{ retry: [] }>();
       <p class="payment-note">{{ $t('结算货币：{0}', [orderCurrency || getBaseCurrency().code]) }}</p>
       <div>
         <span>{{ recharge ? $t('充值本金') : $t('订单金额') }}</span>
-        <span v-if="cryptoGateway">{{ formatCents(Number(quote.base_cents), 2) }} {{ orderCurrency || getBaseCurrency().code }}</span>
+        <span v-if="cryptoGateway">{{ formatBaseAmount(quote.base_amount, quote.base_cents, orderCurrency) }} {{ orderCurrency || getBaseCurrency().code }}</span>
         <span v-else>{{ formatBaseExact(quote.base_amount, quote.base_cents, orderCurrency) }}</span>
       </div>
-      <div><span>{{ $t('支付手续费') }}<template v-if="quote.fee_bearer === 'user' && quote.fee_type === 'percent'">（{{ Number(quote.fee_rate) / 100 }}%）</template></span><span>{{ Number(quote.fee_cents) ? `+${formatBaseExact(quote.fee_amount,quote.fee_cents)}` : $t('免手续费') }}</span></div>
+      <div><span>{{ $t('支付手续费') }}<template v-if="quote.fee_bearer === 'user' && quote.fee_type === 'percent'">（{{ Number(quote.fee_rate) / 100 }}%）</template></span><span>{{ Number(quote.fee_cents) ? `+${formatBaseExact(quote.fee_amount, quote.fee_cents, orderCurrency)}` : $t('免手续费') }}</span></div>
       <template v-if="cryptoGateway">
         <div v-if="quote.crypto_payment" class="payment-total">
           <span>{{ $t('链上应付金额') }}</span>

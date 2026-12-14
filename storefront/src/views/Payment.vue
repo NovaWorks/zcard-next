@@ -38,7 +38,7 @@
       <div class="pay-state-icon green pop">✓</div>
       <div class="pay-state-title">{{ $t('支付成功') }}</div>
       <div class="muted" style="margin-bottom: 4px;">{{ $t('订单号：') }}{{ orderNo }}</div>
-      <div style="margin-bottom: 6px;">{{ $t('支付金额') }} <b class="pay-amount">{{ formatBaseExact(order?.paid_total_amount || order?.total_amount,order?.paid_total_cents || order?.total_cents || 0) }}</b></div>
+      <div style="margin-bottom: 6px;">{{ $t('支付金额') }} <b class="pay-amount">{{ formatBaseExact(order?.paid_total_amount || order?.total_amount,order?.paid_total_cents || order?.total_cents || 0, order?.currency) }}</b></div>
 
       <div v-if="Number(order?.paid_fee_cents) > 0" class="muted">{{ $t('含支付手续费') }} {{ formatBaseMoney(order?.paid_fee_cents || 0) }}</div>
       <!-- 自动取货：卡密直接展示（会话内记忆查询密码；失败降级提示去取货页） -->
@@ -96,7 +96,7 @@
         <div class="pay-side-row"><span class="muted">{{ $t('订单号') }}</span><span class="pay-mono">{{ orderNo }}</span></div>
         <div class="pay-side-row"><span class="muted">{{ $t('下单时间') }}</span><span>{{ fmtTime(order?.created_at) }}</span></div>
         <div class="pay-side-row"><span class="muted">{{ $t('商品') }}</span><span>{{ itemCount }} {{ $t('件') }}</span></div>
-        <div class="pay-side-row total"><span>{{ $t('实付') }}</span><b class="pay-amount">{{ formatBaseExact(paidQuote?.total_amount || order?.total_amount,paidQuote?.total_cents || order?.total_cents || 0) }}</b></div>
+        <div class="pay-side-row total"><span>{{ $t('实付') }}</span><b class="pay-amount">{{ formatBaseExact(paidQuote?.total_amount || order?.total_amount,paidQuote?.total_cents || order?.total_cents || 0, order?.currency) }}</b></div>
       </aside>
     </div>
 
@@ -126,7 +126,7 @@
         </div>
         <div class="pay-summary-amount">
           <span>{{ $t('订单金额') }}</span>
-          <b class="pay-amount">{{ formatBaseExact(order?.total_amount,order?.total_cents || 0) }}</b>
+          <b class="pay-amount">{{ formatBaseExact(order?.total_amount,order?.total_cents || 0, order?.currency) }}</b>
         </div>
         <div class="pay-summary-meta">
           <span class="muted">{{ $t('下单时间') }} {{ fmtTime(order?.created_at) }}</span>

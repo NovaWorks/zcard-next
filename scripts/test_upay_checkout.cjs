@@ -18,8 +18,9 @@ const server = http.createServer(async (req,res) => {
   const body=chunks.length?JSON.parse(Buffer.concat(chunks)):{};
   let data={items:[],entries:[],total:0};
   if(url.pathname.endsWith('/config'))data={entries:[{key:'site.name',value_json:'"多链验证商店"'},{key:'i18n.base_currency',value_json:'"USD"'}]};
+  if(url.pathname.endsWith('/currencies'))data={currencies:[{code:'USD',symbol:'$',position:'prefix',precision:2,rate_json:'1'}]};
   if(url.pathname.endsWith('/payment/channels'))data={channels:[{code:'upay',name:'UPAY PRO',driver:'upay',methods}]};
-  if(url.pathname.endsWith('/orders/upay-test'))data={order_no:'upay-test',status:'pending_payment',currency:'USD',total_cents:990,created_at:Math.floor(Date.now()/1000),expires_at:Math.floor(Date.now()/1000)+900,items:[{product_id:1,product_name:'测试商品',quantity:1,unit_price_cents:990}]};
+  if(url.pathname.endsWith('/orders/upay-test'))data={order_no:'upay-test',status:'pending_payment',currency:'USD',total_cents:990,total_amount:'9.90000',created_at:Math.floor(Date.now()/1000),expires_at:Math.floor(Date.now()/1000)+900,items:[{product_id:1,product_name:'测试商品',quantity:1,unit_price_cents:990}]};
   if(url.pathname.endsWith('/payment/quote'))data=quote(body);
   if(url.pathname.endsWith('/payments')) {
    submissions.push(body);
@@ -48,6 +49,7 @@ const server = http.createServer(async (req,res) => {
     const option=page.locator('.pay-channel').filter({hasText:method.name});await option.click();
     await page.waitForFunction(()=>{const b=document.querySelector('.pay-submit');return b&&!b.disabled;});
     assert.equal(await option.getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('.pay-summary-amount .pay-amount').innerText(), '$9.90');
     const breakdown = page.locator('.payment-breakdown');
     assert.match(await breakdown.innerText(), /9\.90 USD/);
     assert.doesNotMatch(await breakdown.innerText(), /66\.44|10\.01|9\.9991|实付金额/);

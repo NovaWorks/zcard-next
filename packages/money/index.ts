@@ -1,3 +1,5 @@
+import { amountUnits } from './precise';
+
 /** DB/API amounts are always hundredths of the base currency. Display precision
  * and exchange rates must never change form input/output units. */
 export function displayPrecision(value: unknown): number {
@@ -35,6 +37,15 @@ export function formatCents(value: number, precision: number, rate = '1'): strin
   let exchange = { numerator: 1n, denominator: 1n };
   try { const parsed = decimalParts(rate); if (parsed.numerator > 0n) exchange = parsed; } catch { /* same-currency fallback */ }
   return formatFraction(cents * exchange.numerator, 100n * exchange.denominator, digits);
+}
+
+// Round the exact settlement value only for display. Legacy cents can be rounded up.
+export function formatSettlementAmount(value: string | undefined, precision: number): string | undefined {
+  if (typeof value !== 'string') return;
+  const negative = value.startsWith('-');
+  const units = amountUnits(negative ? value.slice(1) : value);
+  if (units === null) return;
+  return formatFraction(negative ? -units : units, 100000n, displayPrecision(precision));
 }
 
 // Add decimal prices before applying the configured display precision.
