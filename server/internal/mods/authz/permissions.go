@@ -67,12 +67,12 @@ func init() {
 		Perm{Code: "memberlevel:invite", Desc: "配置推荐注册赠送等级", Domain: "memberlevel", AdminOnly: true, Op: "zcard.api.admin.v1.AdminMemberLevelService/ConfigureInviteLevel", Method: "PUT", Path: "/api/v1/admin/users/{user_id}/invite-level"},
 		Perm{Code: "memberlevel:assign", Desc: "指定用户等级", Domain: "memberlevel", AdminOnly: true, Op: "zcard.api.admin.v1.AdminMemberLevelService/AssignUserLevel", Method: "PUT", Path: "/api/v1/admin/users/{user_id}/member-level"},
 		Perm{Code: "order:deliver", Desc: "开始处理人工服务", Domain: "fulfillment", AdminOnly: true, Op: "zcard.api.admin.v1.AdminFulfillmentService/StartService", Method: "POST", Path: "/api/v1/admin/fulfillment/{order_no}/start"},
-		// ── 在线安装（Public——仅未安装时可写；已安装 install 幂等 409）──
+		// ── 首次网页安装（写入前验证服务器安装码，已安装后关闭）──
 		Perm{Code: "auth:install", Desc: "安装状态查询（免鉴权）", Domain: "auth", Public: true,
 			Op: "zcard.api.admin.v1.AdminInstallService/GetInstallStatus", Method: "GET", Path: "/api/v1/admin/install/status"},
-		Perm{Code: "auth:install", Desc: "执行安装（免鉴权；已安装 409）", Domain: "auth", Public: true,
+		Perm{Code: "auth:install", Desc: "首次安装（校验安装码）", Domain: "auth", Public: true,
 			Op: "zcard.api.admin.v1.AdminInstallService/PerformInstall", Method: "POST", Path: "/api/v1/admin/install"},
-		Perm{Code: "auth:install", Desc: "安装连接测试（免鉴权）", Domain: "auth", Public: true,
+		Perm{Code: "auth:install", Desc: "安装连接测试（校验安装码）", Domain: "auth", Public: true,
 			Op: "zcard.api.admin.v1.AdminInstallService/TestInstallConnection", Method: "POST", Path: "/api/v1/admin/install/test"},
 
 		// ── 认证（identity）──────────────────────────────

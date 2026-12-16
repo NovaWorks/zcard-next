@@ -196,6 +196,32 @@ func invalidateMFA(ctx context.Context, d *data.Data, u *ent.AdminUser, s *mfaSt
 	return err
 }
 
+// RevokeAllAdminSessions is for offline incident response. Rotate the access
+// version, revoke refresh sessions and discard pending authentication factors
+// in one transaction. Preserve enrolled factors, recovery codes and lockouts.
+func RevokeAllAdminSessions(ctx context.Context, d *data.Data) error {
+	return data.Tx(ctx, d, func(ctx context.Context) error {
+		ids, err := data.Client(ctx, d).AdminUser.Query().Order(ent.Asc(adminuser.FieldID)).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			err = mfaChange(ctx, d, id, func(ctx context.Context, u *ent.AdminUser, s *mfaState) error {
+				s.Pending = nil
+				s.PendingUntil = 0
+				if err := invalidateMFA(ctx, d, u, s); err != nil {
+					return err
+				}
+				return mfaAudit(ctx, d, 0, u.ID, "identity.admin_sessions_revoked", "offline CLI")
+			})
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // ResetAdminTwoFactor is shared by server-side recovery and the offline CLI.
 // No cipher is needed: a lost data key must not prevent account recovery.
 func ResetAdminTwoFactor(ctx context.Context, d *data.Data, id, actor uint64, reason string) error {

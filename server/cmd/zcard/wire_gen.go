@@ -78,6 +78,7 @@ func wireApp(serverConf *conf.Server, dataConf *conf.Data, securityConf *conf.Se
 		cleanup()
 		return nil, nil, err
 	}
+	runMode := provideRunMode()
 	signer, err := bootstrap.NewSigner(securityConf)
 	if err != nil {
 		cleanup()
@@ -205,7 +206,7 @@ func wireApp(serverConf *conf.Server, dataConf *conf.Data, securityConf *conf.Se
 	seoService := seo.NewSeoService(seoRepo, repoImpl, storeCatalogService)
 	updateService := update.NewService(dataConf, settingsUsecase)
 	adminUpdateService := update.NewAdminUpdateService(updateService)
-	httpServer := server.NewHTTPServer(serverConf, dataData, signer, rbacUsecase, adminUserRepoImpl, adminAuthService, adminSettingsService, adminInstallService, storeCatalogService, storeReviewService, adminSupplyService, adminProcurementService, storeSMSService, storeSMSChannelService, storeSocialProductService, storeSocialOrderService, supplyAPIService, adminSupplierService, storeSupplierService, supplierRepoImpl, adminContentService, storeContentService, adminNotifyService, storeNotificationService, storeCouponService, storeTicketService, adminTicketService, storeAffiliateService, adminMediaService, adminLicenseService, adminPluginService, adminResellerService, resellerRepo, storeUserService, adminUserManageService, adminAuditService, auditRepo, roleService, adminUserService, storefrontConfigService, storeCaptchaService, storeMediaService, adminCurrencyService, adminCatalogService, adminMemberLevelService, storeMemberLevelService, storeLicenseService, adminCouponService, adminService, storeService, adminDashboardService, adminInventoryService, adminOrderService, procureService, gateway, storeOrderService, storeCartService, adminPaymentService, storePaymentService, paymentRepoImpl, storeWalletService, adminWalletService, storeDeliveryService, adminFulfillmentService, enqueuer, directory, trackRepo, seoService, adminUpdateService)
+	httpServer := server.NewHTTPServer(runMode, serverConf, dataData, signer, rbacUsecase, adminUserRepoImpl, adminAuthService, adminSettingsService, adminInstallService, storeCatalogService, storeReviewService, adminSupplyService, adminProcurementService, storeSMSService, storeSMSChannelService, storeSocialProductService, storeSocialOrderService, supplyAPIService, adminSupplierService, storeSupplierService, supplierRepoImpl, adminContentService, storeContentService, adminNotifyService, storeNotificationService, storeCouponService, storeTicketService, adminTicketService, storeAffiliateService, adminMediaService, adminLicenseService, adminPluginService, adminResellerService, resellerRepo, storeUserService, adminUserManageService, adminAuditService, auditRepo, roleService, adminUserService, storefrontConfigService, storeCaptchaService, storeMediaService, adminCurrencyService, adminCatalogService, adminMemberLevelService, storeMemberLevelService, storeLicenseService, adminCouponService, adminService, storeService, adminDashboardService, adminInventoryService, adminOrderService, procureService, gateway, storeOrderService, storeCartService, adminPaymentService, storePaymentService, paymentRepoImpl, storeWalletService, adminWalletService, storeDeliveryService, adminFulfillmentService, enqueuer, directory, trackRepo, seoService, adminUpdateService)
 	grpcServer := server.NewGRPCServer(serverConf, adminAuthService, adminSettingsService, storeCatalogService, roleService, adminUserService, storefrontConfigService, adminCurrencyService, adminCatalogService, adminInventoryService, adminOrderService, storeOrderService, adminPaymentService, storePaymentService, storeWalletService, adminWalletService, storeDeliveryService, adminFulfillmentService, storeMemberLevelService, storeLicenseService)
 	workerServer := server.NewWorkerServer(dataConf, enqueuer, dataDispatcher, syncService, procureService, supplyAPIService, broadcastService)
 	outboxRelay := bootstrap.NewOutboxRelay(dataData, enqueuer, logger)
@@ -213,7 +214,6 @@ func wireApp(serverConf *conf.Server, dataConf *conf.Data, securityConf *conf.Se
 	visitCounter := audit.NewVisitCounter()
 	affiliateService := affiliate.NewAffiliateService(commissionRepo, portWallet, settingsReader, outboxWriter, logger)
 	cron := bootstrap.NewCron(adminSupplyService, dispatcher, syncService, scheduler, procureService, supplierRepoImpl, auditRepo, visitCounter, trackRepo, broadcastService, adminTicketService, affiliateService, orderUsecase)
-	runMode := provideRunMode()
 	backgroundServer := server.NewBackgroundServer(outboxRelay, cron, runMode)
 	settleService := reseller.NewSettleService(resellerRepo, logger)
 	pointsService := memberlevel.NewPointsService(memberLevelRepoImpl, points, logger)

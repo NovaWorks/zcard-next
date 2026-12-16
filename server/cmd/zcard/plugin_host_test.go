@@ -28,6 +28,7 @@ type splitModeInstance struct {
 func newSplitModeInstance(t *testing.T, mode string) *splitModeInstance {
 	t.Helper()
 	dir := t.TempDir()
+	t.Chdir(dir) // Keep web installation state in the disposable instance.
 	confDir := filepath.Join(dir, "configs")
 	if _, err := ensureBootstrapConfig(confDir); err != nil {
 		t.Fatal(err)

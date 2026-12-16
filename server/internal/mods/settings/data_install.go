@@ -24,25 +24,15 @@ import (
 // ErrAlreadyInstalled 已安装（幂等拒绝）。
 var ErrAlreadyInstalled = errors.New("settings.ALREADY_INSTALLED")
 
-// installedAt 安装时间（未安装返回空串）。
-func installedAt(ctx context.Context, d *data.Data) (string, error) {
-	s, err := data.Client(ctx, d).Setting.Query().
-		Where(setting.Group("ops"), setting.Key("installed_at")).Only(ctx)
-	if err != nil {
-		return "", err
-	}
-	var ts string
-	if err := json.Unmarshal(s.Value, &ts); err != nil {
-		return "", err
-	}
-	return ts, nil
+// InstallationState keeps database errors distinct from a missing marker.
+func InstallationState(ctx context.Context, d *data.Data) (bool, error) {
+	return data.Client(ctx, d).Setting.Query().Where(setting.Group("ops"), setting.Key("installed_at")).Exist(ctx)
 }
 
-// Installed 是否已安装（ops.installed_at 存在判定）。
+// Installed conservatively refuses a fresh installation on storage failure.
 func Installed(ctx context.Context, d *data.Data) bool {
-	_, err := data.Client(ctx, d).Setting.Query().
-		Where(setting.Group("ops"), setting.Key("installed_at")).Only(ctx)
-	return err == nil
+	installed, err := InstallationState(ctx, d)
+	return err != nil || installed
 }
 
 // InstallInput 安装参数（CLI 交互收集或 Web 表单）。
@@ -55,7 +45,9 @@ type InstallInput struct {
 
 // Install 执行安装（单事务：写关键默认 settings + installed_at + 角色/权限种子 + 管理员）。
 func Install(ctx context.Context, d *data.Data, in InstallInput) error {
-	if Installed(ctx, d) {
+	if installed, err := InstallationState(ctx, d); err != nil {
+		return err
+	} else if installed {
 		return ErrAlreadyInstalled
 	}
 	if len(in.AdminPassword) < 8 {
@@ -65,6 +57,12 @@ func Install(ctx context.Context, d *data.Data, in InstallInput) error {
 		// 事务句柄（通道 B）——旧代码误用闭包外 d.Client：每条语句独立连接自动提交，
 		// 中途失败半提交（settings/roles 已落、管理员缺失）且多连接竞态偶发 SQLITE_BUSY
 		client := data.Client(ctx, d)
+		// A unique insert claims the marker in the same transaction as the
+		// administrator. Never update another installer's marker.
+		stamp, _ := json.Marshal(time.Now().UTC().Format(time.RFC3339))
+		if err := client.Setting.Create().SetGroup("ops").SetKey("installed_at").SetValue(stamp).Exec(ctx); err != nil {
+			return err
+		}
 		// 1) 关键业务默认值（站点名/网址 + 安装时间戳）
 		writes := []struct {
 			group, key string
@@ -72,7 +70,6 @@ func Install(ctx context.Context, d *data.Data, in InstallInput) error {
 		}{
 			{"site", "name", in.SiteName},
 			{"site", "url", in.SiteURL},
-			{"ops", "installed_at", time.Now().UTC().Format(time.RFC3339)},
 		}
 		for _, w := range writes {
 			v, _ := json.Marshal(w.value)
@@ -117,7 +114,9 @@ func Install(ctx context.Context, d *data.Data, in InstallInput) error {
 
 // RunInstallCLI CLI 交互式入口（zcard install；stdin 三问）。
 func RunInstallCLI(ctx context.Context, d *data.Data) error {
-	if Installed(ctx, d) {
+	if installed, err := InstallationState(ctx, d); err != nil {
+		return err
+	} else if installed {
 		return ErrAlreadyInstalled
 	}
 	r := bufio.NewReader(os.Stdin)

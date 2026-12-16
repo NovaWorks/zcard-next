@@ -29,6 +29,8 @@ func Run(args []string) error {
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {
+	case "revoke-sessions":
+		return runRecovery(rest, true)
 	case "reset-2fa":
 		return runReset2FA(rest)
 	case "create":
@@ -38,7 +40,7 @@ func Run(args []string) error {
 	case "reset-password":
 		return runResetPassword(rest)
 	default:
-		return fmt.Errorf("未知 admin 子命令 %q（create | list | reset-password | reset-2fa）", sub)
+		return fmt.Errorf("未知 admin 子命令 %q（create | list | reset-password | reset-2fa | revoke-sessions）", sub)
 	}
 }
 
@@ -46,6 +48,7 @@ func usage() error {
 	fmt.Print(`zcard admin —— 管理员运维子命令
 
 用法:
+  zcard admin revoke-sessions [--conf configs] (--dry-run | --yes)  注销所有管理员会话
   zcard admin reset-2fa --username <u> [--conf configs] [--yes] [--dry-run]
   zcard admin create --username <u> --password <p> [--nickname <n>] [--role super_admin] [--conf configs]
   zcard admin list [--conf configs]

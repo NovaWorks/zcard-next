@@ -197,11 +197,14 @@ data:
     driver: %s
     source: %q
   redis:
-    addr: %s
+    addr: %q
     password: %q
 `, in.Dialect, dsn, in.RedisAddr, in.RedisPassword)
-	if err := os.WriteFile(overrideConfigFile(), []byte(override), 0o644); err != nil {
+	if err := os.WriteFile(overrideConfigFile(), []byte(override), 0o600); err != nil {
 		return fmt.Errorf("写覆盖配置失败: %w", err)
+	}
+	if err := os.Chmod(overrideConfigFile(), 0600); err != nil {
+		return err
 	}
 	// 待安装凭据（新库启动后补装；装完即删）
 	if err := os.MkdirAll(filepath.Dir(pendingInstallFile()), 0o755); err != nil {
@@ -237,7 +240,9 @@ func CompletePendingInstall(ctx context.Context, d *data.Data) error {
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return fmt.Errorf("待安装凭据损坏（可删除 %s 后重新安装）: %w", pendingInstallFile(), err)
 	}
-	if Installed(ctx, d) {
+	if installed, err := InstallationState(ctx, d); err != nil {
+		return err
+	} else if installed {
 		return os.Remove(pendingInstallFile()) // 新库已装过（幂等）：只清凭据
 	}
 	if err := Install(ctx, d, in); err != nil {

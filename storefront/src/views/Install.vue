@@ -17,15 +17,9 @@
       <!-- 加载中 -->
       <div v-if="loading" class="install-body muted">{{ $t('正在检测安装状态…') }}</div>
 
-      <!-- 已安装 -->
-      <div v-else-if="status?.installed && !done" class="install-body">
-        <div class="done-icon">🔒</div>
-        <div class="done-title">{{ $t('系统已安装') }}</div>
-        <div class="muted"> {{ $t('数据库：') }}{{ dialectLabel(status.dialect) }}<br /> {{ $t('安装时间：') }}{{ status.installed_at ? new Date(status.installed_at).toLocaleString(localeTag) : '-' }}<br /> {{ $t('如需重新安装，请清空数据库后重启服务。') }} </div>
-        <div class="done-actions">
-          <router-link class="btn" to="/">{{ $t('进入前台') }}</router-link>
-          <router-link class="btn secondary" to="/login">{{ $t('会员登录') }}</router-link>
-        </div>
+      <div v-else-if="unavailable" class="install-body muted">
+        {{ $t('安装入口已关闭或暂时无法确认安装状态。') }}
+        <router-link class="btn" to="/">{{ $t('进入前台') }}</router-link>
       </div>
 
       <!-- 库切换重启轮询态 -->
@@ -51,6 +45,11 @@
       <div v-else class="install-body">
         <!-- 步骤① 数据库配置 -->
         <div v-if="step === 1" class="section">
+          <div class="form-row">
+            <label for="install-token">{{ $t('服务器安装码') }}</label>
+            <input id="install-token" v-model.trim="installToken" class="input" type="password" autocomplete="off" />
+            <small>{{ $t('请从 ZCard 运行目录的 data/.install-token 文件读取。安装成功或服务重启后失效。') }}</small>
+          </div>
           <div class="section-title">{{ $t('选择数据库') }}</div>
           <div class="dialect-grid">
             <div class="dialect-card" :class="{ active: form.dialect === 'postgres' }" @click="pickDialect('postgres')">
@@ -110,7 +109,7 @@
                 <input v-model="form.redis_password" class="input" type="password" placeholder="" />
               </div>
             </div>
-            <button class="btn secondary test-btn" :disabled="testing" @click="testConnection">
+            <button class="btn secondary test-btn" :disabled="testing || !installToken" @click="testConnection">
               {{ testing ? $t('测试中…') : testOk ? $t('✓ 连接成功（再测一次）') : $t('测试数据库与 Redis 连接') }}
             </button>
             <div v-if="testMsg" class="test-msg" :class="testOk ? 'ok' : 'bad'">{{ uiText(testMsg) }}</div>
@@ -163,7 +162,8 @@ import { uiText, t as $t, localeTag } from '@/i18n';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 const loading = ref(true);
-const status = ref<{ installed: boolean; dialect: string; version: string; database_ok: boolean; migrations_ok: boolean; installed_at: string } | null>(null);
+const unavailable = ref(false);
+const installToken = ref('');
 const step = ref(1);
 const form = ref({
   dialect: 'postgres', admin_username: 'admin', admin_password: '', site_name: '', site_url: '',
@@ -186,7 +186,7 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 // 下一步可点：PG/MySQL 需已填主机与库名；SQLite 恒可
 const canNext = computed(() =>
-  form.value.dialect === 'sqlite' || (!!form.value.db_host && !!form.value.db_name),
+  !!installToken.value && (form.value.dialect === 'sqlite' || (!!form.value.db_host && !!form.value.db_name)),
 );
 
 function pickDialect(d: string) {
@@ -213,7 +213,9 @@ async function load() {
   loading.value = true;
   try {
     const res = await fetch('/api/v1/admin/install/status');
-    status.value = await res.json();
+    unavailable.value = !res.ok || !(await res.json()).database_ok;
+  } catch {
+    unavailable.value = true;
   } finally {
     loading.value = false;
   }
@@ -225,7 +227,7 @@ async function testConnection() {
   try {
     const res = await fetch('/api/v1/admin/install/test', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-ZCard-Install-Token': installToken.value },
       body: JSON.stringify({
         dialect: form.value.dialect, db_host: form.value.db_host, db_port: form.value.db_port,
         db_user: form.value.db_user, db_password: form.value.db_password, db_name: form.value.db_name,
@@ -253,7 +255,7 @@ async function submit() {
   try {
     const res = await fetch('/api/v1/admin/install', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-ZCard-Install-Token': installToken.value },
       body: JSON.stringify({
         admin_username: form.value.admin_username.trim(),
         admin_password: form.value.admin_password,
@@ -270,6 +272,7 @@ async function submit() {
       error.value = json?.message || $t("安装失败，请重试");
       return;
     }
+    installToken.value = '';
     if (json.restart_required) {
       // 库切换：服务即将自重启 → 轮询直到新库装完
       step.value = 3;
@@ -278,10 +281,9 @@ async function submit() {
       pollTimer = setInterval(async () => {
         waited.value += 2;
         try {
-          const r = await fetch('/api/v1/admin/install/status');
-          const s = await r.json();
-          if (s.installed) {
-            doneDialect.value = s.dialect || form.value.dialect;
+          const r = await fetch('/api/v1/storefront/config', { cache: 'no-store' });
+          if (r.ok && (await r.json())) {
+            doneDialect.value = form.value.dialect;
             done.value = true;
             restarting.value = false;
             if (pollTimer) clearInterval(pollTimer);

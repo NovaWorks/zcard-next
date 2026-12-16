@@ -217,3 +217,30 @@ func TestDeleteAdminRemovesSessions(t *testing.T) {
 		t.Fatal("删除不存在的员工应报错")
 	}
 }
+
+func TestRevokeAllAdminSessions(t *testing.T) {
+	_, uc, d := newAdminResetFixture(t)
+	ctx := context.Background()
+	id := seedAdmin(t, d)
+	bindMFA(t, uc, id, 0)
+	before, state := mfaRow(t, d, id)
+	other, err := d.Client.AdminUser.Create().SetUsername("other").SetPasswordHash("untouched").SetRoleID(1).SetEnabled(false).Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedSession(t, d, id, session.RealmAdmin)
+	seedSession(t, d, other.ID, session.RealmAdmin)
+	seedSession(t, d, id, session.RealmUser)
+	if err := RevokeAllAdminSessions(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	now, s := mfaRow(t, d, id)
+	secondary, _ := mfaRow(t, d, other.ID)
+	if now.AuthVersion != before.AuthVersion+1 || secondary.AuthVersion != other.AuthVersion+1 || now.PasswordHash != before.PasswordHash || string(now.TotpSecret) != string(before.TotpSecret) || len(s.Recovery) != len(state.Recovery) {
+		t.Fatal("unexpected credentials after revocation")
+	}
+	active, err := d.Client.Session.Query().Where(session.RevokedAtIsNil()).Only(ctx)
+	if err != nil || active.Realm != session.RealmUser {
+		t.Fatal("expected only storefront session", err)
+	}
+}

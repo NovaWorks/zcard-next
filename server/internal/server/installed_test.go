@@ -4,6 +4,8 @@ package server
 // 已安装（/install 静态提示页、其余直通）。
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,7 +18,7 @@ func TestInstallGuardRedirects(t *testing.T) {
 	})
 
 	t.Run("未安装：/ 302 /install", func(t *testing.T) {
-		h := installGuard(func() bool { return false })(next)
+		h := installGuard(func(context.Context) (bool, error) { return false, nil })(next)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/install" {
@@ -25,7 +27,7 @@ func TestInstallGuardRedirects(t *testing.T) {
 	})
 
 	t.Run("未安装：SPA 路由 302 /install", func(t *testing.T) {
-		h := installGuard(func() bool { return false })(next)
+		h := installGuard(func(context.Context) (bool, error) { return false, nil })(next)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/admin/", nil))
 		if rec.Code != http.StatusFound {
@@ -34,7 +36,7 @@ func TestInstallGuardRedirects(t *testing.T) {
 	})
 
 	t.Run("未安装：静态资源放行", func(t *testing.T) {
-		h := installGuard(func() bool { return false })(next)
+		h := installGuard(func(context.Context) (bool, error) { return false, nil })(next)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/assets/app-x.js", nil))
 		if rec.Code != http.StatusTeapot {
@@ -43,7 +45,7 @@ func TestInstallGuardRedirects(t *testing.T) {
 	})
 
 	t.Run("未安装：/install 200", func(t *testing.T) {
-		h := installGuard(func() bool { return false })(next)
+		h := installGuard(func(context.Context) (bool, error) { return false, nil })(next)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/install", nil))
 		if rec.Code != http.StatusTeapot {
@@ -52,7 +54,7 @@ func TestInstallGuardRedirects(t *testing.T) {
 	})
 
 	t.Run("前台 API 返回可重试的 JSON", func(t *testing.T) {
-		h := installGuard(func() bool { return false })(next)
+		h := installGuard(func(context.Context) (bool, error) { return false, nil })(next)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/storefront/categories", nil))
 		if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Location") != "" || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") || rec.Header().Get("Cache-Control") != "no-store" {
@@ -61,7 +63,7 @@ func TestInstallGuardRedirects(t *testing.T) {
 	})
 
 	t.Run("已安装：/install 静态提示页", func(t *testing.T) {
-		h := installGuard(func() bool { return true })(next)
+		h := installGuard(func(context.Context) (bool, error) { return true, nil })(next)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/install", nil))
 		if rec.Code != http.StatusOK {
@@ -73,7 +75,7 @@ func TestInstallGuardRedirects(t *testing.T) {
 	})
 
 	t.Run("已安装：其余路径直通", func(t *testing.T) {
-		h := installGuard(func() bool { return true })(next)
+		h := installGuard(func(context.Context) (bool, error) { return true, nil })(next)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 		if rec.Code != http.StatusTeapot {
@@ -82,29 +84,26 @@ func TestInstallGuardRedirects(t *testing.T) {
 	})
 }
 
-// 终审 F2：安装判定一旦为真就记在进程里，之后的请求不再查库（安装不可撤销）；未安装时每次都查。
-func TestStickyInstalledQueriesUntilInstalled(t *testing.T) {
-	calls, installed := 0, false
-	check := stickyInstalled(func() bool { calls++; return installed })
-	if check() || check() || calls != 2 {
-		t.Fatalf("未安装时应每次都查: calls=%d", calls)
-	}
-	installed = true
-	if !check() || calls != 3 {
-		t.Fatal("安装后第一次应查到")
-	}
-	for i := 0; i < 100; i++ {
-		if !check() {
-			t.Fatal("安装后变回未安装")
+func TestInstallAPIClosed(t *testing.T) {
+	for _, p := range []string{"/api/v1/admin/install", "/api/v1/admin/install/test", "/api/v1/admin/install/status", "/api/v1/admin/install/"} {
+		for _, method := range []string{"GET", "POST", "PUT"} {
+			for _, want := range []int{404, 503} {
+				h := installGuard(func(context.Context) (bool, error) {
+					if want == 503 {
+						return false, errors.New("database unavailable")
+					}
+					return true, nil
+				})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("installer reached") }))
+				w := httptest.NewRecorder()
+				h.ServeHTTP(w, httptest.NewRequest(method, p, nil))
+				if w.Code != want || w.Header().Get("Cache-Control") != "no-store" {
+					t.Fatalf("%s %s: %d", method, p, w.Code)
+				}
+			}
 		}
-	}
-	if calls != 3 {
-		t.Fatalf("安装后仍在查库: calls=%d", calls)
 	}
 }
 
-// 终审 F2：插件前台接口、访客签发、界面清单与后台插件接口不经语言中间件（它每个请求查两次设置表），
-// 其余接口照旧。
 func TestPluginHotOperationsSkipI18n(t *testing.T) {
 	for op, want := range map[string]bool{
 		"/api/v1/plugins/{pluginId}/routes/{routeId}":              true,

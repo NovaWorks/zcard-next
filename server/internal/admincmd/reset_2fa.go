@@ -22,15 +22,29 @@ import (
 )
 
 func runReset2FA(args []string) error {
-	fs := flag.NewFlagSet("admin reset-2fa", flag.ContinueOnError)
+	return runRecovery(args, false)
+}
+
+func runRecovery(args []string, revokeAll bool) error {
+	name := "admin reset-2fa"
+	if revokeAll {
+		name = "admin revoke-sessions"
+	}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	confDir := fs.String("conf", "configs", "配置目录（建议绝对路径）")
-	username := fs.String("username", "", "管理员登录名")
+	var username string
+	if !revokeAll {
+		fs.StringVar(&username, "username", "", "管理员登录名")
+	}
 	yes := fs.Bool("yes", false, "跳过交互确认")
 	dry := fs.Bool("dry-run", false, "只检查目标，不修改")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if strings.TrimSpace(*username) == "" {
+	if revokeAll && (!*yes && !*dry || fs.NArg() != 0) {
+		return fmt.Errorf("注销全部管理员会话请指定 --yes，仅检查请使用 --dry-run")
+	}
+	if !revokeAll && strings.TrimSpace(username) == "" {
 		return fmt.Errorf("--username 必填")
 	}
 	path, err := filepath.Abs(*confDir)
@@ -79,9 +93,25 @@ func runReset2FA(args []string) error {
 	}
 	defer cleanup()
 	ctx := context.Background()
-	u, err := d.Client.AdminUser.Query().Where(adminuser.Username(*username)).Only(ctx)
+	if revokeAll {
+		count, err := d.Client.AdminUser.Query().Count(ctx)
+		if err != nil {
+			return fmt.Errorf("读取管理员失败: %w", err)
+		}
+		fmt.Printf("配置：%s\n数据库类型：%s\n目标：%s\n管理员数：%d\n", path, cfg.Driver, target, count)
+		if *dry {
+			fmt.Println("检查完成，未修改任何数据")
+			return nil
+		}
+		if err := identity.RevokeAllAdminSessions(ctx, d); err != nil {
+			return fmt.Errorf("注销管理员会话失败: %w", err)
+		}
+		fmt.Println("已注销全部管理员会话，保留密码及已绑定的两步验证")
+		return nil
+	}
+	u, err := d.Client.AdminUser.Query().Where(adminuser.Username(username)).Only(ctx)
 	if ent.IsNotFound(err) {
-		return fmt.Errorf("管理员 %q 不存在", *username)
+		return fmt.Errorf("管理员 %q 不存在", username)
 	}
 	if err != nil {
 		return fmt.Errorf("读取管理员失败，请确认数据库已经完成本版本迁移: %w", err)

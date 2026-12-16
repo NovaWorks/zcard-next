@@ -47,3 +47,5 @@ __pycache__/
 
 # Standalone storefront theme builds
 storefront/dist-theme/
+.install-token
+.install-code-*

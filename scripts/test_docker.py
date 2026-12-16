@@ -38,10 +38,10 @@ def main():
                 port = docker("port", name, "8000").splitlines()[0]
                 return "http://" + port
 
-            def request(path, payload=None):
+            def request(path, payload=None, install_code=None):
                 req = urllib.request.Request(base + path,
                     data=json.dumps(payload).encode() if payload is not None else None,
-                    headers={"Content-Type": "application/json"})
+                    headers={"Content-Type": "application/json", **({"X-ZCard-Install-Token": install_code} if install_code else {})})
                 with urllib.request.urlopen(req, timeout=3) as r:
                     return r.read(), r.headers.get("Content-Type", "")
 
@@ -66,10 +66,34 @@ def main():
             assert health["dialect"] == "sqlite"
             assert health["version"] == expected_version
             password = secrets.token_urlsafe(24)
+            # CI also tests a pinned release from before server-local installation codes.
+            legacy = expected_version in ("v1.2.59", "v2.0.37")
+            code = None
+            def expect_closed():
+                for path, payload in [("/api/v1/admin/install", {}), ("/api/v1/admin/install/test", {}), ("/api/v1/admin/install/status", None)]:
+                    try:
+                        request(path, payload, code)
+                    except urllib.error.HTTPError as error:
+                        assert error.code == 404, (path, error.code)
+                    else:
+                        raise AssertionError("Installation API reachable after setup")
+            if not legacy:
+                docker("cp", name + ":/app/data/.install-token", str(root / "install-code"))
+                code = (root / "install-code").read_text().strip()
+                assert len(code) == 64
+                for path in ("/api/v1/admin/install", "/api/v1/admin/install/test"):
+                    try:
+                        request(path, {"dialect": "sqlite", "admin_username": "deployment-smoke", "admin_password": password, "site_name": "Deployment smoke", "site_url": base})
+                    except urllib.error.HTTPError as error:
+                        assert error.code == 403, (path, error.code)
+                    else:
+                        raise AssertionError("Missing installation code accepted")
             result, _ = request("/api/v1/admin/install", {
                 "admin_username": "deployment-smoke", "admin_password": password,
-                "site_name": "Deployment smoke", "site_url": base, "dialect": "sqlite"})
+                "site_name": "Deployment smoke", "site_url": base, "dialect": "sqlite"}, code)
             assert json.loads(result)["installed"] is True
+            if not legacy:
+                expect_closed()
             for path in ("/", "/admin/", "/install"):
                 html, mime = request(path)
                 assert "text/html" in mime, (path, mime)
@@ -113,8 +137,13 @@ def main():
             health = ready()
             assert health["dialect"] == "sqlite"
             assert health["version"] == expected_version
-            state, _ = request("/api/v1/admin/install/status")
-            assert json.loads(state)["installed"] is True, "Database lost on container recreation"
+            if legacy:
+                state, _ = request("/api/v1/admin/install/status")
+                assert json.loads(state)["installed"] is True, "Database lost on container recreation"
+            else:
+                expect_closed()
+                login, _ = request("/api/v1/admin/auth/login", {"username": "deployment-smoke", "password": password})
+                assert json.loads(login)["access_token"]
             assert config_hash("after.yaml") == before, "Persistent keys/config changed"
             assert request("/uploads/persistence.png")[0] == png, "Upload lost on recreation"
             print("PASS: image version, container update guards, image startup, SQLite web install, frontend assets, container recreation, configuration/keys and uploaded files")

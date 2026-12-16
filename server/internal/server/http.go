@@ -67,6 +67,7 @@ var Version = "dev"
 
 // NewHTTPServer 构造 HTTP server（wire provider）。
 func NewHTTPServer(
+	mode RunMode,
 	c *conf.Server,
 	d *data.Data,
 	signer *authn.Signer,
@@ -155,7 +156,7 @@ func NewHTTPServer(
 			tenantFilter(tenancyMainDomain(c), resellerRepo),
 			settings.PreviewWriteGuard,
 			// 未安装守门（在线安装 Web 向导；Filter 层直写 302）
-			installGuard(stickyInstalled(func() bool { return settings.Installed(context.Background(), d) })),
+			installGuard(installSvc.WebInstalled),
 			// ：对外供货 HMAC 四头鉴权（Filter 层能拿原始请求字节——签名不变式；
 			// 仅 /api/supply/*，Ping 免签名；不挂 JWT，架构测试规则 9）
 			supplier.SupplyAuthFilter(supplierRepo, 0),
@@ -215,7 +216,9 @@ func NewHTTPServer(
 
 	// 业务路由（proto 注解生成；静态路由先于参数路由由注册顺序保证，铁律 4）
 	adminv1.RegisterAdminAuthServiceHTTPServer(srv, authSvc)
-	adminv1.RegisterAdminInstallServiceHTTPServer(srv, installSvc)
+	if mode != ModeWorker && installSvc.PrepareWebInstall(context.Background()) {
+		adminv1.RegisterAdminInstallServiceHTTPServer(srv, installSvc)
+	}
 	adminv1.RegisterAdminSettingsServiceHTTPServer(srv, settingsSvc)
 	adminv1.RegisterRoleServiceHTTPServer(srv, roleSvc)
 	adminv1.RegisterAdminUserServiceHTTPServer(srv, adminSvc)

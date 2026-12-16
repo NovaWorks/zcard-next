@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"path"
 	"strings"
-	"sync/atomic"
 
 	settingsport "github.com/NovaWorks/zcard-next/server/internal/mods/settings/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/i18n"
@@ -18,26 +17,6 @@ import (
 	"github.com/go-kratos/kratos/v3/transport"
 )
 
-// installGuard 未安装守门（Filter 层——直接操作 ResponseWriter；
-// middleware 返回 nil reply 会被生成的 handler 类型断言 panic，不可用）。
-// 未安装时业务 API 302 /install（Web 安装向导）；豁免：安装页/健康检查/
-// 安装 API/非 API 静态资源。已安装直通（ops.installed_at 点查）。
-// stickyInstalled 把安装判定记在进程里：一旦查到已安装就不再查库（安装不可撤销，ops.installed_at 业务只读）。
-// 以前每个请求都点查一次设置表：连接被打满时查询失败按“未安装”处理，全站 302 到安装页。
-func stickyInstalled(check func() bool) func() bool {
-	var installed atomic.Bool
-	return func() bool {
-		if installed.Load() {
-			return true
-		}
-		if check() {
-			installed.Store(true)
-			return true
-		}
-		return false
-	}
-}
-
 // pluginHotOperation 报告是否是插件的前台高频接口（/api/v1/plugins/ 下：访客签发、插件接口、界面清单）
 // 或后台插件接口：这些接口不用语言设置，不经 i18nMiddleware，被拒绝的请求不查库。
 func pluginHotOperation(operation string) bool {
@@ -45,13 +24,34 @@ func pluginHotOperation(operation string) bool {
 		operation == "/zcard.api.admin.v1.AdminPluginService/InvokePluginRoute"
 }
 
-func installGuard(isInstalled func() bool) func(http.Handler) http.Handler {
+// Only the initial setup window can reach installer handlers. The service
+// independently checks installation state when it acquires its lock.
+func installGuard(isInstalled func(context.Context) (bool, error)) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !isInstalled() {
-				p := r.URL.Path
+			p := r.URL.Path
+			const prefix = "/api/v1/admin/install"
+			api := p == prefix || strings.HasPrefix(p, prefix+"/")
+			if api || p == "/install" {
+				w.Header().Set("Cache-Control", "no-store")
+			}
+			if p == "/health" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			installed, err := isInstalled(r.Context())
+			if err != nil {
+				w.Header().Set("Cache-Control", "no-store")
+				http.Error(w, "Service unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			if installed && api {
+				http.NotFound(w, r)
+				return
+			}
+			if !installed {
 				// 安装页 / 健康检查 / 安装 API：放行
-				if p == "/install" || p == "/health" || strings.HasPrefix(p, "/api/v1/admin/install") {
+				if p == "/install" || api {
 					next.ServeHTTP(w, r)
 					return
 				}
@@ -115,13 +115,6 @@ const installedPage = `<!doctype html>
   a.primary:hover{background:#1d4ed8}
   a.secondary{border:1px solid #e2e8f0;color:#334155}
   a.secondary:hover{background:#f8fafc}
-  details{margin-top:22px;text-align:left;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden}
-  summary{cursor:pointer;font-size:13.5px;font-weight:700;color:#334155;padding:10px 14px;background:#f8fafc;list-style:none}
-  summary::before{content:"⚙ "}
-  details[open] summary{border-bottom:1px solid #e2e8f0}
-  details ol{margin:0;padding:12px 14px 12px 34px;font-size:13px;color:#475569;line-height:1.9}
-  code{background:#f1f5f9;border-radius:4px;padding:1px 6px;font-size:12px}
-  .warn{color:#b45309;font-size:12.5px;padding:0 14px 12px;margin:0}
 </style>
 </head>
 <body>
@@ -133,16 +126,7 @@ const installedPage = `<!doctype html>
       <a class="primary" href="/">进入前台</a>
       <a class="secondary" href="/admin/">后台管理</a>
     </div>
-    <details>
-      <summary>如何重新安装？</summary>
-      <p class="warn">⚠️ 重新安装会清空当前全部数据（商品/订单/用户），请先备份数据库！</p>
-      <ol>
-        <li><b>SQLite</b>：删除数据库文件 <code>data/zcard.db</code></li>
-        <li><b>PostgreSQL / MySQL</b>：清空数据库（重建或执行 <code>DROP DATABASE</code>；安装标记在库内，仅删配置不会回到未安装）</li>
-        <li>若曾用在线向导切换过数据库：删除 <code>configs/database.yaml</code> 与 <code>data/.install-pending.json</code></li>
-        <li>重启服务后访问 <code>/install</code> 即回到安装向导</li>
-      </ol>
-    </details>
+
   </div>
 </body>
 </html>`
