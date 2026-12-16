@@ -382,7 +382,7 @@ onMounted(() => {
         <NFormItem label="汇率" required>
           <NInput v-model:value="form.rate_json" :disabled="isBaseCurrency" :placeholder="isBaseCurrency ? '基础货币，固定为 1' : '如 0.14（1 基础货币 = 0.14 本币）'" />
         </NFormItem>
-        <div v-if="!isBaseCurrency && baseCurrency && form.code.length === 3" class="mb-8px flex flex-wrap items-center gap-8px">
+        <div v-if="checkAuth('settings:reference_rate') && !isBaseCurrency && baseCurrency && form.code.length === 3" class="mb-8px flex flex-wrap items-center gap-8px">
           <NButton size="small" :loading="fetchingRate" @click="lookupRate">查询参考汇率</NButton>
           <template v-if="matchingReferenceRate">
             <span>Frankfurter {{ matchingReferenceRate.date }} · {{ matchingReferenceRate.rate }}</span>

@@ -143,7 +143,7 @@ func (m *Migrator) migrateAdmins(ctx context.Context) error {
 	if err := authz.EnsureBuiltinRoles(ctx, m.Client); err != nil {
 		return fmt.Errorf("内置角色种子失败: %w", err)
 	}
-	role, err := m.Client.AdminRole.Query().Where(adminrole.Code("super_admin")).Only(ctx)
+	role, err := m.Client.AdminRole.Query().Where(adminrole.Code("super_admin"), adminrole.IsBuiltin(true)).Only(ctx)
 	if err != nil {
 		return fmt.Errorf("查询内置超管角色失败: %w", err)
 	}

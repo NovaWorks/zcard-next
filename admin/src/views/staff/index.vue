@@ -241,6 +241,8 @@ async function loadPermTree() {
       label: g.label || g.domain,
       children: (g.perms || []).map((p: any) => ({
         key: p.code,
+        adminOnly: p.admin_only ?? p.adminOnly,
+        public: p.public,
         label: `${p.desc}（${p.code}）`,
       })),
     }));

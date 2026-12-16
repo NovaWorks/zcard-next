@@ -9,7 +9,7 @@ package authz
 // 未挂角色 = 仅超管可见」的强化版：未声明权限点直接拒绝启动）
 // - middleware 运行时按 Op 查目录（声明同源，path↔op 不漂移）；miss = 403 + 告警
 //
-// 敏感权限点（）用 AdminOnly 标记：不进非超管内置角色种子，仅 super_admin 的 * 覆盖。
+// 敏感权限点（）用 AdminOnly 标记：仅内置超级管理员可获授权。
 
 import (
 	"fmt"
@@ -27,7 +27,7 @@ type Perm struct {
 	Method string // HTTP 方法（路由对账）
 	Path   string // HTTP 路径模板（路由对账）
 	Public bool   // 免鉴权（仅登录等极少数）
-	// AdminOnly 敏感权限点：不进入非超管内置角色种子（card:view_content 等）
+	// AdminOnly 敏感权限点：仅内置超级管理员可用（card:view_content 等）
 	AdminOnly bool
 }
 
@@ -100,6 +100,8 @@ func buildDirectory(declared []Perm) *Directory {
 		}
 		if prev, seen := d.perms[p.Code]; seen && prev.Public != p.Public {
 			panic("authz: 同一权限点不能混用公开与受保护操作: " + p.Code)
+		} else if seen && prev.AdminOnly != p.AdminOnly {
+			panic("authz: 同一权限点不能混用超管专属与普通操作: " + p.Code)
 		} else if !seen {
 			d.perms[p.Code] = p // 元信息取首条定义
 		}

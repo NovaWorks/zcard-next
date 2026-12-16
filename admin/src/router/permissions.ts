@@ -15,6 +15,7 @@ export const ROUTE_PERMISSIONS: Record<string, string[]> = {
   marketing: ["memberlevel:read", "coupon:read", "lottery:read"],
   inventory: ["inventory:read"],
   order: ["order:read"],
+  ticket: ["ticket:read"],
   "payment-channel": ["payment:read"],
   wallet: ["wallet:read"],
   user: ["identity:user_read"],

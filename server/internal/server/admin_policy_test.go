@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/mods/authz"
-	"github.com/NovaWorks/zcard-next/server/internal/mods/authz/port"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	identityport "github.com/NovaWorks/zcard-next/server/internal/mods/identity/port"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/settings"
@@ -76,10 +75,17 @@ func TestAdminPolicyRoutes(t *testing.T) {
 	t.Logf("checked %d admin routes, %d pre-authentication operations", len(routes), publicCount)
 }
 
-type policyAuthorizer struct{ port.Authorizer }
+type policyRoles struct{ authz.RoleRepo }
 
-func (policyAuthorizer) Allowed(_ context.Context, role uint64, code string) bool {
-	return role == 2 && code == "supplier:write"
+func (policyRoles) RoleByID(_ context.Context, id uint64) (*authz.RoleDetail, error) {
+	switch id {
+	case 2:
+		return &authz.RoleDetail{ID: id, Code: "super_admin", IsBuiltin: true, Permissions: []string{"supplier:write"}}, nil
+	case 4:
+		return &authz.RoleDetail{ID: id, Code: "operator", IsBuiltin: true, Permissions: []string{"supplier:write", "*"}}, nil
+	default:
+		return nil, authz.ErrRoleNotFound
+	}
 }
 
 type policyAccount struct{ role uint64 }
@@ -106,6 +112,7 @@ func TestAdminPolicyEnforcement(t *testing.T) {
 	}{
 		{"missing login", op, "", 2, 401},
 		{"revoked role", op, token, 3, 403},
+		{"ordinary with legacy grants", op, token, 4, 403},
 		{"matching role", op, token, 2, 204},
 		{"undeclared operation", adminOpPrefix + "Test/Unknown", token, 2, 403},
 		{"missing operation", "", token, 2, 403},
@@ -113,7 +120,7 @@ func TestAdminPolicyEnforcement(t *testing.T) {
 		{"public operation on protected route", adminOpPrefix + "AdminAuthService/Login", "", 2, 403},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			srv := khttp.NewServer(khttp.Middleware(adminAuthMiddleware(signer, policyAuthorizer{}, authz.BuildDirectory(), policyAccount{tc.role})))
+			srv := khttp.NewServer(khttp.Middleware(adminAuthMiddleware(signer, authz.NewRbacUsecase(policyRoles{}, authz.BuildDirectory()), authz.BuildDirectory(), policyAccount{tc.role})))
 			srv.Route("/").PUT(path, func(c khttp.Context) error {
 				khttp.SetOperation(c, tc.operation)
 				_, err := c.Middleware(func(ctx context.Context, _ any) (any, error) {
@@ -168,7 +175,7 @@ func TestAdminPolicyGRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := authz.BuildDirectory()
-	handler := adminAuthMiddleware(signer, policyAuthorizer{}, dir, policyAccount{2})(func(context.Context, any) (any, error) { return nil, nil })
+	handler := adminAuthMiddleware(signer, authz.NewRbacUsecase(policyRoles{}, dir), dir, policyAccount{2})(func(context.Context, any) (any, error) { return nil, nil })
 	for _, tc := range []struct {
 		op, bearer string
 		want       int

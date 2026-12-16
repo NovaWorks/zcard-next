@@ -1,12 +1,6 @@
 package architecture
 
-// RBAC 覆盖测试（架构测试规则 8，）：
-// 1. 声明完整性：每条已声明权限点路由（Method+Path）形态合法；
-// 2. 内置角色覆盖：非敏感（!AdminOnly && !Public）权限点必须被「运营」内置角色种子
-// 覆盖，或显式登记进 adminOnlyAllowlist（超管专属清单）——防「加了权限点忘了授权」；
-// 3. 自证用例：人为构造漏登记 → 必须红（证明测试有效）。
-//
-// 依赖 authz 模块（架构测试允许 import 被测对象的声明数据——只读常量，不 import 实现）。
+// 规则 8：普通可分配权限与超管专属权限必须显式分类。默认授权另由角色矩阵测试覆盖。
 
 import (
 	"testing"
@@ -14,10 +8,8 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/authz"
 )
 
-// operatorSeed 运营角色种子权限（与 authz/data.go EnsureBuiltinRoles 保持一致——
-// 该函数依赖 ent.Client 无法在架构测试直连，此处提取为镜像清单；
-// 不一致时本测试的角色覆盖断言会漂移，由 syncRolePerms 的幂等性兜底）。
-var operatorSeed = map[string]bool{
+// 可由管理员按需分配，不能据此自动授权。
+var assignablePermissions = map[string]bool{
 	"auth:profile": true, "auth:logout": true, "auth:totp": true,
 	"settings:read": true, "settings:read_detail": true, "settings:update": true,
 	"settings:currency_read": true,
@@ -107,20 +99,14 @@ func TestRule8RBACCoverage(t *testing.T) {
 		}
 	}
 
-	// 2) 非敏感权限点必须被运营种子覆盖（= 每条管理能力至少一个非超管角色可达，或显式超管专属）
-	for _, code := range dir.NonAdminOnlyCodes() {
-		if !operatorSeed[code] && !adminOnlyAllowlist[code] {
-			t.Errorf("权限点 %q 既不在运营角色种子也不在超管专属清单——「加了权限点忘了授权」，请更新 authz/data.go 种子或登记 adminOnlyAllowlist", code)
+	for code := range assignablePermissions {
+		if p, ok := dir.Perm(code); !ok || p.Public || p.AdminOnly {
+			t.Errorf("普通可分配权限分类错误: %s", code)
 		}
 	}
-}
-
-// TestRule8SelfCheck 人为漏登记必须触发红灯（测试有效性的自证）。
-func TestRule8SelfCheck(t *testing.T) {
-	// 用假想漏登记样本验证断言逻辑本身可捕获（真实矩阵由 TestRule8RBACCoverage 守护）
-	leak := "test:not_granted"
-	if operatorSeed[leak] || adminOnlyAllowlist[leak] {
-		t.Fatal("自证用例构造失败：leak 样本被意外覆盖")
+	for _, code := range dir.NonAdminOnlyCodes() {
+		if !assignablePermissions[code] {
+			t.Errorf("请明确审核新增的普通可分配权限 %q", code)
+		}
 	}
-	t.Log("自证：漏登记样本会被断言捕获 ✓")
 }

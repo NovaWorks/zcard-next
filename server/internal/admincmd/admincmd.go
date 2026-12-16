@@ -10,6 +10,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/NovaWorks/zcard-next/server/internal/conf"
@@ -29,6 +30,8 @@ func Run(args []string) error {
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {
+	case "audit-roles":
+		return runRoleAudit(rest, os.Stdout)
 	case "revoke-sessions":
 		return runRecovery(rest, true)
 	case "reset-2fa":
@@ -40,7 +43,7 @@ func Run(args []string) error {
 	case "reset-password":
 		return runResetPassword(rest)
 	default:
-		return fmt.Errorf("未知 admin 子命令 %q（create | list | reset-password | reset-2fa | revoke-sessions）", sub)
+		return fmt.Errorf("未知 admin 子命令 %q（create | list | reset-password | reset-2fa | revoke-sessions | audit-roles）", sub)
 	}
 }
 
@@ -49,6 +52,7 @@ func usage() error {
 
 用法:
   zcard admin revoke-sessions [--conf configs] (--dry-run | --yes)  注销所有管理员会话
+  zcard admin audit-roles [--conf configs]  只读核查权限
   zcard admin reset-2fa --username <u> [--conf configs] [--yes] [--dry-run]
   zcard admin create --username <u> --password <p> [--nickname <n>] [--role super_admin] [--conf configs]
   zcard admin list [--conf configs]
@@ -101,7 +105,11 @@ func runCreate(args []string) error {
 	if err := authz.EnsureBuiltinRoles(ctx, client); err != nil {
 		return fmt.Errorf("内置角色种子失败: %w", err)
 	}
-	role, err := client.AdminRole.Query().Where(adminrole.Code(*roleCode)).Only(ctx)
+	query := client.AdminRole.Query().Where(adminrole.Code(*roleCode))
+	if strings.EqualFold(*roleCode, "super_admin") {
+		query.Where(adminrole.IsBuiltin(true))
+	}
+	role, err := query.Only(ctx)
 	if ent.IsNotFound(err) {
 		return fmt.Errorf("角色 %q 不存在（内置：super_admin/operator/support）", *roleCode)
 	}

@@ -91,7 +91,7 @@ func Install(ctx context.Context, d *data.Data, in InstallInput) error {
 			return err
 		}
 		// 3) 管理员（super_admin）
-		role, err := client.AdminRole.Query().Where(adminrole.Code("super_admin")).Only(ctx)
+		role, err := client.AdminRole.Query().Where(adminrole.Code("super_admin"), adminrole.IsBuiltin(true)).Only(ctx)
 		if err != nil {
 			return err
 		}

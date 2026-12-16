@@ -303,7 +303,7 @@ func init() {
 			Op: "zcard.api.admin.v1.AdminPaymentService/CloseUnpaidPayment", Method: "POST", Path: "/api/v1/admin/payments/{id}/close-unpaid"},
 		Perm{Code: "order:refund", Desc: "创建退款", Domain: "payment", AdminOnly: true,
 			Op: "zcard.api.admin.v1.AdminPaymentService/CreateRefund", Method: "POST", Path: "/api/v1/admin/refunds"},
-		Perm{Code: "order:refund", Desc: "查看退款", Domain: "payment",
+		Perm{Code: "order:refund", Desc: "查看退款", Domain: "payment", AdminOnly: true,
 			Op: "zcard.api.admin.v1.AdminPaymentService/ListRefunds", Method: "GET", Path: "/api/v1/admin/refunds"},
 
 		// ── 钱包（wallet，）──────────────────────
@@ -346,7 +346,7 @@ func init() {
 		// ── 货币管理（settings，）──────────────
 		Perm{Code: "settings:currency_read", Desc: "查看货币", Domain: "settings",
 			Op: "zcard.api.admin.v1.AdminCurrencyService/ListCurrencies", Method: "GET", Path: "/api/v1/admin/currencies"},
-		Perm{Code: "settings:currency_read", Desc: "查询参考汇率", Domain: "settings", AdminOnly: true,
+		Perm{Code: "settings:reference_rate", Desc: "查询参考汇率", Domain: "settings", AdminOnly: true,
 			Op: "zcard.api.admin.v1.AdminCurrencyService/GetReferenceRate", Method: "GET", Path: "/api/v1/admin/currencies/reference-rate"},
 		Perm{Code: "settings:currency_write", Desc: "迁移美元钱包", Domain: "settings", AdminOnly: true,
 			Op: "zcard.api.admin.v1.AdminCurrencyService/MigrateUSDWallet", Method: "POST", Path: "/api/v1/admin/currencies/usd-wallet-migration"},

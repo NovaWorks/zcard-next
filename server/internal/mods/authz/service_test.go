@@ -196,7 +196,7 @@ func TestDeleteAdminSelfForbidden(t *testing.T) {
 func TestDeleteAdminSuperProtected(t *testing.T) {
 	mut := &fakeMutator{}
 	reader := fakeReader{account: &port.AdminAccount{ID: 1, Username: "admin", RoleID: 9, Enabled: true}}
-	repo := fakeRoleRepo{byID: map[uint64]*RoleDetail{9: {ID: 9, Code: "super_admin"}}}
+	repo := fakeRoleRepo{byID: map[uint64]*RoleDetail{9: {ID: 9, Code: "super_admin", IsBuiltin: true}}}
 	svc := newAdminSvcWithRepo(mut, reader, repo)
 
 	_, err := svc.DeleteAdmin(context.Background(), &adminv1.DeleteAdminRequest{Id: 1})
@@ -226,7 +226,7 @@ func TestDeleteAdminFlow(t *testing.T) {
 // TestToggleLastSuperGuard 禁用最后一位启用超管被拒；存在其他启用超管则放行。
 func TestToggleLastSuperGuard(t *testing.T) {
 	reader := fakeReader{account: &port.AdminAccount{ID: 1, Username: "admin", RoleID: 9, Enabled: true}}
-	repo := fakeRoleRepo{byID: map[uint64]*RoleDetail{9: {ID: 9, Code: "super_admin"}}}
+	repo := fakeRoleRepo{byID: map[uint64]*RoleDetail{9: {ID: 9, Code: "super_admin", IsBuiltin: true}}}
 
 	// 仅一位启用超管
 	mut := &fakeMutator{accounts: []port.AdminAccount{

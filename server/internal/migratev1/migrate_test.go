@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/adminrole"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/adminuser"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/pointaccount"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/rolepermission"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/setting"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/walletaccount"
 	"github.com/NovaWorks/zcard-next/server/internal/migratev1/laracrypt"
@@ -285,6 +287,11 @@ func TestMigrateP0P1(t *testing.T) {
 		t.Fatalf("supply_connection 字段异常: %+v", conn)
 	}
 
+	// 模拟客户将客服插件权限撤销，重复迁移也不能补回。
+	supportID := client.AdminRole.Query().Where(adminrole.Code("support")).OnlyIDX(ctx)
+	if removed := client.RolePermission.Delete().Where(rolepermission.RoleID(supportID), rolepermission.PermissionCode("plugin:use")).ExecX(ctx); removed != 1 {
+		t.Fatal("客服初始授权不符合预期")
+	}
 	// 幂等重跑：全部 skip、无重复行、settings 不重复
 	m2 := runMigrate(t, src, client, appKey, dataKey)
 	if got := m2.Stats().Tables["users"]; got.Migrated != 0 || got.SkippedExists != 7 {
@@ -295,7 +302,10 @@ func TestMigrateP0P1(t *testing.T) {
 		t.Fatalf("重跑后用户数异常: %d", n)
 	}
 	sn, _ := client.Setting.Query().Count(ctx)
-	if sn != 6 { // site.name + ops.maintenance + trade×2 + v1_legacy×1 + 内置角色建好时的 plugin:use 补发标记（authz）
+	if client.RolePermission.Query().Where(rolepermission.RoleID(supportID), rolepermission.PermissionCode("plugin:use")).ExistX(ctx) {
+		t.Fatal("重跑后恢复了客户撤销的权限")
+	}
+	if sn != 5 { // site.name + ops.maintenance + trade×2 + v1_legacy×1，不再写补发标记
 		t.Fatalf("重跑后 settings 数异常: %d", sn)
 	}
 

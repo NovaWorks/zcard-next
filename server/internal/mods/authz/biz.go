@@ -6,8 +6,9 @@ package authz
 
 import (
 	"context"
-	"sync"
-	"time"
+	"slices"
+
+	"github.com/NovaWorks/zcard-next/server/internal/mods/authz/port"
 )
 
 // RoleRepo 角色仓储（模块内端口，实现于 data.go；管理方法仅供 service 层消费）。
@@ -26,95 +27,64 @@ type RoleRepo interface {
 	SetPermissions(ctx context.Context, id uint64, perms []string) (*RoleDetail, error)
 }
 
-// RbacUsecase 鉴权用例：权限点进程内缓存（30s TTL，角色变更后自然过期；
-// 多员工实时吊销走 sessions/版本号）。
+// RbacUsecase 使用当前角色及其授权，跨实例撤权不依赖进程缓存过期。
 type RbacUsecase struct {
 	repo RoleRepo
-
-	mu    sync.RWMutex
-	cache map[uint64]cacheEntry
+	dir  *Directory
 }
 
-type cacheEntry struct {
-	codes   []string
-	name    string
-	expires time.Time
+func NewRbacUsecase(repo RoleRepo, dir *Directory) *RbacUsecase {
+	return &RbacUsecase{repo: repo, dir: dir}
 }
 
-const cacheTTL = 30 * time.Second
-
-// NewRbacUsecase 构造。
-func NewRbacUsecase(repo RoleRepo) *RbacUsecase {
-	return &RbacUsecase{repo: repo, cache: map[uint64]cacheEntry{}}
+func (role *RoleDetail) isSuper() bool {
+	return role != nil && role.IsBuiltin && role.Code == port.RoleSuperAdmin
 }
 
-// Allowed 判定权限；* 通配（super_admin 种子）。
+// Allowed 同时校验目录、角色身份和具体授权。通配符不覆盖未知或公开操作。
 func (uc *RbacUsecase) Allowed(ctx context.Context, roleID uint64, permission string) bool {
-	codes := uc.codes(ctx, roleID)
-	for _, c := range codes {
-		if c == permission || c == "*" {
-			return true
+	p, ok := uc.dir.Perm(permission)
+	if !ok || p.Public {
+		return false
+	}
+	role, err := uc.repo.RoleByID(ctx, roleID)
+	if err != nil || role == nil || (p.AdminOnly && !role.isSuper()) {
+		return false
+	}
+	return slices.Contains(role.Permissions, permission) ||
+		(role.isSuper() && slices.Contains(role.Permissions, port.PermissionAll))
+}
+
+// PermissionsOf 只下发有效权限，保留数据库中的原始授权供管理员复核。
+func (uc *RbacUsecase) PermissionsOf(ctx context.Context, roleID uint64) ([]string, error) {
+	role, err := uc.repo.RoleByID(ctx, roleID)
+	if err != nil {
+		return nil, err
+	}
+	if role == nil {
+		return nil, ErrRoleNotFound
+	}
+	codes := make([]string, 0, len(role.Permissions))
+	for _, code := range role.Permissions {
+		if uc.dir.blockReason(code, role.isSuper()) == "" {
+			codes = append(codes, code)
 		}
 	}
-	return false
+	return codes, nil
 }
 
-// PermissionsOf 权限点清单（含缓存）。
-func (uc *RbacUsecase) PermissionsOf(ctx context.Context, roleID uint64) ([]string, error) {
-	return uc.codes(ctx, roleID), nil
-}
-
-// RoleCode 读取角色稳定标识，与可编辑的展示名无关。
 func (uc *RbacUsecase) RoleCode(ctx context.Context, roleID uint64) string {
 	role, err := uc.repo.RoleByID(ctx, roleID)
-	if err != nil || role == nil {
+	if err != nil || role == nil || (role.Code == port.RoleSuperAdmin && !role.isSuper()) {
 		return ""
 	}
 	return role.Code
 }
 
-// RoleName 角色名（含缓存）。
 func (uc *RbacUsecase) RoleName(ctx context.Context, roleID uint64) string {
-	uc.mu.RLock()
-	e, ok := uc.cache[roleID]
-	uc.mu.RUnlock()
-	if ok && time.Now().Before(e.expires) {
-		return e.name
-	}
 	name, err := uc.repo.Role(ctx, roleID)
 	if err != nil {
 		return ""
 	}
-	uc.store(roleID, uc.codes(ctx, roleID), name)
 	return name
-}
-
-func (uc *RbacUsecase) codes(ctx context.Context, roleID uint64) []string {
-	uc.mu.RLock()
-	e, ok := uc.cache[roleID]
-	uc.mu.RUnlock()
-	if ok && time.Now().Before(e.expires) {
-		return e.codes
-	}
-	codes, err := uc.repo.PermissionCodes(ctx, roleID)
-	if err != nil {
-		return nil
-	}
-	var name string
-	name, _ = uc.repo.Role(ctx, roleID)
-	uc.store(roleID, codes, name)
-	return codes
-}
-
-// Invalidate 失效角色缓存（权限变更后实时生效，）。
-func (uc *RbacUsecase) Invalidate(roleID uint64) {
-	uc.mu.Lock()
-	defer uc.mu.Unlock()
-	delete(uc.cache, roleID)
-}
-
-func (uc *RbacUsecase) store(roleID uint64, codes []string, name string) {
-	uc.mu.Lock()
-	defer uc.mu.Unlock()
-	uc.cache[roleID] = cacheEntry{codes: codes, name: name, expires: time.Now().Add(cacheTTL)}
 }

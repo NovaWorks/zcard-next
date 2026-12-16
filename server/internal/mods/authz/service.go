@@ -5,6 +5,7 @@ package authz
 
 import (
 	"context"
+	"strings"
 
 	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
 	authzport "github.com/NovaWorks/zcard-next/server/internal/mods/authz/port"
@@ -20,12 +21,11 @@ type RoleService struct {
 	adminv1.UnimplementedRoleServiceServer
 	repo RoleRepo
 	dir  *Directory
-	uc   *RbacUsecase
 }
 
 // NewRoleService 构造。
-func NewRoleService(repo RoleRepo, dir *Directory, uc *RbacUsecase) *RoleService {
-	return &RoleService{repo: repo, dir: dir, uc: uc}
+func NewRoleService(repo RoleRepo, dir *Directory) *RoleService {
+	return &RoleService{repo: repo, dir: dir}
 }
 
 // ListRoles 角色列表。
@@ -52,7 +52,11 @@ func (s *RoleService) GetRole(ctx context.Context, req *adminv1.GetRoleRequest) 
 
 // CreateRole 创建角色（code 唯一；权限点须在目录内）。
 func (s *RoleService) CreateRole(ctx context.Context, req *adminv1.CreateRoleRequest) (*adminv1.Role, error) {
-	if err := s.dir.ValidateCodes(req.GetPermissions()); err != nil {
+	switch strings.ToLower(strings.TrimSpace(req.GetCode())) {
+	case authzport.RoleSuperAdmin, authzport.RoleOperator, authzport.RoleSupport:
+		return nil, errors.BadRequest("authz.RESERVED_ROLE", "内置角色编码不可使用")
+	}
+	if err := s.dir.validateGrants(req.GetPermissions(), false); err != nil {
 		return nil, errors.BadRequest("authz.INVALID_PERM", err.Error())
 	}
 	r, err := s.repo.CreateRole(ctx, req.GetName(), req.GetCode(), req.GetDescription(), req.GetPermissions())
@@ -68,7 +72,6 @@ func (s *RoleService) UpdateRole(ctx context.Context, req *adminv1.UpdateRoleReq
 	if err != nil {
 		return nil, mapRoleErr(err)
 	}
-	s.uc.Invalidate(req.GetId())
 	return r.PB(), nil
 }
 
@@ -77,20 +80,22 @@ func (s *RoleService) DeleteRole(ctx context.Context, req *adminv1.DeleteRoleReq
 	if err := s.repo.DeleteRole(ctx, req.GetId()); err != nil {
 		return nil, mapRoleErr(err)
 	}
-	s.uc.Invalidate(req.GetId())
 	return &emptypb.Empty{}, nil
 }
 
 // UpdateRolePermissions 全量替换权限点（变更实时生效）。
 func (s *RoleService) UpdateRolePermissions(ctx context.Context, req *adminv1.UpdateRolePermissionsRequest) (*adminv1.Role, error) {
-	if err := s.dir.ValidateCodes(req.GetPermissions()); err != nil {
+	target, err := s.repo.RoleByID(ctx, req.GetId())
+	if err != nil {
+		return nil, mapRoleErr(err)
+	}
+	if err := s.dir.validateGrants(req.GetPermissions(), target.isSuper()); err != nil {
 		return nil, errors.BadRequest("authz.INVALID_PERM", err.Error())
 	}
 	r, err := s.repo.SetPermissions(ctx, req.GetId(), req.GetPermissions())
 	if err != nil {
 		return nil, mapRoleErr(err)
 	}
-	s.uc.Invalidate(req.GetId())
 	return r.PB(), nil
 }
 
@@ -188,7 +193,7 @@ func (s *AdminUserService) DeleteAdmin(ctx context.Context, req *adminv1.DeleteA
 		return nil, errors.Forbidden("identity.ADMIN_SELF_DELETE", "不能删除当前登录账号")
 	}
 	if acc, err := s.readers.Admin(ctx, req.GetId()); err == nil && acc != nil && s.repo != nil {
-		if role, err := s.repo.RoleByID(ctx, acc.RoleID); err == nil && role.Code == authzport.RoleSuperAdmin {
+		if role, err := s.repo.RoleByID(ctx, acc.RoleID); err == nil && role.isSuper() {
 			return nil, errors.Forbidden("identity.ADMIN_PROTECTED", "内置超级管理员不可删除")
 		}
 	}
@@ -208,7 +213,7 @@ func (s *AdminUserService) isLastEnabledSuper(ctx context.Context, id uint64) bo
 		return false
 	}
 	role, err := s.repo.RoleByID(ctx, acc.RoleID)
-	if err != nil || role.Code != authzport.RoleSuperAdmin {
+	if err != nil || !role.isSuper() {
 		return false
 	}
 	list, err := s.mut.List(ctx)

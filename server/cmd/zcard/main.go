@@ -28,7 +28,6 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/conf"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/affiliate"
-	"github.com/NovaWorks/zcard-next/server/internal/mods/authz"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/catalog"
 	catalogport "github.com/NovaWorks/zcard-next/server/internal/mods/catalog/port"
 	couponport "github.com/NovaWorks/zcard-next/server/internal/mods/coupon/port"
@@ -236,11 +235,7 @@ func ensureSeeds(ctx context.Context, bc *conf.Bootstrap) error {
 		return err
 	}
 	defer cleanup()
-	if err = settings.EnsureDefaultCurrencies(ctx, d); err != nil {
-		return err
-	}
-	// P6：老实例的内置运营角色补发一次 plugin:use（有标记，只做一次）。
-	return authz.BackfillPluginUse(ctx, d.Client)
+	return settings.EnsureDefaultCurrencies(ctx, d)
 }
 
 // runServe 启动服务。

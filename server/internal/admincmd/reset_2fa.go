@@ -47,7 +47,57 @@ func runRecovery(args []string, revokeAll bool) error {
 	if !revokeAll && strings.TrimSpace(username) == "" {
 		return fmt.Errorf("--username 必填")
 	}
-	path, err := filepath.Abs(*confDir)
+	return withExistingDB(*confDir, func(d *data.Data, path, driver, target string) error {
+		ctx := context.Background()
+		if revokeAll {
+			count, err := d.Client.AdminUser.Query().Count(ctx)
+			if err != nil {
+				return fmt.Errorf("读取管理员失败: %w", err)
+			}
+			fmt.Printf("配置：%s\n数据库类型：%s\n目标：%s\n管理员数：%d\n", path, driver, target, count)
+			if *dry {
+				fmt.Println("检查完成，未修改任何数据")
+				return nil
+			}
+			if err := identity.RevokeAllAdminSessions(ctx, d); err != nil {
+				return fmt.Errorf("注销管理员会话失败: %w", err)
+			}
+			fmt.Println("已注销全部管理员会话，保留密码及已绑定的两步验证")
+			return nil
+		}
+		u, err := d.Client.AdminUser.Query().Where(adminuser.Username(username)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return fmt.Errorf("管理员 %q 不存在", username)
+		}
+		if err != nil {
+			return fmt.Errorf("读取管理员失败，请确认数据库已经完成本版本迁移: %w", err)
+		}
+		fmt.Printf("配置：%s\n数据库类型：%s\n目标：%s\n账号：%s（ID %d，启用 %v，已绑定 %v）\n", path, driver, target, u.Username, u.ID, u.Enabled, len(u.TotpSecret) > 0)
+		if *dry {
+			fmt.Println("检查完成，未修改任何数据")
+			return nil
+		}
+		if !*yes {
+			fmt.Printf("将解除两步验证并注销该账号全部后台会话。请输入账号 %s 确认：", u.Username)
+			line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+			if err != nil {
+				return fmt.Errorf("未收到确认；自动化执行请明确传入 --yes")
+			}
+			if strings.TrimSpace(line) != u.Username {
+				return fmt.Errorf("确认不匹配，未修改")
+			}
+		}
+		if err := identity.ResetAdminTwoFactor(ctx, d, u.ID, 0, "server CLI recovery"); err != nil {
+			return fmt.Errorf("重置失败，未完成恢复: %w", err)
+		}
+		fmt.Printf("已重置 %s 的两步验证，待确认绑定、恢复码及旧登录凭证已失效。密码、权限和禁用状态保持不变。\n", u.Username)
+		return nil
+	})
+}
+
+// withExistingDB 复用配置检查，不建表、不执行迁移或种子逻辑。
+func withExistingDB(confDir string, fn func(*data.Data, string, string, string) error) error {
+	path, err := filepath.Abs(confDir)
 	if err != nil {
 		return err
 	}
@@ -79,7 +129,7 @@ func runRecovery(args []string, revokeAll bool) error {
 			return err
 		}
 		if source == "" || source == ":memory:" || strings.Contains(cfg.Source, "mode=memory") {
-			return fmt.Errorf("恢复命令不支持内存数据库")
+			return fmt.Errorf("此命令不支持内存数据库")
 		}
 		target, _ = filepath.Abs(source)
 		info, err := os.Stat(source)
@@ -92,50 +142,7 @@ func runRecovery(args []string, revokeAll bool) error {
 		return fmt.Errorf("无法打开目标数据库，请检查配置")
 	}
 	defer cleanup()
-	ctx := context.Background()
-	if revokeAll {
-		count, err := d.Client.AdminUser.Query().Count(ctx)
-		if err != nil {
-			return fmt.Errorf("读取管理员失败: %w", err)
-		}
-		fmt.Printf("配置：%s\n数据库类型：%s\n目标：%s\n管理员数：%d\n", path, cfg.Driver, target, count)
-		if *dry {
-			fmt.Println("检查完成，未修改任何数据")
-			return nil
-		}
-		if err := identity.RevokeAllAdminSessions(ctx, d); err != nil {
-			return fmt.Errorf("注销管理员会话失败: %w", err)
-		}
-		fmt.Println("已注销全部管理员会话，保留密码及已绑定的两步验证")
-		return nil
-	}
-	u, err := d.Client.AdminUser.Query().Where(adminuser.Username(username)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return fmt.Errorf("管理员 %q 不存在", username)
-	}
-	if err != nil {
-		return fmt.Errorf("读取管理员失败，请确认数据库已经完成本版本迁移: %w", err)
-	}
-	fmt.Printf("配置：%s\n数据库类型：%s\n目标：%s\n账号：%s（ID %d，启用 %v，已绑定 %v）\n", path, cfg.Driver, target, u.Username, u.ID, u.Enabled, len(u.TotpSecret) > 0)
-	if *dry {
-		fmt.Println("检查完成，未修改任何数据")
-		return nil
-	}
-	if !*yes {
-		fmt.Printf("将解除两步验证并注销该账号全部后台会话。请输入账号 %s 确认：", u.Username)
-		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		if err != nil {
-			return fmt.Errorf("未收到确认；自动化执行请明确传入 --yes")
-		}
-		if strings.TrimSpace(line) != u.Username {
-			return fmt.Errorf("确认不匹配，未修改")
-		}
-	}
-	if err := identity.ResetAdminTwoFactor(ctx, d, u.ID, 0, "server CLI recovery"); err != nil {
-		return fmt.Errorf("重置失败，未完成恢复: %w", err)
-	}
-	fmt.Printf("已重置 %s 的两步验证，待确认绑定、恢复码及旧登录凭证已失效。密码、权限和禁用状态保持不变。\n", u.Username)
-	return nil
+	return fn(d, path, cfg.Driver, target)
 }
 
 // The standard decoder logs raw values on errors. Recovery is often invoked

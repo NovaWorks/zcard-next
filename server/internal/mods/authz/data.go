@@ -182,8 +182,8 @@ func (r *RoleRepoImpl) SetPermissions(ctx context.Context, id uint64, perms []st
 }
 
 func (r *RoleRepoImpl) replaceAll(ctx context.Context, roleID uint64, perms []string) error {
-	client := data.Client(ctx, r.data)
 	return data.Tx(ctx, r.data, func(ctx context.Context) error {
+		client := data.Client(ctx, r.data)
 		if _, err := client.RolePermission.Delete().Where(rolepermission.RoleID(roleID)).Exec(ctx); err != nil {
 			return err
 		}
@@ -198,99 +198,43 @@ func (r *RoleRepoImpl) replaceAll(ctx context.Context, roleID uint64, perms []st
 	})
 }
 
-// EnsureBuiltinRoles 落内置角色种子（幂等； 起 operator/support 覆盖 authz 只读
-// 与员工只读两个基础权限点，rbac_coverage_test 据此断言目录覆盖）。
-//
-// 种子语义（2026-08-18 修订）：
-// - 仅在角色**新建**时写入权限点——已有角色（含被后台改过权限的内置角色）不覆盖，
-// 后台的 UpdateRolePermissions 编辑因此跨重启/重装保留；
-// - 例外：super_admin 的 * 通配是系统不变量，每次执行强制恢复（防误操作锁死超管）。
+// EnsureBuiltinRoles 仅给新建角色写入模板。已有授权（包括空授权）完全保留。
 func EnsureBuiltinRoles(ctx context.Context, client *ent.Client) error {
-	builtin := []struct{ code, name, desc string }{
-		{code: "super_admin", name: "超级管理员", desc: "全部权限（* 通配）"},
-		{code: "operator", name: "运营", desc: "商品/订单/设置读"},
-		{code: "support", name: "客服", desc: "工单/订单只读"},
+	// 安装事务内沿用同一事务。CLI 和迁移单独调用时，角色与初始授权一起提交。
+	tx, err := client.Tx(ctx)
+	if errors.Is(err, ent.ErrTxStarted) {
+		return seedMissingRoles(ctx, client)
 	}
-	operatorPerms := []string{
-		"auth:profile", "auth:logout", "auth:totp",
-		"settings:read", "settings:read_detail", "settings:update",
-		"settings:currency_read",
-		"authz:role_read", "authz:role_read_detail", "authz:tree",
-		"identity:admin_read",
-		"identity:user_read",
-		"catalog:read", "catalog:read_detail", "catalog:category_read", "catalog:tag_read", "catalog:control_read",
-		"catalog:review_read", "catalog:sku_read", "catalog:group_read",
-		"inventory:read",
-		"order:read", "order:read_detail",
-		"payment:read", "payment:read_detail",
-		"wallet:read", "wallet:withdraw",
-		"giftcard:read", "license:read", "plugin:read", PermPluginUse, "reconcile:read",
-		"order:view_delivery",
-		"memberlevel:read",
-		"coupon:read",
-		"lottery:read",
-		"lottery:deliver",
-		"dashboard:read",
-		// ：货源/采购/供货读权限（写操作超管专属）
-		"supply:read",
-		"procurement:read",
-		"supplier:read",
-		"content:read",
-		"notify:read",
-		"audit:read",
-		"ticket:read",
-		"ticket:write",
-		"media:read",
-		"media:upload",
-		"reseller:read",
-		"reseller:site",
-		"reseller:product",
+	if err != nil {
+		return err
 	}
-	for _, b := range builtin {
-		role, err := client.AdminRole.Query().Where(adminrole.Code(b.code)).Only(ctx)
-		created := false
-		if ent.IsNotFound(err) {
-			role, err = client.AdminRole.Create().
-				SetName(b.name).SetCode(b.code).SetDescription(b.desc).SetIsBuiltin(true).Save(ctx)
-			created = true
+	if err = seedMissingRoles(ctx, tx.Client()); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+func seedMissingRoles(ctx context.Context, client *ent.Client) error {
+	for _, b := range builtinRoles {
+		_, err := client.AdminRole.Query().Where(adminrole.Code(b.code)).Only(ctx)
+		if err == nil {
+			continue
 		}
+		if !ent.IsNotFound(err) {
+			return err
+		}
+		role, err := client.AdminRole.Create().SetName(b.name).SetCode(b.code).SetDescription(b.desc).SetIsBuiltin(true).Save(ctx)
 		if err != nil {
 			return err
 		}
-		switch {
-		case b.code == "super_admin":
-			// 不变量：超管通配符每次强制（幂等替换为 *）
-			if err := syncRolePerms(ctx, client, role.ID, []string{"*"}); err != nil {
-				return err
-			}
-		case created:
-			// 项目负责人决定：运营与客服的种子都含 plugin:use（取代此前的裁定 R19）；读写插件设置仍需 plugin:configure，客服没有。
-			perms := operatorPerms
-			if err := syncRolePerms(ctx, client, role.ID, perms); err != nil {
-				return err
-			}
-			// 新建的运营、客服角色种子已含 plugin:use，记下补发标记，免得管理员去掉后被启动补发加回。
-			if b.code == "operator" || b.code == "support" {
-				if err := markPluginUseBackfilled(ctx, client); err != nil {
-					return err
-				}
-			}
+		bulk := make([]*ent.RolePermissionCreate, 0, len(b.perms))
+		for _, code := range b.perms {
+			bulk = append(bulk, client.RolePermission.Create().SetRoleID(role.ID).SetPermissionCode(code))
 		}
-	}
-	return nil
-}
-
-// syncRolePerms 种子权限同步（全量替换；运营角色权限目录增长时随发布更新）。
-func syncRolePerms(ctx context.Context, client *ent.Client, roleID uint64, perms []string) error {
-	if _, err := client.RolePermission.Delete().Where(rolepermission.RoleID(roleID)).Exec(ctx); err != nil {
-		return err
-	}
-	bulk := make([]*ent.RolePermissionCreate, 0, len(perms))
-	for _, p := range perms {
-		bulk = append(bulk, client.RolePermission.Create().SetRoleID(roleID).SetPermissionCode(p))
-	}
-	if len(bulk) > 0 {
-		return client.RolePermission.CreateBulk(bulk...).Exec(ctx)
+		if err := client.RolePermission.CreateBulk(bulk...).Exec(ctx); err != nil {
+			return err
+		}
 	}
 	return nil
 }
