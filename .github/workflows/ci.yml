@@ -38,6 +38,8 @@ jobs:
         run: |
           make generate
           git diff --exit-code -- . ':(exclude)go.sum' || (echo "::error::生成物与提交内容不一致，请运行 make generate 并提交"; exit 1)
+      - name: 后台权限与路由一致性检查
+        run: go test -count=1 -run '^TestAdminPolicy' ./internal/server ./internal/mods/authz ./internal/mods/supplier
       - name: Lint
         run: make lint
       - name: 架构守护测试 + 单元测试（SQLite 线）
