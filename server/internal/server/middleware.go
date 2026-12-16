@@ -137,16 +137,38 @@ const (
 	adminOpPrefix   = "/zcard.api.admin.v1."
 )
 
-// isAdminOperation 是否管理面操作（admin realm 鉴权目标；Public 声明的登录路由豁免）。
-// storefront/supply/回调路由一律不挂 JWT（架构测试规则 9）。
-func isAdminOperation(operation string, dir *authz.Directory) bool {
-	if strings.HasPrefix(operation, adminOpPrefix) {
-		if _, public, ok := dir.PermissionForOp(operation); ok && public {
-			return false
+// Check both the transport operation and matched HTTP route. An incorrectly
+// labelled operation must never take an admin route outside this guard.
+func adminPermission(tr transport.Transporter, dir *authz.Directory) (code string, protected bool, err error) {
+	op := tr.Operation()
+	admin := strings.HasPrefix(op, adminOpPrefix)
+	var public, ok bool
+	switch tr.Kind() {
+	case transport.KindHTTP:
+		ht, valid := tr.(khttp.Transporter)
+		if valid && ht.Request() != nil {
+			path := ht.PathTemplate()
+			if !admin && !strings.HasPrefix(path, adminPathPrefix) && !strings.HasPrefix(ht.Request().URL.Path, adminPathPrefix) {
+				return "", false, nil
+			}
+			if admin && dir != nil {
+				code, public, ok = dir.PermissionForRoute(ht.Request().Method, path, op)
+			}
 		}
-		return true
+	case transport.KindGRPC:
+		if !admin {
+			return "", false, nil
+		}
+		// Web installation is HTTP-only, even if a gRPC service is added later.
+		if dir != nil && !strings.HasPrefix(op, adminOpPrefix+"AdminInstallService/") {
+			code, public, ok = dir.PermissionForOp(op)
+		}
 	}
-	return strings.HasPrefix(operation, adminPathPrefix)
+	if !ok || code == "" {
+		log.Default().Error("authz: 后台操作与权限目录不匹配", "operation", op)
+		return "", false, errors.Forbidden("authz.PERMISSION_DENIED", "权限不足")
+	}
+	return code, !public, nil
 }
 
 // adminAuthMiddleware admin realm 鉴权：JWT 校验 → 账户实时状态（enabled + 当前
@@ -162,6 +184,13 @@ func adminAuthMiddleware(signer *authn.Signer, az port.Authorizer, dir *authz.Di
 			tr, ok := transport.FromServerContext(ctx)
 			if !ok {
 				return nil, errors.Unauthorized("identity.UNAUTHORIZED", "缺少 transport 上下文")
+			}
+			perm, protected, err := adminPermission(tr, dir)
+			if err != nil {
+				return nil, err
+			}
+			if !protected {
+				return handler(ctx, req)
 			}
 			token := bearerToken(tr.RequestHeader().Get("Authorization"))
 			if token == "" {
@@ -182,7 +211,7 @@ func adminAuthMiddleware(signer *authn.Signer, az port.Authorizer, dir *authz.Di
 				return nil, errors.Unauthorized("identity.ADMIN_DISABLED", "账号已禁用")
 			}
 			claims.RoleID = acc.RoleID
-			if perm, _, ok := dir.PermissionForOp(tr.Operation()); ok && !az.Allowed(ctx, claims.RoleID, perm) {
+			if az == nil || !az.Allowed(ctx, claims.RoleID, perm) {
 				return nil, errors.Forbidden("authz.PERMISSION_DENIED", "权限不足")
 			}
 			return handler(identity.WithClaims(ctx, claims), req)

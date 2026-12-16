@@ -113,16 +113,19 @@ func (s *AdminSupplierService) SetNotifyURL(ctx context.Context, req *adminv1.Se
 	return s.accountPB(ctx, acc, "")
 }
 
-// SetIPWhitelist 设置 IP 白名单（空 = 所有 IP 放行；接口鉴权层强制）。
-func (s *AdminSupplierService) SetIPWhitelist(ctx context.Context, req *adminv1.SetSupplierIPWhitelistRequest) (*adminv1.SupplierAccountReply, error) {
+// SetSupplierIPWhitelist 设置 IP 白名单（空 = 所有 IP 放行；接口鉴权层强制）。
+func (s *AdminSupplierService) SetSupplierIPWhitelist(ctx context.Context, req *adminv1.SetSupplierIPWhitelistRequest) (*adminv1.SupplierAccountReply, error) {
 	ips, err := normalizeWhitelist(req.GetIps())
 	if err != nil {
-		return nil, errors.New("supplier.IP_WHITELIST_INVALID: " + err.Error())
+		return nil, kerrors.BadRequest("supplier.IP_WHITELIST_INVALID", err.Error())
 	}
 	if err := s.repo.SetIPWhitelist(ctx, req.GetId(), ips); err != nil {
 		return nil, err
 	}
-	acc, _ := s.repo.GetAccount(ctx, req.GetId())
+	acc, err := s.repo.GetAccount(ctx, req.GetId())
+	if err != nil {
+		return nil, err
+	}
 	return s.accountPB(ctx, acc, "")
 }
 

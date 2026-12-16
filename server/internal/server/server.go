@@ -6,4 +6,4 @@ package server
 import "github.com/google/wire"
 
 // ProviderSet server providers（wire）。
-var ProviderSet = wire.NewSet(NewHTTPServer, NewGRPCServer, NewBackgroundServer, NewWorkerServer)
+var ProviderSet = wire.NewSet(wire.Struct(new(AdminHTTPServices), "*"), NewHTTPServer, NewGRPCServer, NewBackgroundServer, NewWorkerServer)

@@ -14,6 +14,7 @@ package authz
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -77,30 +78,74 @@ type RouteInfo struct {
 type Directory struct {
 	perms   map[string]Perm   // code → Perm
 	byOp    map[string]string // op → code
-	byRoute map[string]string // "METHOD /path" → code
+	byRoute map[string]string // "METHOD /path" → op
 }
 
 // BuildDirectory 以当前全局声明构建目录。
 func BuildDirectory() *Directory {
 	declMu.RLock()
 	defer declMu.RUnlock()
+	return buildDirectory(declared)
+}
+
+func buildDirectory(declared []Perm) *Directory {
 	d := &Directory{
 		perms:   make(map[string]Perm, len(declared)),
 		byOp:    make(map[string]string, len(declared)),
 		byRoute: make(map[string]string, len(declared)),
 	}
 	for _, p := range declared {
-		if _, seen := d.perms[p.Code]; !seen {
+		if p.Public && !allowedPublicRoute(p) {
+			panic(fmt.Sprintf("authz: 未获准的公开后台操作 %s %s (%s)", p.Method, p.Path, p.Op))
+		}
+		if prev, seen := d.perms[p.Code]; seen && prev.Public != p.Public {
+			panic("authz: 同一权限点不能混用公开与受保护操作: " + p.Code)
+		} else if !seen {
 			d.perms[p.Code] = p // 元信息取首条定义
 		}
 		if p.Op != "" {
 			d.byOp[p.Op] = p.Code
 		}
-		if p.Method != "" && p.Path != "" {
-			d.byRoute[p.Method+" "+p.Path] = p.Code
+		if p.Method != "" || p.Path != "" {
+			key := p.Method + " " + p.Path
+			if p.Method == "" || p.Path == "" || p.Op == "" || d.byRoute[key] != "" {
+				panic("authz: 后台路由声明不完整或重复: " + key)
+			}
+			d.byRoute[key] = p.Op
 		}
 	}
 	return d
+}
+
+// A Public flag alone cannot make an endpoint anonymous. Pin the operation,
+// method and path together. The installer also requires its lifecycle guard.
+func allowedPublicRoute(p Perm) bool {
+	switch p.Op {
+	case "zcard.api.admin.v1.AdminAuthService/Login":
+		return p.Method == "POST" && p.Path == "/api/v1/admin/auth/login"
+	case "zcard.api.admin.v1.AdminAuthService/RefreshToken":
+		return p.Method == "POST" && p.Path == "/api/v1/admin/auth/refresh"
+	case "zcard.api.admin.v1.AdminAuthService/GetCaptchaImage":
+		return p.Method == "GET" && p.Path == "/api/v1/admin/auth/captcha/image"
+	case "zcard.api.admin.v1.AdminAuthService/GetCaptchaConfig":
+		return p.Method == "GET" && p.Path == "/api/v1/admin/auth/captcha-config"
+	case "zcard.api.admin.v1.AdminInstallService/GetInstallStatus":
+		return p.Method == "GET" && p.Path == "/api/v1/admin/install/status"
+	case "zcard.api.admin.v1.AdminInstallService/PerformInstall":
+		return p.Method == "POST" && p.Path == "/api/v1/admin/install"
+	case "zcard.api.admin.v1.AdminInstallService/TestInstallConnection":
+		return p.Method == "POST" && p.Path == "/api/v1/admin/install/test"
+	}
+	return false
+}
+
+// PermissionForRoute binds the RPC operation to the matched HTTP template.
+func (d *Directory) PermissionForRoute(method, path, op string) (string, bool, bool) {
+	expected, ok := d.byRoute[method+" "+path]
+	if !ok || expected != strings.TrimPrefix(op, "/") {
+		return "", false, false
+	}
+	return d.PermissionForOp(expected)
 }
 
 // Reconcile 路由对账：admin 前缀路由必须被声明覆盖（Public 或权限点），否则返回错误
@@ -250,4 +295,29 @@ func (d *Directory) All() []Perm {
 		out = append(out, p)
 	}
 	return out
+}
+
+// ReconcileAll checks the complete registry in CI, including first-install
+// routes which are intentionally absent from installed production instances.
+func (d *Directory) ReconcileAll(routes []RouteInfo, adminPrefix string) error {
+	if err := d.Reconcile(routes, adminPrefix); err != nil {
+		return err
+	}
+	seen := make(map[string]bool, len(routes))
+	for _, r := range routes {
+		if !strings.HasPrefix(r.Path, adminPrefix) {
+			continue
+		}
+		key := r.Method + " " + r.Path
+		if seen[key] {
+			return fmt.Errorf("authz: 后台路由重复注册: %s", key)
+		}
+		seen[key] = true
+	}
+	for key := range d.byRoute {
+		if !seen[key] {
+			return fmt.Errorf("authz: 后台权限声明未对应实际路由: %s", key)
+		}
+	}
+	return nil
 }

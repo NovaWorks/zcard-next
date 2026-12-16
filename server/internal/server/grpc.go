@@ -8,9 +8,11 @@ import (
 	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/conf"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/authz"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/authz/port"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/catalog"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/fulfillment"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
+	identityport "github.com/NovaWorks/zcard-next/server/internal/mods/identity/port"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/inventory"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/license"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/memberlevel"
@@ -18,6 +20,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/settings"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/wallet"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
 
 	"github.com/go-kratos/kratos/v3/log"
 	"github.com/go-kratos/kratos/v3/middleware/logging"
@@ -31,6 +34,10 @@ import (
 // NewGRPCServer 构造 gRPC server（wire provider）。
 func NewGRPCServer(
 	c *conf.Server,
+	signer *authn.Signer,
+	az port.Authorizer,
+	dir *authz.Directory,
+	admins identityport.AdminReader,
 	authSvc *identity.AdminAuthService,
 	settingsSvc *settings.AdminSettingsService,
 	catalogSvc *catalog.StoreCatalogService,
@@ -60,13 +67,13 @@ func NewGRPCServer(
 		kgrpc.Middleware(
 			recovery.Recovery(),
 			logging.Server(log.Default()),
+			adminAuthMiddleware(signer, az, dir, admins),
 			validate.Validator(func(req any) error {
 				if msg, ok := req.(proto.Message); ok {
 					return fieldbehavior.ValidateRequiredFields(msg)
 				}
 				return nil
 			}),
-			// gRPC 侧 admin 鉴权 M1 接 metadata（当前管理面以 HTTP 为主）
 		),
 	}
 	if c != nil && c.Grpc != nil {

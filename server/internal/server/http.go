@@ -1,19 +1,25 @@
 package server
 
 // HTTP Server：单进程承载 admin/storefront/supply 三面 API + 回调 + 健康检查。
-// 中间件栈：recovery → logging → validate → tenant（全局）+ adminAuth（selector：
+// 中间件栈：recovery → logging → adminAuth → validate（后台按操作名和路径校验，
 // 仅 /api/v1/admin/* 前缀；回调与供货路由绝不挂 JWT，架构测试规则 9）。
 
 import (
 	"context"
 	"encoding/json"
-	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
-	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
+	"github.com/go-kratos/kratos/v3/log"
+	"github.com/go-kratos/kratos/v3/middleware/recovery"
+	"github.com/go-kratos/kratos/v3/middleware/selector"
+	"github.com/go-kratos/kratos/v3/middleware/validate"
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
+	"go.einride.tech/aip/fieldbehavior"
+	"google.golang.org/protobuf/proto"
+
 	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
 	supplyv1 "github.com/NovaWorks/zcard-next/server/api/supply/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/conf"
@@ -26,11 +32,9 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/catalog"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/content"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/coupon"
-	"github.com/NovaWorks/zcard-next/server/internal/mods/dashboard"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/fulfillment"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	identityport "github.com/NovaWorks/zcard-next/server/internal/mods/identity/port"
-	"github.com/NovaWorks/zcard-next/server/internal/mods/inventory"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/license"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/lottery"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/media"
@@ -47,19 +51,11 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/mods/supply"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/ticket"
-	"github.com/NovaWorks/zcard-next/server/internal/mods/update"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/wallet"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/authn"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/queue"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	"github.com/NovaWorks/zcard-next/server/internal/web"
-
-	"github.com/go-kratos/kratos/v3/log"
-	"github.com/go-kratos/kratos/v3/middleware/recovery"
-	"github.com/go-kratos/kratos/v3/middleware/selector"
-	"github.com/go-kratos/kratos/v3/middleware/validate"
-	khttp "github.com/go-kratos/kratos/v3/transport/http"
-	"go.einride.tech/aip/fieldbehavior"
-	"google.golang.org/protobuf/proto"
 )
 
 // Version 构建注入（-ldflags -X），health/ping 下发。
@@ -68,75 +64,47 @@ var Version = "dev"
 // NewHTTPServer 构造 HTTP server（wire provider）。
 func NewHTTPServer(
 	mode RunMode,
+	admin AdminHTTPServices,
 	c *conf.Server,
 	d *data.Data,
 	signer *authn.Signer,
 	az port.Authorizer,
 	adminReader identityport.AdminReader,
-	authSvc *identity.AdminAuthService,
-	settingsSvc *settings.AdminSettingsService,
-	installSvc *settings.AdminInstallService,
 	catalogSvc *catalog.StoreCatalogService,
 	reviewSvc *catalog.StoreReviewService,
-	supplyAdminSvc *supply.AdminSupplyService,
-	procureAdminSvc *procurement.AdminProcurementService,
 	smsSvc *procurement.StoreSMSService,
 	smsChannelSvc *supply.StoreSMSChannelService,
 	socialProductSvc *order.StoreSocialProductService,
 	socialOrderSvc *procurement.StoreSocialOrderService,
 	supplyAPISvc *supplier.SupplyAPIService,
-	supplierAdminSvc *supplier.AdminSupplierService,
 	supplierStoreSvc *supplier.StoreSupplierService,
 	supplierRepo *supplier.SupplierRepoImpl,
-	contentAdminSvc *content.AdminContentService,
 	contentStoreSvc *content.StoreContentService,
-	notifyAdminSvc *notify.AdminNotifyService,
 	notifyStoreSvc *notify.StoreNotificationService,
 	couponStoreSvc *coupon.StoreCouponService,
 	ticketStoreSvc *ticket.StoreTicketService,
-	ticketAdminSvc *ticket.AdminTicketService,
 	affiliateStoreSvc *affiliate.StoreAffiliateService,
-	mediaAdminSvc *media.AdminMediaService,
-	licenseAdminSvc *license.AdminLicenseService,
-	pluginAdminSvc *plugin.AdminPluginService,
-	resellerAdminSvc *reseller.AdminResellerService,
 	resellerRepo *reseller.ResellerRepo,
 	userStoreSvc *identity.StoreUserService,
-	userManageSvc *identity.AdminUserManageService,
-	auditAdminSvc *audit.AdminAuditService,
 	auditRepo *audit.AuditRepo,
-	roleSvc *authz.RoleService,
-	adminSvc *authz.AdminUserService,
 	confSvc *settings.StorefrontConfigService,
 	captchaSvc *captcha.StoreCaptchaService,
 	storeMediaSvc *media.StoreMediaService,
-	currencySvc *settings.AdminCurrencyService,
-	catalogAdminSvc *catalog.AdminCatalogService,
-	memberLevelSvc *memberlevel.AdminMemberLevelService,
 	memberLevelStoreSvc *memberlevel.StoreMemberLevelService,
 	licenseStoreSvc *license.StoreLicenseService,
-	couponSvc *coupon.AdminCouponService,
-	lotteryAdmin *lottery.AdminService,
 	lotteryStore *lottery.StoreService,
-	dashboardSvc *dashboard.AdminDashboardService,
-	invSvc *inventory.AdminInventoryService,
-	orderAdminSvc *order.AdminOrderService,
 	procureSvc *procurement.ProcureService,
 	upstreamGW supplyport.UpstreamGateway,
 	orderStoreSvc *order.StoreOrderService,
 	cartSvc *order.StoreCartService,
-	payAdminSvc *payment.AdminPaymentService,
 	payStoreSvc *payment.StorePaymentService,
 	payRepo *payment.PaymentRepoImpl,
 	walletStoreSvc *wallet.StoreWalletService,
-	walletAdminSvc *wallet.AdminWalletService,
 	fulfillStoreSvc *fulfillment.StoreDeliveryService,
-	fulfillAdminSvc *fulfillment.AdminFulfillmentService,
 	enq queue.Enqueuer,
 	dir *authz.Directory,
 	tracker *audit.TrackRepo,
 	seoSvc *seo.SeoService,
-	updateSvc *update.AdminUpdateService,
 ) *khttp.Server {
 	// ⚠️ Kratos khttp.Filter 是整体替换（o.filters = filters）非追加——
 	// 多次调用只有最后一次生效（曾致 supplier HMAC/CORS/租户被 audit 静默覆盖）。
@@ -156,7 +124,7 @@ func NewHTTPServer(
 			tenantFilter(tenancyMainDomain(c), resellerRepo),
 			settings.PreviewWriteGuard,
 			// 未安装守门（在线安装 Web 向导；Filter 层直写 302）
-			installGuard(installSvc.WebInstalled),
+			installGuard(admin.Install.WebInstalled),
 			// ：对外供货 HMAC 四头鉴权（Filter 层能拿原始请求字节——签名不变式；
 			// 仅 /api/supply/*，Ping 免签名；不挂 JWT，架构测试规则 9）
 			supplier.SupplyAuthFilter(supplierRepo, 0),
@@ -173,6 +141,7 @@ func NewHTTPServer(
 		khttp.Middleware(
 			recovery.Recovery(),
 			requestLogging(log.Default()),
+			adminAuthMiddleware(signer, az, dir, adminReader),
 			validate.Validator(func(req any) error {
 				if msg, ok := req.(proto.Message); ok {
 					return fieldbehavior.ValidateRequiredFields(msg)
@@ -194,13 +163,6 @@ func NewHTTPServer(
 						strings.HasPrefix(operation, "/api/v1/storefront/")
 				}).
 				Build(),
-			// admin realm 鉴权仅挂管理面 operation；Public 声明（登录）经目录豁免；
-			// storefront/supply/回调路由不挂 JWT（架构测试规则 9）。
-			selector.Server(adminAuthMiddleware(signer, az, dir, adminReader)).
-				Match(func(_ context.Context, operation string) bool {
-					return isAdminOperation(operation, dir)
-				}).
-				Build(),
 		),
 		khttp.Timeout(0),
 	}
@@ -214,77 +176,34 @@ func NewHTTPServer(
 	}
 	srv := khttp.NewServer(opts...)
 
-	// 业务路由（proto 注解生成；静态路由先于参数路由由注册顺序保证，铁律 4）
-	adminv1.RegisterAdminAuthServiceHTTPServer(srv, authSvc)
-	if mode != ModeWorker && installSvc.PrepareWebInstall(context.Background()) {
-		adminv1.RegisterAdminInstallServiceHTTPServer(srv, installSvc)
-	}
-	adminv1.RegisterAdminSettingsServiceHTTPServer(srv, settingsSvc)
-	adminv1.RegisterRoleServiceHTTPServer(srv, roleSvc)
-	adminv1.RegisterAdminUserServiceHTTPServer(srv, adminSvc)
-	adminv1.RegisterAdminCurrencyServiceHTTPServer(srv, currencySvc)
-	settings.RegisterCurrencyReferenceRate(srv)
-	currencySvc.RegisterUSDWalletMigration(srv)
-	currencySvc.RegisterUSDCutover(srv, payStoreSvc.USDCheckoutBlocker)
-	adminv1.RegisterAdminMemberLevelServiceHTTPServer(srv, memberLevelSvc)
+	// 静态路由先于参数路由注册。首次安装完成后不注册安装 API。
+	admin.register(srv, d, mode != ModeWorker && admin.Install.PrepareWebInstall(context.Background()), payStoreSvc.USDCheckoutBlocker)
 	storefrontv1.RegisterStoreMemberLevelServiceHTTPServer(srv, memberLevelStoreSvc)
 	storefrontv1.RegisterStoreLicenseServiceHTTPServer(srv, licenseStoreSvc)
-	adminv1.RegisterAdminCouponServiceHTTPServer(srv, couponSvc)
-	adminv1.RegisterAdminLotteryServiceHTTPServer(srv, lotteryAdmin)
 	storefrontv1.RegisterStoreLotteryServiceHTTPServer(srv, lotteryStore)
-	adminv1.RegisterAdminDashboardServiceHTTPServer(srv, dashboardSvc)
-	affiliate.RegisterAdminCommissionReversal(srv, d, wallet.ProvidePortWallet(wallet.NewWalletRepoImpl(d)))
 	storefrontv1.RegisterStorefrontConfigServiceHTTPServer(srv, confSvc)
 	storefrontv1.RegisterStoreCaptchaServiceHTTPServer(srv, captchaSvc)
 	storefrontv1.RegisterStoreMediaServiceHTTPServer(srv, storeMediaSvc)
-	adminv1.RegisterAdminCatalogServiceHTTPServer(srv, catalogAdminSvc)
-	adminv1.RegisterAdminInventoryServiceHTTPServer(srv, invSvc)
-	adminv1.RegisterAdminOrderServiceHTTPServer(srv, orderAdminSvc)
-	adminv1.RegisterAdminPaymentServiceHTTPServer(srv, payAdminSvc)
 	storefrontv1.RegisterStoreOrderServiceHTTPServer(srv, orderStoreSvc)
 	order.RegisterCardHTTPServer(srv, orderStoreSvc)
 	storefrontv1.RegisterStoreCartServiceHTTPServer(srv, cartSvc)
 	storefrontv1.RegisterStorePaymentServiceHTTPServer(srv, payStoreSvc)
 	storefrontv1.RegisterStoreWalletServiceHTTPServer(srv, walletStoreSvc)
-	adminv1.RegisterAdminWalletServiceHTTPServer(srv, walletAdminSvc)
-	adminv1.RegisterAdminFulfillmentServiceHTTPServer(srv, fulfillAdminSvc)
 	storefrontv1.RegisterStoreDeliveryServiceHTTPServer(srv, fulfillStoreSvc)
 	storefrontv1.RegisterStoreCatalogServiceHTTPServer(srv, catalogSvc)
 	storefrontv1.RegisterStoreReviewServiceHTTPServer(srv, reviewSvc)
 	supplyv1.RegisterSupplyServiceHTTPServer(srv, supplyAPISvc)
-	adminv1.RegisterAdminSupplyServiceHTTPServer(srv, supplyAdminSvc)
-	adminv1.RegisterAdminProcurementServiceHTTPServer(srv, procureAdminSvc)
 	storefrontv1.RegisterStoreSocialProductServiceHTTPServer(srv, socialProductSvc)
 	storefrontv1.RegisterStoreSocialOrderServiceHTTPServer(srv, socialOrderSvc)
 	storefrontv1.RegisterStoreSMSServiceHTTPServer(srv, smsSvc)
 	storefrontv1.RegisterStoreSMSChannelServiceHTTPServer(srv, smsChannelSvc)
-	adminv1.RegisterAdminSupplierServiceHTTPServer(srv, supplierAdminSvc)
-	adminv1.RegisterAdminContentServiceHTTPServer(srv, contentAdminSvc)
 	storefrontv1.RegisterStoreContentServiceHTTPServer(srv, contentStoreSvc)
-	adminv1.RegisterAdminNotifyServiceHTTPServer(srv, notifyAdminSvc)
 	storefrontv1.RegisterStoreNotificationServiceHTTPServer(srv, notifyStoreSvc)
-	adminv1.RegisterAdminAuditServiceHTTPServer(srv, auditAdminSvc)
 	storefrontv1.RegisterStoreCouponServiceHTTPServer(srv, couponStoreSvc)
 	storefrontv1.RegisterStoreTicketServiceHTTPServer(srv, ticketStoreSvc)
-	adminv1.RegisterAdminTicketServiceHTTPServer(srv, ticketAdminSvc)
 	storefrontv1.RegisterStoreAffiliateServiceHTTPServer(srv, affiliateStoreSvc)
-	mediaAdminSvc.RegisterVideoUpload(srv)
-	adminv1.RegisterAdminMediaServiceHTTPServer(srv, mediaAdminSvc)
-	adminv1.RegisterAdminLicenseServiceHTTPServer(srv, licenseAdminSvc)
-	pluginAdminSvc.RegisterMarket(srv)
-	pluginAdminSvc.RegisterMarketAccount(srv)
-	pluginAdminSvc.RegisterImport(srv)
-	pluginAdminSvc.RegisterDrivers(srv)
-	pluginAdminSvc.RegisterSettings(srv)
-	// 插件接口、访客标识、界面清单与 /plugin-ui/ 托管：前台与回调路由不挂 JWT（webhook 由插件自己验签，
-	// 前台接口凭访客标识）；/api/v1/admin/plugins/ui 须先于生成的 /plugins/{plugin_id}，/plugin-ui/ 须先于 SPA 兜底。
-	pluginAdminSvc.RegisterRoutes(srv)
-	pluginAdminSvc.RegisterUI(srv)
-	adminv1.RegisterAdminPluginServiceHTTPServer(srv, pluginAdminSvc)
-	adminv1.RegisterAdminResellerServiceHTTPServer(srv, resellerAdminSvc)
 	storefrontv1.RegisterStoreUserServiceHTTPServer(srv, userStoreSvc)
 	storefrontv1.RegisterStoreSupplierServiceHTTPServer(srv, supplierStoreSvc)
-	adminv1.RegisterAdminUserManageServiceHTTPServer(srv, userManageSvc)
 	// ：素材静态服务（ETag + 白名单扩展；目录列表禁用）
 	media.RegisterStatic(srv)
 	// 主题模板静态服务（预览图；白名单图片扩展 + 防穿越）
@@ -299,9 +218,6 @@ func NewHTTPServer(
 
 	// E：上游回调接收（采购三通道之回调；不挂 JWT，验签在 handler 内按驱动分支）
 	procurement.RegisterUpstreamCallback(srv, procureSvc, upstreamGW)
-
-	// 在线更新管理面（；system:update 超管专属）
-	adminv1.RegisterAdminUpdateServiceHTTPServer(srv, updateSvc)
 
 	// 保留路径（规划 ：/api /uploads /health /payments /install 为保留前缀）
 	registerHealth(srv, d, enq)
@@ -324,21 +240,21 @@ func NewHTTPServer(
 	if c != nil && c.AdminBasePath != "" {
 		adminBase = c.AdminBasePath
 	}
-	if err := settingsSvc.SetAdminBasePath(adminBase); err != nil {
+	if err := admin.Settings.SetAdminBasePath(adminBase); err != nil {
 		panic(err)
 	}
-	if supplyAdminSvc != nil {
-		supplyAdminSvc.SetSocialPageAdminPath(settingsSvc.AdminPath)
+	if admin.SupplyAdmin != nil {
+		admin.SupplyAdmin.SetSocialPageAdminPath(admin.Settings.AdminPath)
 	}
 	if web.Available() {
-		admin := web.NewAdminHandler()
-		srv.HandlePrefix("/", web.NewEntryHandler(settingsSvc.ThemeMiddleware(web.NewSocialPageHandler(web.NewStorefrontHandler(seoSvc, settingsSvc.ActiveTheme), func(ctx context.Context, slug string) (bool, error) {
+		adminUI := web.NewAdminHandler()
+		srv.HandlePrefix("/", web.NewEntryHandler(admin.Settings.ThemeMiddleware(web.NewSocialPageHandler(web.NewStorefrontHandler(seoSvc, admin.Settings.ActiveTheme), func(ctx context.Context, slug string) (bool, error) {
 			if tenancy.FromContext(ctx).SubsiteID != 0 {
 				return false, nil
 			}
 			conn, _, err := data.FindSocialPage(ctx, data.Client(ctx, d), slug)
 			return conn != nil, err
-		})), admin.ServeAt, settingsSvc.AdminPath, "/"+strings.Trim(adminBase, "/")))
+		})), adminUI.ServeAt, admin.Settings.AdminPath, "/"+strings.Trim(adminBase, "/")))
 	}
 	return srv
 }
