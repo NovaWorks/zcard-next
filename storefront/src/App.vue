@@ -388,12 +388,22 @@ async function loadNotice() {
   noticeContent.value = detail?.content || '';
 }
 
-function openNotice() {
-  if (noticePost.value || noticeAnnouncement.value) noticeShow.value = true;
-  else {
-    // 尚未加载（或失败）：静默拉一次再弹
-    loadNotice().then(() => { noticeShow.value = true; });
-  }
+async function openNotice() {
+  if (!noticePost.value && !noticeAnnouncement.value) await loadNotice();
+  // 手动查看仍可用，但不能在维护弹窗下再叠一层。
+  if (!maintModalVisible.value && (noticePost.value || noticeAnnouncement.value)) noticeShow.value = true;
+}
+
+async function autoShowNotice() {
+  await loadNotice();
+  // 横幅、已关闭或 24 小时内免弹都仍处于维护期，不消耗普通公告的展示次数。
+  if (!shellReady.value || maintenance.value || !themeValue('theme.notice_auto', true)) return;
+  if (!noticePost.value && !noticeAnnouncement.value) return;
+  try {
+    if (sessionStorage.getItem('zc_notice_shown')) return;
+    sessionStorage.setItem('zc_notice_shown', '1');
+    noticeShow.value = true;
+  } catch { /* Storage restrictions must not break the storefront. */ }
 }
 // 供页面内公告入口（首页滚动公告条等）复用同一弹窗
 provide('openNotice', openNotice);
@@ -486,7 +496,9 @@ function applyShellConfig(json: PublicConfig) {
         maintModalVisible.value = true;
       }
     }
-    if (!maintenance.value) maintModalVisible.value = false;
+    if (!maintenance.value || maintenanceStyle.value !== 'modal') maintModalVisible.value = false;
+    if ((!wasMaintenance && maintenance.value) || maintModalVisible.value) noticeShow.value = false;
+    if (wasMaintenance && !maintenance.value && !isInstall.value) void autoShowNotice();
     const stats = find('service.stats_script');
     if (stats) {
       let script = '';
@@ -532,14 +544,7 @@ onMounted(async () => {
   if (authState.loggedIn) {
     await mergeGuestCart();
   }
-  // 公告：每会话首次访问自动弹出（sessionStorage 标记）
-  await loadNotice();
-  try {
-    if (themeValue('theme.notice_auto', true) && (noticePost.value || noticeAnnouncement.value) && !sessionStorage.getItem('zc_notice_shown')) {
-      sessionStorage.setItem('zc_notice_shown', '1');
-      noticeShow.value = true;
-    }
-  } catch { /* Storage restrictions must not break the storefront. */ }
+  await autoShowNotice();
   // 首页公告轮播点击 → 打开弹窗
   window.addEventListener('zcard-open-notice', openNotice);
 });
