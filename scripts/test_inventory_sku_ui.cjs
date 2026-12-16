@@ -131,7 +131,7 @@ async function latest(page, suffix, action) {
       await expect(assignSelected).toBeEnabled();
       await check(2).click();
       await expect(assignSelected).toBeDisabled();
-      for (const id of [3, 4]) await expect(check(id)).toHaveAttribute('aria-disabled', 'true');
+      for (const id of [3, 4]) await expect(check(id)).toHaveClass(/n-checkbox--disabled/);
       for (const enable of [false, true]) {
         if (enable) { await check(1).click(); await check(2).click(); }
         const action = enable ? '批量启用' : '批量禁用';
