@@ -267,6 +267,8 @@ func init() {
 			Op: "zcard.api.admin.v1.AdminInventoryService/ExportCards", Method: "POST", Path: "/api/v1/admin/inventory/export"},
 		Perm{Code: "inventory:write", Desc: "禁用/启用卡（超管）", Domain: "inventory", AdminOnly: true,
 			Op: "zcard.api.admin.v1.AdminInventoryService/ToggleCard", Method: "PUT", Path: "/api/v1/admin/inventory/cards/{id}/toggle"},
+		Perm{Code: "inventory:write", Desc: "批量禁用/启用卡（超管）", Domain: "inventory", AdminOnly: true,
+			Op: "zcard.api.admin.v1.AdminInventoryService/BatchToggleCards", Method: "PUT", Path: "/api/v1/admin/inventory/cards/batch-toggle"},
 
 		// ── 订单（order，）───────────────────────
 		Perm{Code: "order:read", Desc: "查看订单", Domain: "order",

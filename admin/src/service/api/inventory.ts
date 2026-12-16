@@ -80,6 +80,9 @@ export function fetchCards(params: { product_id: number; sku_id?: number; status
 export function toggleCard(id: number, enable: boolean) {
   return request({ url: `/api/v1/admin/inventory/cards/${id}/toggle`, method: "put", data: { enable } });
 }
+export function batchToggleCards(productId: number, cardIds: number[], enable: boolean) {
+  return request({ url: "/api/v1/admin/inventory/cards/batch-toggle", method: "put", data: { product_id: productId, card_ids: cardIds, enable } });
+}
 export interface InventoryCardContent {
   id: number;
   content: string;

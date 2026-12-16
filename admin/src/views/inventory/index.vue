@@ -9,7 +9,7 @@ import { cardStatusText } from "@/utils/business-status";
 import { formatMoney } from "@/utils/money";
 import TablePager from "@/components/common/table-pager.vue";
 import {
-  assignCards, cancelImport, exportCards, fetchCards, fetchCategories,
+  assignCards, batchToggleCards, cancelImport, exportCards, fetchCards, fetchCategories,
   fetchImports, fetchInventoryTargets, fetchPremiumCards, fetchProducts,
   importConfirm, importPreview, previewAssignCards, previewCancelImport, toggleCard,
   viewCardContent, updateCardContent, type InventoryCardContent,
@@ -98,6 +98,7 @@ async function loadTargets() {
   } finally { if (seq === targetRequest) targetsLoading.value = false; }
 }
 async function loadCards() {
+  checkedKeys.value = [];
   const seq = ++cardRequest, id = selectedProduct.value;
   if (!id) { cards.value = []; cardTotal.value = 0; loading.value = false; return; }
   loading.value = true; cards.value = []; cardTotal.value = 0;
@@ -186,9 +187,29 @@ async function handleExport() {
     } else if (!error) window.$message?.warning("当前筛选没有可导出的卡密");
   } finally { exporting.value = false; }
 }
-async function handleToggle(row: any) {
-  const { error } = await toggleCard(row.id, row.status === "disabled");
-  if (!error) { window.$message?.success("卡密状态已更新"); await refreshInventory(); }
+const toggling = ref(false);
+function canToggle(row: any) {
+  return !row.lottery_draw_no && (row.status === "available" || row.status === "disabled");
+}
+const selectedCards = computed(() => cards.value.filter(row => checkedKeys.value.includes(row.id) && canToggle(row)));
+const toDisable = computed(() => selectedCards.value.filter(row => row.status === "available"));
+const toEnable = computed(() => selectedCards.value.filter(row => row.status === "disabled"));
+const canAssign = computed(() => !!checkedKeys.value.length && toDisable.value.length === checkedKeys.value.length
+  && toDisable.value.every(row => (row.sku_id ?? 0) === 0));
+
+async function handleToggle(row?: any, enable = false) {
+  const productId = selectedProduct.value;
+  if (!productId || toggling.value || loading.value || !checkAuth("inventory:write")) return;
+  const rows = row ? [row] : (enable ? toEnable.value : toDisable.value);
+  if (!rows.length || rows.some(item => !cards.value.includes(item) || !canToggle(item))) return;
+  toggling.value = true;
+  try {
+    const { error } = row
+      ? await toggleCard(row.id, row.status === "disabled")
+      : await batchToggleCards(productId, rows.map(item => item.id), enable);
+    if (!error) window.$message?.success(`已更新 ${rows.length} 张卡密`);
+    if (selectedProduct.value === productId) await refreshInventory();
+  } finally { toggling.value = false; }
 }
 
 // Full credentials live only in this dialog after an explicit confirmed read.
@@ -322,7 +343,7 @@ let assignRequest = 0, assignTargetRequest = 0;
 const assignOptions = computed(() => (assignTargets.value?.targets || []).filter(t => t.can_import && (t.sku_id || 0) > 0).map(t => ({ label: skuName(t), value: t.sku_id! })));
 async function openAssign(batch?: InventoryBatch) {
   const productId = batch?.product_id ?? selectedProduct.value;
-  if (!productId || !safeID(productId) || (!batch && !checkedKeys.value.length)) return;
+  if (!productId || !safeID(productId) || (!batch && !canAssign.value)) return;
   assignProductId.value = productId; assignBatchId.value = batch?.id ?? null;
   assignCardIds.value = batch ? [] : checkedKeys.value.filter(id => safeID(id)) as number[];
   assignSkuId.value = null; assignPreview.value = null; assignError.value = ""; assignTargets.value = null; showAssign.value = true;
@@ -388,7 +409,7 @@ async function handleCancel() {
 }
 
 const cardColumns = computed<DataTableColumns<any>>(() => [
-  ...(checkAuth("inventory:write") ? [{ type: "selection" as const, disabled: (r: any) => r.status !== "available" || (r.sku_id || 0) !== 0 || !!r.lottery_draw_no }] : []),
+  ...(checkAuth("inventory:write") ? [{ type: "selection" as const, disabled: (r: any) => toggling.value || !canToggle(r) }] : []),
   { title: "ID", key: "id", width: 75 }, { title: "规格", key: "sku_name", minWidth: 150, render: skuName },
   { title: "原批次", key: "import_id", width: 90, render: r => r.import_id || "-" },
   { title: "内容", key: "masked_content", minWidth: 120, render: r => r.masked_content || "****" },
@@ -400,7 +421,7 @@ const cardColumns = computed<DataTableColumns<any>>(() => [
       trigger: () => h(NButton, { size: "small", "aria-label": `查看卡密 ${r.id}` }, { default: () => checkAuth("card:edit_content") ? "查看 / 编辑" : "查看卡密" }),
       default: () => "将解密单张完整卡密并记录安全日志，确认查看？",
     }) : null,
-    checkAuth("inventory:write") && ["available", "disabled"].includes(r.status) ? h(NPopconfirm, { onPositiveClick: () => handleToggle(r) }, { trigger: () => h(NButton, { size: "small", quaternary: true }, { default: () => r.status === "available" ? "禁用" : "启用" }), default: () => "确认更改该卡状态？" }) : null,
+    checkAuth("inventory:write") && canToggle(r) ? h(NPopconfirm, { onPositiveClick: () => handleToggle(r) }, { trigger: () => h(NButton, { size: "small", quaternary: true, disabled: toggling.value }, { default: () => r.status === "available" ? "禁用" : "启用" }), default: () => "确认更改该卡状态？" }) : null,
   ] }) },
 ]);
 const batchColumns: DataTableColumns<InventoryBatch> = [
@@ -452,7 +473,18 @@ onBeforeUnmount(() => { clearCardContent(); if (previewTimer) clearTimeout(previ
         <NTabPane name="cards" tab="卡密列表">
           <NEmpty v-if="!selectedProduct" class="my-24px" description="先选择商品或输入商品 ID 查看卡密" />
           <template v-else>
-            <NButton v-if="checkAuth('inventory:write')" class="mb-12px" :disabled="!checkedKeys.length" @click="openAssign()">分配选中的默认池卡密</NButton>
+            <NSpace v-if="checkAuth('inventory:write')" class="mb-12px" align="center">
+              <NPopconfirm @positive-click="handleToggle(undefined, false)">
+                <template #trigger><NButton :disabled="toggling || !toDisable.length" type="warning" secondary>批量禁用（{{ toDisable.length }}）</NButton></template>
+                确认禁用选中的 {{ toDisable.length }} 张可用卡密？禁用后将不再参与发货。
+              </NPopconfirm>
+              <NPopconfirm @positive-click="handleToggle(undefined, true)">
+                <template #trigger><NButton :disabled="toggling || !toEnable.length" type="success" secondary>批量启用（{{ toEnable.length }}）</NButton></template>
+                确认将选中的 {{ toEnable.length }} 张已禁用卡密恢复为可用？
+              </NPopconfirm>
+              <NButton :disabled="toggling || !canAssign" @click="openAssign()">分配选中的默认池卡密</NButton>
+              <span v-if="checkedKeys.length && !canAssign" class="text-13px">仅可将默认池中的可用卡密分配到规格</span>
+            </NSpace>
             <NDataTable v-model:checked-row-keys="checkedKeys" :row-key="(r: any) => r.id" :columns="cardColumns" :data="cards" :loading="loading" :scroll-x="900" :max-height="540" />
             <TablePager v-model:page="cardPage" v-model:page-size="pageSize" :total="cardTotal" @change="loadCards" />
           </template>

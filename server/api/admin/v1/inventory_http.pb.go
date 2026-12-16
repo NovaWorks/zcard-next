@@ -20,6 +20,7 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationAdminInventoryServiceAssignCards = "/zcard.api.admin.v1.AdminInventoryService/AssignCards"
 const OperationAdminInventoryServiceAssignPreview = "/zcard.api.admin.v1.AdminInventoryService/AssignPreview"
+const OperationAdminInventoryServiceBatchToggleCards = "/zcard.api.admin.v1.AdminInventoryService/BatchToggleCards"
 const OperationAdminInventoryServiceCancelImport = "/zcard.api.admin.v1.AdminInventoryService/CancelImport"
 const OperationAdminInventoryServiceExportCards = "/zcard.api.admin.v1.AdminInventoryService/ExportCards"
 const OperationAdminInventoryServiceGetTargets = "/zcard.api.admin.v1.AdminInventoryService/GetTargets"
@@ -36,6 +37,8 @@ const OperationAdminInventoryServiceViewCardContent = "/zcard.api.admin.v1.Admin
 type AdminInventoryServiceHTTPServer interface {
 	AssignCards(context.Context, *AssignCardsRequest) (*AssignCardsReply, error)
 	AssignPreview(context.Context, *AssignPreviewRequest) (*AssignPreviewReply, error)
+	// BatchToggleCards BatchToggleCards 同一商品内批量启用或禁用，任一卡密状态不符时整批回滚。
+	BatchToggleCards(context.Context, *BatchToggleCardsRequest) (*emptypb.Empty, error)
 	// CancelImport CancelImport 撤销批次（删除本批 available 卡）。
 	CancelImport(context.Context, *CancelImportRequest) (*emptypb.Empty, error)
 	// ExportCards ExportCards 导出卡密（card:export 权限 + 审计 + 限流 + CsvSafe）。
@@ -73,6 +76,7 @@ func RegisterAdminInventoryServiceHTTPServer(s *http.Server, srv AdminInventoryS
 	r.Handle("GET", "/api/v1/admin/inventory/cards", _AdminInventoryService_ListCards0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/admin/inventory/export", _AdminInventoryService_ExportCards0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/admin/inventory/cards/{id}/toggle", _AdminInventoryService_ToggleCard0_HTTP_Handler(srv))
+	r.Handle("PUT", "/api/v1/admin/inventory/cards/batch-toggle", _AdminInventoryService_BatchToggleCards0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/admin/inventory/cards/{id}/content", _AdminInventoryService_ViewCardContent0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/admin/inventory/cards/{id}/content", _AdminInventoryService_UpdateCardContent0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/admin/inventory/cards/premium", _AdminInventoryService_ListPremiumCards0_HTTP_Handler(srv))
@@ -296,6 +300,25 @@ func _AdminInventoryService_ToggleCard0_HTTP_Handler(srv AdminInventoryServiceHT
 	}
 }
 
+func _AdminInventoryService_BatchToggleCards0_HTTP_Handler(srv AdminInventoryServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in BatchToggleCardsRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAdminInventoryServiceBatchToggleCards)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.BatchToggleCards(ctx, req.(*BatchToggleCardsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*emptypb.Empty)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _AdminInventoryService_ViewCardContent0_HTTP_Handler(srv AdminInventoryServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in ViewCardContentRequest
@@ -362,6 +385,8 @@ func _AdminInventoryService_ListPremiumCards0_HTTP_Handler(srv AdminInventorySer
 type AdminInventoryServiceHTTPClient interface {
 	AssignCards(ctx context.Context, req *AssignCardsRequest, opts ...http.CallOption) (rsp *AssignCardsReply, err error)
 	AssignPreview(ctx context.Context, req *AssignPreviewRequest, opts ...http.CallOption) (rsp *AssignPreviewReply, err error)
+	// BatchToggleCards BatchToggleCards 同一商品内批量启用或禁用，任一卡密状态不符时整批回滚。
+	BatchToggleCards(ctx context.Context, req *BatchToggleCardsRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	// CancelImport CancelImport 撤销批次（删除本批 available 卡）。
 	CancelImport(ctx context.Context, req *CancelImportRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	// ExportCards ExportCards 导出卡密（card:export 权限 + 审计 + 限流 + CsvSafe）。
@@ -422,6 +447,24 @@ func (c *AdminInventoryServiceHTTPClientImpl) AssignPreview(ctx context.Context,
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// BatchToggleCards BatchToggleCards 同一商品内批量启用或禁用，任一卡密状态不符时整批回滚。
+func (c *AdminInventoryServiceHTTPClientImpl) BatchToggleCards(ctx context.Context, in *BatchToggleCardsRequest, opts ...http.CallOption) (*emptypb.Empty, error) {
+	var out emptypb.Empty
+	pattern := "/api/v1/admin/inventory/cards/batch-toggle"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAdminInventoryServiceBatchToggleCards),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "PUT", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

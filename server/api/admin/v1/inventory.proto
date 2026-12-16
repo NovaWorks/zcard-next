@@ -62,6 +62,10 @@ service AdminInventoryService {
       body: "*"
     };
   }
+  // BatchToggleCards 同一商品内批量启用或禁用，任一卡密状态不符时整批回滚。
+  rpc BatchToggleCards(BatchToggleCardsRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = { put: "/api/v1/admin/inventory/cards/batch-toggle" body: "*" };
+  }
   // ViewCardContent 查看完整卡密（card:view_content 权限 + 安全审计）。
   rpc ViewCardContent(ViewCardContentRequest) returns (ViewCardContentReply) {
     option (google.api.http) = { get: "/api/v1/admin/inventory/cards/{id}/content" };
@@ -174,7 +178,14 @@ message ExportCardsReply {
 
 message ToggleCardRequest {
   uint64 id = 1 [(google.api.field_behavior) = REQUIRED];
-  bool enable = 2 [(google.api.field_behavior) = REQUIRED];
+  // 必须显式传值，false 表示禁用，由服务层检查是否漏传。
+  optional bool enable = 2;
+}
+
+message BatchToggleCardsRequest {
+  uint64 product_id = 1 [(google.api.field_behavior) = REQUIRED];
+  repeated uint64 card_ids = 2 [(google.api.field_behavior) = REQUIRED];
+  optional bool enable = 3;
 }
 
 message ViewCardContentRequest {

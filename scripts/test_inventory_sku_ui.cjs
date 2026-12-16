@@ -59,6 +59,9 @@ const server = http.createServer(async (req, res) => {
     } else if (p.endsWith('/inventory/cards')) {
       const wanted = state.cards.filter(c => c.product_id === Number(url.searchParams.get('product_id')) && (!url.searchParams.has('sku_id') || (c.sku_id || 0) === Number(url.searchParams.get('sku_id'))));
       data = { cards: wanted, total: wanted.length };
+    } else if (p.endsWith('/inventory/cards/batch-toggle')) {
+      for (const row of state.cards) if (body.card_ids.includes(row.id)) row.status = body.enable ? 'available' : 'disabled';
+      data = {};
     } else if (p.endsWith('/inventory/cards/premium')) data = { cards: [], total: 0 };
     else if (p.endsWith('/inventory/imports')) data = { batches: [batch()] };
     else if (p.endsWith('/inventory/preview')) {
@@ -122,6 +125,23 @@ async function latest(page, suffix, action) {
       await expect(modal).toBeHidden();
       const submitted = state.requests.find(r => r.p.endsWith('/inventory/import')).body;
       assert.equal(submitted.product_id, 10); assert.equal(submitted.sku_id, 102); assert.equal(submitted.expected_revision, 4); assert.equal(submitted.lines.length, 3);
+      const check = id => page.locator('tr').filter({ hasText: '****000' + id }).locator('.n-checkbox');
+      await check(1).click();
+      const assignSelected = page.getByRole('button', { name: '分配选中的默认池卡密' });
+      await expect(assignSelected).toBeEnabled();
+      await check(2).click();
+      await expect(assignSelected).toBeDisabled();
+      for (const id of [3, 4]) await expect(check(id)).toHaveAttribute('aria-disabled', 'true');
+      for (const enable of [false, true]) {
+        if (enable) { await check(1).click(); await check(2).click(); }
+        const action = enable ? '批量启用' : '批量禁用';
+        await page.getByRole('button', { name: action + '（2）' }).click();
+        await latest(page, '/inventory/cards/batch-toggle', () => page.locator('.n-popconfirm__action button').last().click());
+        const request = state.requests.filter(r => r.p.endsWith('/inventory/cards/batch-toggle')).at(-1);
+        assert.equal(request.method, 'PUT');
+        assert.deepEqual(request.body, { product_id: 10, card_ids: [1, 2], enable });
+        await expect(page.getByRole('button', { name: action + '（0）' })).toBeDisabled();
+      }
       await choose(page, '库存规格', '商品默认池');
       await expect.poll(() => state.requests.filter(r => r.p.endsWith('/inventory/cards')).at(-1)?.query.sku_id).toBe('0');
       await choose(page, '库存规格', '月卡');
@@ -164,6 +184,7 @@ async function latest(page, suffix, action) {
     await reader.addInitScript(() => { localStorage.setItem('token', JSON.stringify('fixture')); localStorage.setItem('refreshToken', JSON.stringify('fixture')); });
     await reader.goto(base + '/admin/inventory?product_id=10');
     await expect(reader.getByLabel('库存商品 ID', { exact: true })).toBeVisible(); await expect(reader.getByText('规格卡密商品 · 默认池', { exact: false })).toBeVisible();
+    await expect(reader.getByRole('button', { name: /批量启用|批量禁用/ })).toHaveCount(0);
     assert(!state.requests.some(r => r.p.endsWith('/admin/products')), 'inventory reader must not need catalog permission');
     await expect(reader.getByRole('button', { name: '导入卡密', exact: true })).toHaveCount(0); await reader.close();
     console.log('Inventory reader permissions: passed');

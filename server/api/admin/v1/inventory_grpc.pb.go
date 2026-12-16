@@ -31,6 +31,7 @@ const (
 	AdminInventoryService_ListCards_FullMethodName           = "/zcard.api.admin.v1.AdminInventoryService/ListCards"
 	AdminInventoryService_ExportCards_FullMethodName         = "/zcard.api.admin.v1.AdminInventoryService/ExportCards"
 	AdminInventoryService_ToggleCard_FullMethodName          = "/zcard.api.admin.v1.AdminInventoryService/ToggleCard"
+	AdminInventoryService_BatchToggleCards_FullMethodName    = "/zcard.api.admin.v1.AdminInventoryService/BatchToggleCards"
 	AdminInventoryService_ViewCardContent_FullMethodName     = "/zcard.api.admin.v1.AdminInventoryService/ViewCardContent"
 	AdminInventoryService_UpdateCardContent_FullMethodName   = "/zcard.api.admin.v1.AdminInventoryService/UpdateCardContent"
 	AdminInventoryService_ListPremiumCards_FullMethodName    = "/zcard.api.admin.v1.AdminInventoryService/ListPremiumCards"
@@ -60,6 +61,8 @@ type AdminInventoryServiceClient interface {
 	ExportCards(ctx context.Context, in *ExportCardsRequest, opts ...grpc.CallOption) (*ExportCardsReply, error)
 	// ToggleCard 禁用/启用单张卡。
 	ToggleCard(ctx context.Context, in *ToggleCardRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	// BatchToggleCards 同一商品内批量启用或禁用，任一卡密状态不符时整批回滚。
+	BatchToggleCards(ctx context.Context, in *BatchToggleCardsRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// ViewCardContent 查看完整卡密（card:view_content 权限 + 安全审计）。
 	ViewCardContent(ctx context.Context, in *ViewCardContentRequest, opts ...grpc.CallOption) (*ViewCardContentReply, error)
 	// UpdateCardContent 编辑未使用的单张卡密（独立敏感权限；版本冲突时不覆盖）。
@@ -186,6 +189,16 @@ func (c *adminInventoryServiceClient) ToggleCard(ctx context.Context, in *Toggle
 	return out, nil
 }
 
+func (c *adminInventoryServiceClient) BatchToggleCards(ctx context.Context, in *BatchToggleCardsRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, AdminInventoryService_BatchToggleCards_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *adminInventoryServiceClient) ViewCardContent(ctx context.Context, in *ViewCardContentRequest, opts ...grpc.CallOption) (*ViewCardContentReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ViewCardContentReply)
@@ -240,6 +253,8 @@ type AdminInventoryServiceServer interface {
 	ExportCards(context.Context, *ExportCardsRequest) (*ExportCardsReply, error)
 	// ToggleCard 禁用/启用单张卡。
 	ToggleCard(context.Context, *ToggleCardRequest) (*emptypb.Empty, error)
+	// BatchToggleCards 同一商品内批量启用或禁用，任一卡密状态不符时整批回滚。
+	BatchToggleCards(context.Context, *BatchToggleCardsRequest) (*emptypb.Empty, error)
 	// ViewCardContent 查看完整卡密（card:view_content 权限 + 安全审计）。
 	ViewCardContent(context.Context, *ViewCardContentRequest) (*ViewCardContentReply, error)
 	// UpdateCardContent 编辑未使用的单张卡密（独立敏感权限；版本冲突时不覆盖）。
@@ -288,6 +303,9 @@ func (UnimplementedAdminInventoryServiceServer) ExportCards(context.Context, *Ex
 }
 func (UnimplementedAdminInventoryServiceServer) ToggleCard(context.Context, *ToggleCardRequest) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method ToggleCard not implemented")
+}
+func (UnimplementedAdminInventoryServiceServer) BatchToggleCards(context.Context, *BatchToggleCardsRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method BatchToggleCards not implemented")
 }
 func (UnimplementedAdminInventoryServiceServer) ViewCardContent(context.Context, *ViewCardContentRequest) (*ViewCardContentReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method ViewCardContent not implemented")
@@ -517,6 +535,24 @@ func _AdminInventoryService_ToggleCard_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AdminInventoryService_BatchToggleCards_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchToggleCardsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminInventoryServiceServer).BatchToggleCards(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminInventoryService_BatchToggleCards_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminInventoryServiceServer).BatchToggleCards(ctx, req.(*BatchToggleCardsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AdminInventoryService_ViewCardContent_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ViewCardContentRequest)
 	if err := dec(in); err != nil {
@@ -621,6 +657,10 @@ var AdminInventoryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ToggleCard",
 			Handler:    _AdminInventoryService_ToggleCard_Handler,
+		},
+		{
+			MethodName: "BatchToggleCards",
+			Handler:    _AdminInventoryService_BatchToggleCards_Handler,
 		},
 		{
 			MethodName: "ViewCardContent",

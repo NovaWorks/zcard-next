@@ -188,29 +188,6 @@ func (s *AdminInventoryService) ExportCards(ctx context.Context, req *adminv1.Ex
 	return &adminv1.ExportCardsReply{Lines: lines}, nil
 }
 
-// ToggleCard 禁用/启用。
-func (s *AdminInventoryService) toggleCard(ctx context.Context, req *adminv1.ToggleCardRequest) (*emptypb.Empty, error) {
-	from, to := card.StatusAvailable, card.StatusDisabled
-	if req.GetEnable() {
-		from, to = card.StatusDisabled, card.StatusAvailable
-	}
-	c := data.Client(ctx, s.data)
-	n, err := c.Card.Update().Where(card.ID(req.Id), card.SubsiteID(tenancy.FromContext(ctx).SubsiteID), card.StatusEQ(from)).SetStatus(to).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if n == 0 {
-		ok, err := c.Card.Query().Where(card.ID(req.Id), card.SubsiteID(tenancy.FromContext(ctx).SubsiteID), card.StatusEQ(to)).Exist(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			return nil, errors.BadRequest("inventory.STATUS_INVALID", "仅可启用已禁用卡密或禁用可用卡密，已售出、已发奖和锁定卡密不能修改")
-		}
-	}
-	return &emptypb.Empty{}, nil
-}
-
 // ListPremiumCards 靓号列表（number_hash 命中 + 可用卡；card:premium 权限已在 middleware 校验）。
 func (s *AdminInventoryService) ListPremiumCards(ctx context.Context, req *adminv1.ListPremiumCardsRequest) (*adminv1.ListPremiumCardsReply, error) {
 	p, err := s.repo.inventoryProduct(ctx, req.GetProductId())
@@ -274,17 +251,69 @@ func maskContent(plain string) string {
 
 var _ = strings.TrimSpace
 
-func (s *AdminInventoryService) ToggleCard(ctx context.Context, req *adminv1.ToggleCardRequest) (out *emptypb.Empty, err error) {
-	err = data.Tx(ctx, s.data, func(ctx context.Context) error {
-		row, e := data.Client(ctx, s.data).Card.Get(ctx, req.Id)
-		if e != nil {
-			return e
+func (s *AdminInventoryService) ToggleCard(ctx context.Context, req *adminv1.ToggleCardRequest) (*emptypb.Empty, error) {
+	if req.Enable == nil {
+		return nil, errors.BadRequest("inventory.ENABLE_REQUIRED", "请指定启用或禁用")
+	}
+	row, err := data.Client(ctx, s.data).Card.Query().Where(card.ID(req.Id), card.SubsiteID(tenancy.FromContext(ctx).SubsiteID)).Select(card.FieldProductID).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, errors.NotFound("inventory.CARD_NOT_FOUND", "卡密不存在")
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.setCardStatus(ctx, row.ProductID, []uint64{req.Id}, req.GetEnable(), true)
+}
+
+func (s *AdminInventoryService) BatchToggleCards(ctx context.Context, req *adminv1.BatchToggleCardsRequest) (*emptypb.Empty, error) {
+	if req.Enable == nil || req.ProductId == 0 || len(req.CardIds) == 0 || len(req.CardIds) > 100 {
+		return nil, errors.BadRequest("inventory.INVALID_INPUT", "请指定商品、操作和 1 至 100 张卡密")
+	}
+	seen := make(map[uint64]bool, len(req.CardIds))
+	for _, id := range req.CardIds {
+		if id == 0 || seen[id] {
+			return nil, errors.BadRequest("inventory.INVALID_INPUT", "卡密 ID 无效或重复")
 		}
-		if _, e = data.GuardProductWrite(ctx, s.data, row.ProductID); e != nil {
-			return e
+		seen[id] = true
+	}
+	return s.setCardStatus(ctx, req.ProductId, req.CardIds, req.GetEnable(), false)
+}
+
+func (s *AdminInventoryService) setCardStatus(ctx context.Context, productID uint64, ids []uint64, enable, allowRetry bool) (*emptypb.Empty, error) {
+	from, to := card.StatusAvailable, card.StatusDisabled
+	if enable {
+		from, to = to, from
+	}
+	err := data.Tx(ctx, s.data, func(ctx context.Context) error {
+		p, err := data.GuardProductWrite(ctx, s.data, productID)
+		if err != nil {
+			return err
 		}
-		out, e = s.toggleCard(ctx, req)
-		return e
+		c := data.Client(ctx, s.data)
+		refs, err := lotteryCardReferences(ctx, c, ids)
+		if err != nil {
+			return err
+		}
+		if len(refs) != 0 {
+			return errors.BadRequest("inventory.STATUS_INVALID", "已发奖的卡密不能修改")
+		}
+		eligible := card.And(card.IDIn(ids...), card.ProductID(p.ID), card.SubsiteID(p.SubsiteID),
+			card.Or(card.OrderIDIsNil(), card.OrderID(0)), card.LockedAtIsNil(), card.UsedAtIsNil())
+		n, err := c.Card.Update().Where(eligible, card.StatusEQ(from)).SetStatus(to).Save(ctx)
+		if err != nil || n == len(ids) {
+			return err
+		}
+		// 单张接口允许重复请求。批量操作有任意一张状态变化时回滚全部更新。
+		if allowRetry {
+			ok, err := c.Card.Query().Where(eligible, card.StatusEQ(to)).Exist(ctx)
+			if err != nil || ok {
+				return err
+			}
+		}
+		return errors.BadRequest("inventory.STATUS_INVALID", "卡密归属或状态已变化，本次未修改，请刷新后重试")
 	})
-	return
+	if err != nil {
+		return nil, err
+	}
+	return &emptypb.Empty{}, nil
 }

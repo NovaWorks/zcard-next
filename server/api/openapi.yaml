@@ -1987,6 +1987,22 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/zcard.api.admin.v1.ListCardsReply'
+    /api/v1/admin/inventory/cards/batch-toggle:
+        put:
+            tags:
+                - AdminInventoryService
+            description: BatchToggleCards 同一商品内批量启用或禁用，任一卡密状态不符时整批回滚。
+            operationId: AdminInventoryService_BatchToggleCards
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/zcard.api.admin.v1.BatchToggleCardsRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content: {}
     /api/v1/admin/inventory/cards/premium:
         get:
             tags:
@@ -9011,6 +9027,20 @@ components:
                     type: boolean
                 protectionChanged:
                     type: boolean
+        zcard.api.admin.v1.BatchToggleCardsRequest:
+            required:
+                - productId
+                - cardIds
+            type: object
+            properties:
+                productId:
+                    type: string
+                cardIds:
+                    type: array
+                    items:
+                        type: string
+                enable:
+                    type: boolean
         zcard.api.admin.v1.BatchUpdateProductCategoryReply:
             type: object
             properties:
@@ -13914,13 +13944,13 @@ components:
         zcard.api.admin.v1.ToggleCardRequest:
             required:
                 - id
-                - enable
             type: object
             properties:
                 id:
                     type: string
                 enable:
                     type: boolean
+                    description: 必须显式传值，false 表示禁用，由服务层检查是否漏传。
         zcard.api.admin.v1.ToggleSupplierAccountRequest:
             required:
                 - id

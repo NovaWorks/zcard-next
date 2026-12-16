@@ -18,6 +18,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/platform/db"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/tenancy"
 	kratoshttp "github.com/go-kratos/kratos/v3/transport/http"
+	"google.golang.org/protobuf/proto"
 	_ "modernc.org/sqlite"
 	"net/http/httptest"
 	"strings"
@@ -99,7 +100,7 @@ func TestCardDrawAtomicRetryAndInventoryGuards(t *testing.T) {
 		t.Fatal("lottery changed order or finances")
 	}
 	inv := inventory.NewAdminInventoryService(inventory.NewCardRepoImpl(r.Data, r.Cipher), r.Data)
-	if _, e = inv.ToggleCard(ctx, &adminv1.ToggleCardRequest{Id: *d.CardID, Enable: true}); e == nil {
+	if _, e = inv.ToggleCard(ctx, &adminv1.ToggleCardRequest{Id: *d.CardID, Enable: proto.Bool(true)}); e == nil {
 		t.Fatal("awarded card revived")
 	}
 	if _, e = inventory.NewCardRepoImpl(r.Data, r.Cipher).ReleaseExpired(ctx, 0); e != nil {
