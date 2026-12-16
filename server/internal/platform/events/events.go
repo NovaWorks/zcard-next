@@ -29,6 +29,7 @@ const (
 	TicketUrgent         = "ticket.urgent"
 	UserRegistered       = "user.registered"
 	RechargeSucceeded    = "recharge.succeeded"
+	RechargeReview       = "recharge.review"
 	SyncCompleted        = "sync.completed"
 	SupplyRateLimited    = "supply.rate_limited"
 	ProcurementFulfilled = "procurement.fulfilled"
@@ -66,7 +67,7 @@ func All() []string {
 		AdminMFAChanged, OrderCreated, OrderPaid, OrderDelivered, OrderCompleted, OrderCanceled, OrderRefunded,
 		PaymentSucceeded, PaymentFailed, RefundRequested, RefundSucceeded,
 		WithdrawalReviewed, TicketCreated, TicketReplied, TicketUrgent,
-		UserRegistered, RechargeSucceeded, SyncCompleted, SupplyRateLimited,
+		UserRegistered, RechargeSucceeded, RechargeReview, SyncCompleted, SupplyRateLimited,
 		ProcurementFulfilled, ProcurementFailed,
 	}
 }

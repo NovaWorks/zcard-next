@@ -329,7 +329,7 @@ func (s *AdminNotifyService) TestTelegram(ctx context.Context, req *adminv1.Test
 		return nil, errors.BadRequest("notify.NOT_CONFIGURED", "Telegram 配置读取失败")
 	}
 	if !telegramEnabled(cfg, "telegram.test") || len(telegramTargets(cfg)) == 0 {
-		return nil, errors.BadRequest("notify.NOT_CONFIGURED", "请先保存并启用 Telegram 通道、订单或低库存通知、Token 和接收位置")
+		return nil, errors.BadRequest("notify.NOT_CONFIGURED", "请先启用 Telegram 通道和至少一项通知，保存 Token 和接收位置")
 	}
 	targets := telegramTargets(cfg)
 	if req.GetChatId() != "" || req.GetTopicId() != 0 {

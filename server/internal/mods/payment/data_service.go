@@ -346,6 +346,7 @@ func (s *AdminPaymentService) adminPayment(ctx context.Context, p *ent.Payment) 
 func canCloseUnpaid(p *ent.Payment, now time.Time) bool {
 	return p.DriverSnapshot == "upay" && p.GatewayOrderRef != "" &&
 		p.Status == payment.StatusPending && p.ReviewReason != "" &&
+		!strings.HasPrefix(p.ReviewReason, data.RechargeReviewPrefix) &&
 		p.PaidAt.IsZero() && p.ChargedAmount == 0 &&
 		!p.ExpiresAt.IsZero() && !p.ExpiresAt.After(now)
 }

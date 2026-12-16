@@ -5,40 +5,26 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
-	"strings"
 	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
-	"github.com/NovaWorks/zcard-next/server/internal/data/ent/payment"
-	"github.com/NovaWorks/zcard-next/server/internal/data/ent/rechargeorder"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/events"
-	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 )
 
+// Both accounts share the same outbox event. Keep a distinct delivery type
+// so the sender can recheck the correct subscription on every retry.
+const telegramSupplyRecharge = "recharge.supply_succeeded"
+
 func (d *Dispatcher) RegisterTelegramMembers(bus *data.Dispatcher) {
-	for _, typ := range []string{events.UserRegistered, events.RechargeSucceeded} {
+	for _, typ := range []string{events.UserRegistered, events.RechargeSucceeded, events.RechargeReview} {
 		bus.Register(data.HandlerReg{Consumer: "notify.telegram_members", Type: typ, Fn: d.EnqueueTelegramMember, Transactional: true})
 	}
 }
 
-// EnqueueTelegramMember only writes delivery jobs. The existing sender handles
-// network requests, retries, current switches and per-topic delivery keys.
+// Reconcile committed credits independently of Telegram configuration.
 func (d *Dispatcher) EnqueueTelegramMember(ctx context.Context, env events.Envelope) error {
-	c := d.telegram()
-	if c == nil || env.SubsiteID != 0 {
-		return nil
-	}
-	label := map[string]string{events.UserRegistered: "新会员注册", events.RechargeSucceeded: "会员充值到账"}[env.Type]
-	if label == "" {
-		return nil
-	}
-	cfg, err := c.tgConfig(ctx)
-	if err != nil {
-		return err
-	}
-	targets := telegramTargets(cfg)
-	if !telegramEnabled(cfg, env.Type) || len(targets) == 0 {
+	if env.SubsiteID != 0 || (env.EventID == 0 && len(env.Payload) == 0) {
 		return nil
 	}
 	var payload struct {
@@ -46,6 +32,7 @@ func (d *Dispatcher) EnqueueTelegramMember(ctx context.Context, env events.Envel
 		RechargeID uint64 `json:"recharge_id"`
 		PaymentID  uint64 `json:"payment_id"`
 		SubsiteID  uint64 `json:"subsite_id"`
+		Category   string `json:"category"`
 	}
 	if err := json.Unmarshal(env.Payload, &payload); err != nil {
 		return err
@@ -53,8 +40,8 @@ func (d *Dispatcher) EnqueueTelegramMember(ctx context.Context, env events.Envel
 	if payload.SubsiteID != 0 {
 		return nil
 	}
-	if env.EventID == 0 || payload.UserID == 0 {
-		return fmt.Errorf("会员通知缺少事件或会员标识")
+	if env.EventID == 0 {
+		return fmt.Errorf("会员通知缺少事件标识")
 	}
 	client := data.Client(ctx, d.repo.data)
 	event, err := client.OutboxEvent.Get(ctx, env.EventID)
@@ -64,67 +51,63 @@ func (d *Dispatcher) EnqueueTelegramMember(ctx context.Context, env events.Envel
 	if event.Type != env.Type {
 		return fmt.Errorf("会员通知事件类型不一致")
 	}
-	u, err := client.User.Get(ctx, payload.UserID)
-	if ent.IsNotFound(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	lines := []string{
-		fmt.Sprintf("会员 ID：%d", u.ID),
-		"用户名：" + html.EscapeString(u.Username),
-		"事件时间：" + event.CreatedAt.Format(time.RFC3339),
-	}
-	bizType, bizID := "user", u.ID
-	if env.Type == events.RechargeSucceeded {
-		ro, err := client.RechargeOrder.Get(ctx, payload.RechargeID)
+	typ, label, body, bizType, bizID := env.Type, "", "", "user", payload.UserID
+	switch env.Type {
+	case events.UserRegistered:
+		if payload.UserID == 0 {
+			return fmt.Errorf("会员通知缺少会员标识")
+		}
+		u, err := client.User.Get(ctx, payload.UserID)
 		if ent.IsNotFound(err) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if ro.Target != rechargeorder.TargetBalance || ro.Status != rechargeorder.StatusSuccess {
-			return nil
+		label = "新会员注册"
+		body = fmt.Sprintf("会员 ID：%d\n用户名：%s\n事件时间：%s", u.ID, html.EscapeString(u.Username), event.CreatedAt.Format(time.RFC3339))
+	case events.RechargeSucceeded:
+		if payload.UserID == 0 || payload.RechargeID == 0 || payload.PaymentID == 0 {
+			return fmt.Errorf("充值通知缺少关联标识")
 		}
-		if ro.UserID != u.ID || ro.PaymentID == 0 || ro.PaymentID != payload.PaymentID {
-			return fmt.Errorf("充值通知事件与充值单不一致")
+		n, err := d.repo.rechargeCredit(ctx, payload.RechargeID, payload.UserID, payload.PaymentID)
+		if err != nil || n == nil {
+			return err
 		}
-		p, err := client.Payment.Get(ctx, ro.PaymentID)
+		typ, label, body, bizType, bizID = n.typ, n.label, n.body, "recharge", payload.RechargeID
+	case events.RechargeReview:
+		p, err := client.Payment.Get(ctx, payload.PaymentID)
 		if err != nil {
 			return err
 		}
-		if p.SubsiteID != 0 || p.Status != payment.StatusSuccess {
+		if p.SubsiteID != 0 || p.ReviewReason == "" || p.RechargeOrderID == 0 || p.RechargeOrderID != payload.RechargeID || p.OrderID != 0 {
 			return nil
 		}
-		if p.RechargeOrderID != ro.ID {
-			return fmt.Errorf("充值通知事件与支付单不一致")
+		reason := map[string]string{
+			data.ReviewReceipt:   "回执金额、币种或单位异常",
+			data.ReviewDuplicate: "同一充值单存在其他付款或已关闭",
+			data.ReviewHold:      "付款已确认，入账暂缓",
+			data.ReviewLedger:    "入账流水或支付快照异常",
+		}[payload.Category]
+		if reason == "" {
+			return fmt.Errorf("充值复核类别无效")
 		}
-		// Amounts are base-currency cents, not gateway charged units. Old
-		// payments without a base-currency snapshot used CNY.
-		var snapshot struct {
-			BaseCurrency string `json:"base_currency"`
-		}
-		if len(p.PricingSnapshot) > 0 {
-			if err := json.Unmarshal(p.PricingSnapshot, &snapshot); err != nil {
-				return err
-			}
-		}
-		if snapshot.BaseCurrency == "" {
-			snapshot.BaseCurrency = data.DefaultBaseCurrency
-		}
-		if !money.ValidCents(ro.Amount) || !money.ValidCents(ro.GiftAmount) {
-			return fmt.Errorf("充值通知金额无效")
-		}
-		currency := html.EscapeString(snapshot.BaseCurrency)
-		lines = append(lines,
-			fmt.Sprintf("充值单：#%d", ro.ID),
-			"充值本金："+money.Cents(ro.Amount).Format(2)+" "+currency,
-			"赠送金额："+money.Cents(ro.GiftAmount).Format(2)+" "+currency,
-			"余额到账："+money.Cents(ro.Amount+ro.GiftAmount).Format(2)+" "+currency,
-		)
-		bizType, bizID = "recharge", ro.ID
+		label, bizType, bizID = "充值异常待复核", "recharge_review", p.ID
+		body = fmt.Sprintf("充值单：#%d\n支付单：#%d\n%s\n请登录后台核对支付流水和账本。", p.RechargeOrderID, p.ID, reason)
+	default:
+		return nil
+	}
+	c := d.telegram()
+	if c == nil {
+		return nil
+	}
+	cfg, err := c.tgConfig(ctx)
+	if err != nil {
+		return err
+	}
+	targets := telegramTargets(cfg)
+	if !telegramEnabled(cfg, typ) || len(targets) == 0 {
+		return nil
 	}
 	raw, err := c.settings.GetJSON(ctx, "site", "name")
 	if err != nil {
@@ -139,6 +122,6 @@ func (d *Dispatcher) EnqueueTelegramMember(ctx context.Context, env events.Envel
 	if len([]rune(name)) > 30 {
 		name = string([]rune(name)[:30])
 	}
-	return d.repo.enqueueTelegram(ctx, env.EventID, env.Type, bizID,
-		html.EscapeString(name+" · "+label), strings.Join(lines, "\n"), targets, bizType)
+	return d.repo.enqueueTelegram(ctx, env.EventID, typ, bizID,
+		html.EscapeString(name+" · "+label), body, targets, bizType)
 }

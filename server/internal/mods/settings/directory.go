@@ -363,7 +363,9 @@ var groups = map[string]*GroupDef{
 		Labels: map[string]string{
 			"telegram_enabled": "Telegram 通知通道", "telegram_order_enabled": "Telegram 主站订单通知", "telegram_low_stock_enabled": "Telegram 低库存通知",
 			"telegram_register_enabled": "Telegram 新会员注册通知", "telegram_recharge_enabled": "Telegram 会员充值到账通知",
-			"telegram_ticket_enabled": "Telegram 主站工单通知", "telegram_ticket_events": "Telegram 工单通知事件",
+			"telegram_supply_recharge_enabled": "Telegram 供货账户充值到账通知",
+			"telegram_recharge_review_enabled": "Telegram 充值异常复核通知",
+			"telegram_ticket_enabled":          "Telegram 主站工单通知", "telegram_ticket_events": "Telegram 工单通知事件",
 			"telegram_bot_token": "Telegram Bot Token", "telegram_chat_ids": "Telegram 接收 Chat ID",
 			"telegram_events": "Telegram 订单通知事件", "telegram_targets": "Telegram 接收位置",
 			"smtp_security": "SMTP 连接方式", "smtp_auth": "SMTP 认证方式", "smtp_tls_verify": "校验 SMTP 服务器证书",
@@ -386,7 +388,9 @@ var groups = map[string]*GroupDef{
 		},
 		Defaults: map[string]any{
 			"telegram_register_enabled": false, "telegram_recharge_enabled": false,
-			"telegram_enabled": false, "telegram_order_enabled": false, "telegram_low_stock_enabled": false, "telegram_ticket_enabled": false,
+			"telegram_supply_recharge_enabled": false,
+			"telegram_recharge_review_enabled": false,
+			"telegram_enabled":                 false, "telegram_order_enabled": false, "telegram_low_stock_enabled": false, "telegram_ticket_enabled": false,
 			"telegram_ticket_events": []string{"ticket.created", "ticket.replied", "ticket.urgent"},
 			"telegram_targets":       nil, "telegram_bot_token": "", "telegram_chat_ids": "", "telegram_events": []string{"order.paid"},
 			"smtp_security":   "auto",

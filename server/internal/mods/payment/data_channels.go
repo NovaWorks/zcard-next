@@ -8,8 +8,8 @@ package payment
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/NovaWorks/zcard-next/server/internal/data/ent/predicate"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,6 +21,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/payment"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/paymentchannel"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/predicate"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/rechargeorder"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/refundorder"
 	orderport "github.com/NovaWorks/zcard-next/server/internal/mods/order/port"
@@ -792,7 +793,11 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 	if !fact.Success {
 		return fmt.Errorf("payment.NOT_SUCCESSFUL")
 	}
-	return data.Tx(ctx, r.data, func(txCtx context.Context) error {
+	// A refused receipt must remain refused. Persist its review only after
+	// rollback, independently of the rejected settlement transaction.
+	var rejected *ent.Payment
+	var category, detail string
+	err := data.Tx(ctx, r.data, func(txCtx context.Context) error {
 		client := data.Client(txCtx, r.data)
 
 		// 1) 行锁支付单
@@ -804,6 +809,11 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			return err
 		}
 
+		flagReceipt := func() {
+			if p.RechargeOrderID != 0 && p.Status != payment.StatusSuccess && p.Channel == fact.Channel {
+				rejected, category, detail = p, data.ReviewReceipt, receiptReviewDetail(p, fact)
+			}
+		}
 		var rechargeBase string
 		if p.RechargeOrderID > 0 && p.Status != payment.StatusSuccess {
 			// A recharge callback must serialize with the CNY/USD cutover. A locking
@@ -824,6 +834,7 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 				return fmt.Errorf("payment.GATEWAY_ORDER_MISMATCH")
 			}
 			if fact.Channel != p.Channel || !nativeReceiptMatches(p, fact) {
+				flagReceipt()
 				return fmt.Errorf("payment.AMOUNT_MISMATCH")
 			}
 		}
@@ -853,9 +864,11 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 				}
 			}
 			if fact.Amount != p.ChargedUnits {
+				flagReceipt()
 				return fmt.Errorf("payment.AMOUNT_MISMATCH: want units %d got %d", p.ChargedUnits, fact.Amount)
 			}
 			if !strings.EqualFold(fact.Currency, p.ChargedCurrency) {
+				flagReceipt()
 				return fmt.Errorf("payment.CURRENCY_MISMATCH: want %s got %s", p.ChargedCurrency, fact.Currency)
 			}
 			var trustworthy bool
@@ -871,6 +884,7 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			}
 		} else {
 			if fact.Amount != p.Amount {
+				flagReceipt()
 				return fmt.Errorf("payment.AMOUNT_MISMATCH: want %d got %d", p.Amount, fact.Amount)
 			}
 			base, err := r.paymentBaseCurrency(txCtx, p)
@@ -878,6 +892,7 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 				return err
 			}
 			if !strings.EqualFold(fact.Currency, base) {
+				flagReceipt()
 				return fmt.Errorf("payment.CURRENCY_MISMATCH")
 			}
 		}
@@ -928,7 +943,7 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			return fmt.Errorf("payment.CONCURRENT_UPDATE")
 		}
 		if reviewReason != "" {
-			return nil
+			return data.RecordRechargeReview(txCtx, r.data, p, data.ReviewHold)
 		}
 		if p.OrderID > 0 {
 			o, err := client.Order.Get(txCtx, p.OrderID)
@@ -952,7 +967,14 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			}
 		}
 		if p.RechargeOrderID > 0 {
-			return r.settleRecharge(txCtx, p, rechargeBase)
+			err := r.settleRecharge(txCtx, p, rechargeBase)
+			switch err {
+			case errRechargeProcessed:
+				rejected, category, detail = p, data.ReviewDuplicate, "充值单已处理，请核对本次付款与原入账流水"
+			case errRechargeCurrency:
+				rejected, category, detail = p, data.ReviewReceipt, "充值单与当前基础货币不一致，请核对原币实收"
+			}
+			return err
 		}
 		if p.OrderID > 0 {
 			// 钱包直付等内部路径 fact 不带单号——按支付单回填（MarkPaid 判据）
@@ -962,6 +984,38 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 		}
 		return r.settleOrder(txCtx, p, fact)
 	})
+
+	if err != nil && rejected != nil {
+		if e := data.FlagRechargeReview(ctx, r.data, rejected, category, detail); e != nil {
+			return fmt.Errorf("%w (充值复核记录写入失败: %v)", err, e)
+		}
+	}
+	return err
+}
+
+// Only compare amounts expressed in the same known gateway unit. Do not
+// compare a fee-inclusive receipt to the wallet credit or to a bonus.
+func receiptReviewDetail(p *ent.Payment, f CallbackFact) string {
+	want, currency, precision := p.Amount, pricingOf(p).BaseCurrency, int32(2)
+	if currency == "" {
+		currency = data.DefaultBaseCurrency
+	}
+	if p.ChargedUnits > 0 {
+		want, currency, precision = p.ChargedUnits, p.ChargedCurrency, p.ChargedPrecision
+		if precision < 0 || precision > 3 {
+			return "历史支付单位待核对，请核对渠道原始金额与币种"
+		}
+	}
+	if len(currency) != 3 || !strings.EqualFold(f.Currency, currency) || f.Amount < 0 || want <= 0 {
+		return "充值回执币种或金额异常，请核对渠道实收"
+	}
+	for _, ch := range currency {
+		if ch < 'A' || ch > 'Z' {
+			return "充值回执币种异常，请核对渠道实收"
+		}
+	}
+	format := func(v int64) string { return decimal.New(v, -precision).StringFixed(precision) }
+	return fmt.Sprintf("充值回执待核对（%s）应收 %s，渠道回报 %s，差额 %s", currency, format(want), format(f.Amount), format(f.Amount-want))
 }
 
 // settleOrder 订单型推进：余额渠道扣款 → OrderLifecycle.MarkPaid（同事务）。
@@ -1001,9 +1055,20 @@ func (r *PaymentRepoImpl) settleOrder(ctx context.Context, p *ent.Payment, fact 
 	})
 }
 
+var (
+	errRechargeProcessed = errors.New("payment.RECHARGE_NOT_PENDING")
+	errRechargeCurrency  = errors.New("payment.CURRENCY_MISMATCH: 充值单币种与基础货币不一致，需要迁移")
+)
+
 // settleRecharge 充值型推进：充值单 success → 余额入账（幂等键 recharge:<paymentID>）
 // → outbox recharge.succeeded。金额与赠送全部取服务端落库值（铁律 16）。
 func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, base string) error {
+	hold := func(category, reason string) error {
+		if err := data.Client(ctx, r.data).Payment.UpdateOneID(p.ID).SetReviewReason(reason).Exec(ctx); err != nil {
+			return err
+		}
+		return data.RecordRechargeReview(ctx, r.data, p, category)
+	}
 	paymentCurrency, err := r.paymentBaseCurrency(ctx, p)
 	if err != nil {
 		return err
@@ -1024,9 +1089,9 @@ func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, ba
 	}
 	if paymentCurrency != base || (ro.BaseCurrency != "" && ro.BaseCurrency != paymentCurrency && (ro.BaseCurrency == "USD" || paymentCurrency == "USD")) {
 		if !money.SupplySettlementCurrency(paymentCurrency) || !money.SupplySettlementCurrency(base) {
-			return fmt.Errorf("payment.CURRENCY_MISMATCH: 充值单币种与基础货币不一致，需要迁移")
+			return errRechargeCurrency
 		}
-		if err := client.Payment.UpdateOneID(p.ID).SetReviewReason(port.RechargeCurrencyHoldReason).Exec(ctx); err != nil {
+		if err := hold(data.ReviewHold, port.RechargeCurrencyHoldReason); err != nil {
 			return err
 		}
 		// Link an authenticated late receipt for reconciliation without scheduling
@@ -1046,10 +1111,9 @@ func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, ba
 	}
 	reviewOrReject := func() error {
 		if isNativeCryptoDriver(p.DriverSnapshot) {
-			_, err := client.Payment.UpdateOneID(p.ID).SetReviewReason("充值单已处理，本次到账待核对，请处理退款").Save(ctx)
-			return err
+			return hold(data.ReviewDuplicate, "充值单已处理，本次到账待核对，请处理退款")
 		}
-		return fmt.Errorf("payment.RECHARGE_NOT_PENDING")
+		return errRechargeProcessed
 	}
 	if ro.Status != rechargeorder.StatusPending {
 		return reviewOrReject()

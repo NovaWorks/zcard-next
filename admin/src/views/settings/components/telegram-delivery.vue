@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
   <section class="mt-24px telegram-delivery" aria-label="TG 测试与发送记录">
     <h3 class="font-600">测试与发送记录</h3>
     <NAlert class="mt-12px" type="info" :show-icon="false"
-      >只测试已保存的接收位置；消息不包含卡密或查询密码。网络结果不明确时重试可能重复，请先检查目标话题。</NAlert
+      >只测试已保存的接收位置。测试消息不包含卡密或查询密码。重试可能重复发送，请先检查目标频道或话题。</NAlert
     >
     <NSpace class="mt-12px">
       <template v-if="checkAuth('notify:write')">
@@ -150,7 +150,7 @@ onBeforeUnmount(() => {
     </NSpace>
     <p v-if="unsaved" class="mt-8px">请先保存 TG 配置，再测试或重试。</p>
     <p v-else-if="!enabled" class="mt-8px">
-      请先配置 Token 并开启通道及订单、工单或低库存通知。
+      请先保存 Token 和接收位置，开启 Telegram 通道和至少一项通知。
     </p>
     <p v-if="testNotice" class="mt-12px" role="status">{{ testNotice }}</p>
     <NAlert v-if="loadFailed" class="mt-12px" type="error"

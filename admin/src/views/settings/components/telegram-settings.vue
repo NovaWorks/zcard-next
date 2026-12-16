@@ -32,6 +32,8 @@ const enabled = ref(false);
 const orderEnabled = ref(false);
 const registerEnabled = ref(false);
 const rechargeEnabled = ref(false);
+const supplyRechargeEnabled = ref(false);
+const rechargeReviewEnabled = ref(false);
 const lowStockEnabled = ref(false);
 const ticketEnabled = ref(false);
 const ticketEvents = ref<string[]>(["ticket.created", "ticket.replied", "ticket.urgent"]);
@@ -58,6 +60,8 @@ const state = () =>
     orderEnabled: orderEnabled.value,
     registerEnabled: registerEnabled.value,
     rechargeEnabled: rechargeEnabled.value,
+    supplyRechargeEnabled: supplyRechargeEnabled.value,
+    rechargeReviewEnabled: rechargeReviewEnabled.value,
     lowStockEnabled: lowStockEnabled.value,
     ticketEnabled: ticketEnabled.value,
     ticketEvents: ticketEvents.value,
@@ -110,8 +114,8 @@ const tokenError = computed(() =>
     : "",
 );
 const validation = computed(() => {
-  if (enabled.value && (registerEnabled.value || rechargeEnabled.value) && (!targets.value.length || (!savedToken.value && !token.value)))
-    return "启用会员注册或充值通知需要 Token 和至少一个接收位置";
+  if (enabled.value && (registerEnabled.value || rechargeEnabled.value || supplyRechargeEnabled.value || rechargeReviewEnabled.value) && (!targets.value.length || (!savedToken.value && !token.value)))
+    return "启用注册、充值或复核通知需要 Token 和至少一个接收位置";
   if (enabled.value && lowStockEnabled.value && (!targets.value.length || (!savedToken.value && !token.value)))
     return "启用低库存通知需要 Token 和至少一个接收位置";
   if (enabled.value && ticketEnabled.value && (!targets.value.length || (!savedToken.value && !token.value) || !ticketEvents.value.length))
@@ -148,6 +152,8 @@ async function load() {
     orderEnabled.value = values.telegram_order_enabled === true;
     registerEnabled.value = values.telegram_register_enabled === true;
     rechargeEnabled.value = values.telegram_recharge_enabled === true;
+    supplyRechargeEnabled.value = values.telegram_supply_recharge_enabled === true;
+    rechargeReviewEnabled.value = values.telegram_recharge_review_enabled === true;
     lowStockEnabled.value = values.telegram_low_stock_enabled === true;
     ticketEnabled.value = values.telegram_ticket_enabled === true;
     ticketEvents.value = values.telegram_ticket_events || ["ticket.created", "ticket.replied", "ticket.urgent"];
@@ -190,6 +196,8 @@ async function save() {
       telegram_order_enabled: orderEnabled.value,
       telegram_register_enabled: registerEnabled.value,
       telegram_recharge_enabled: rechargeEnabled.value,
+      telegram_supply_recharge_enabled: supplyRechargeEnabled.value,
+      telegram_recharge_review_enabled: rechargeReviewEnabled.value,
       telegram_low_stock_enabled: lowStockEnabled.value,
       telegram_ticket_enabled: ticketEnabled.value,
       telegram_ticket_events: ticketEvents.value,
@@ -228,7 +236,7 @@ onMounted(load);
     </NAlert>
     <template v-else>
       <p class="mb-16px">
-        向商家个人、管理群或指定话题发送主站订单、工单、低库存、会员注册与充值到账提醒，分别开启后生效。
+        可将主站通知发送到个人、管理群、话题或频道。充值到账提醒需单独开启，主站订单通知不包含充值。
       </p>
       <NForm
         label-placement="top"
@@ -253,6 +261,12 @@ onMounted(load);
           <NFormItem label="会员充值到账通知">
             <NSwitch v-model:value="rechargeEnabled" aria-label="会员充值到账通知" />
           </NFormItem>
+          <NFormItem label="供货账户充值到账通知">
+            <NSwitch v-model:value="supplyRechargeEnabled" aria-label="供货账户充值到账通知" />
+          </NFormItem>
+          <NFormItem label="充值异常复核通知">
+            <NSwitch v-model:value="rechargeReviewEnabled" aria-label="充值异常复核通知" />
+          </NFormItem>
           <NFormItem label="主站工单通知">
             <NSwitch v-model:value="ticketEnabled" aria-label="主站工单通知" />
           </NFormItem>
@@ -260,8 +274,8 @@ onMounted(load);
             <NSwitch v-model:value="lowStockEnabled" aria-label="主站低库存通知" />
           </NFormItem>
         </div>
-        <NAlert v-if="registerEnabled || rechargeEnabled" type="info" :show-icon="false" class="mb-16px">
-          仅提醒主站注册成功与会员余额充值到账，未付款、失败及供货账户充值不推送。使用下方相同的 Bot 和接收位置；通知不包含密码、验证码或联系方式。
+        <NAlert v-if="rechargeEnabled || supplyRechargeEnabled || rechargeReviewEnabled" type="info" :show-icon="false" class="mb-16px">
+          主站付款确认且入账流水核对一致后才推送到账消息。异常提醒请在支付流水中选择「只看到账待核对」复核。关闭通知不影响复核记录。请仅使用受信任的接收位置。
         </NAlert>
         <NAlert v-if="lowStockEnabled" type="info" :show-icon="false" class="mb-16px">
           请在「系统设置 → 货源」开启库存预警并设置“库存低于此数量时提醒”。首次跌破阈值合并通知，持续低库存不重复发送，降至零可追加一次。恢复后再次跌破受 30 分钟冷却限制；查询失败不会当作缺货。
@@ -304,8 +318,7 @@ onMounted(load);
         ></NFormItem>
         <div class="mb-12px font-600">接收位置（最多 20 个）</div>
         <p class="mb-12px">
-          Topic ID
-          只在发往指定话题时填写；留空按普通方式发送。配置话题后发送失败，不会自动改投群主聊天。
+          发送到频道时，Chat ID 填频道数字 ID 或 @频道用户名，Topic ID 留空。请确保 Bot 有发帖权限。指定群话题时才填写 Topic ID，发送失败不会改投群主聊天。
         </p>
         <div
           v-for="(target, index) in targets"
@@ -385,7 +398,7 @@ onMounted(load);
       <TelegramDelivery
         :unsaved="dirty || saving"
         :targets="savedTargets"
-        :enabled="enabled && (orderEnabled || lowStockEnabled || ticketEnabled || registerEnabled || rechargeEnabled) && savedToken"
+        :enabled="enabled && (orderEnabled || lowStockEnabled || ticketEnabled || registerEnabled || rechargeEnabled || supplyRechargeEnabled || rechargeReviewEnabled) && savedToken"
       />
     </template>
   </NCard>

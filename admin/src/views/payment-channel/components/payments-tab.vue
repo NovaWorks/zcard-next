@@ -50,7 +50,12 @@ const columns: DataTableColumns<any> = [
   { title: "ID", key: "id", width: 70 },
   { title: "订单号", key: "order_no", width: 200, ellipsis: { tooltip: true } },
   { title: "渠道", key: "channel", width: 90 },
-  { title: "到账核对", key: "review_reason", width: 240, render: (row) => row.review_reason || "-" },
+  { title: "到账核对", key: "review_reason", width: 240, render: (row) => row.review_reason
+    ? h("div", { class: "flex flex-col items-start gap-4px" }, [
+        h(NTag, { type: "warning", size: "small" }, { default: () => "待复核" }),
+        row.review_reason,
+      ])
+    : "-" },
   { title: "渠道单号", key: "channel_order_no", width: 180, ellipsis: { tooltip: true } },
   {
     title: "应收（含手续费）",
@@ -190,6 +195,9 @@ onMounted(() => {
       <div class="mb-8px flex flex-wrap gap-8px items-center text-13px font-500">支付单流水
         <NButton size="small" :type="reviewOnly ? 'warning' : 'default'" @click="toggleReviewFilter">{{ reviewOnly ? '到账待核对 · 查看全部' : '只看到账待核对' }}</NButton>
       </div>
+      <p v-if="reviewOnly" class="mb-8px text-13px">
+        支付状态仅反映付款处理结果。请按支付单 ID 核对渠道实收、币种和入账流水。差额按渠道回报减应收计算，赠送金额单独核对。
+      </p>
       <FilterTabs v-model:value="statusFilter" :options="statusTabs" size="small" class="mb-8px" @change="load()" />
       <div class="mb-8px flex items-center gap-8px">
         <NInput

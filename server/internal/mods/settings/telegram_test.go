@@ -58,7 +58,7 @@ func TestTelegramTicketSettingsValidation(t *testing.T) {
 
 func TestTelegramMemberSettings(t *testing.T) {
 	s := NewAdminSettingsService(nil)
-	for _, key := range []string{"telegram_register_enabled", "telegram_recharge_enabled"} {
+	for _, key := range []string{"telegram_register_enabled", "telegram_recharge_enabled", "telegram_supply_recharge_enabled", "telegram_recharge_review_enabled"} {
 		for _, raw := range []string{"true", "false"} {
 			if err := s.validateSettingValue(context.Background(), "notify", key, json.RawMessage(raw)); err != nil {
 				t.Fatal(key, raw, err)

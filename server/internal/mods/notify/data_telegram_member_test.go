@@ -32,10 +32,11 @@ func memberRechargeFixture(t *testing.T, r *NotifyRepo) (events.Envelope, *ent.R
 	t.Helper()
 	ctx := context.Background()
 	u := r.data.Client.User.Create().SetUsername("member<b>").SetEmail("fixture@example.com").SetPhone("13900139000").SaveX(ctx)
-	ro := r.data.Client.RechargeOrder.Create().SetUserID(u.ID).SetAmount(10000).SetGiftAmount(500).SaveX(ctx)
-	p := r.data.Client.Payment.Create().SetRechargeOrderID(ro.ID).SetChannel("epay").SetAmount(10000).
+	ro := r.data.Client.RechargeOrder.Create().SetUserID(u.ID).SetBaseCurrency("AUD").SetAmount(10000).SetGiftAmount(500).SaveX(ctx)
+	p := r.data.Client.Payment.Create().SetRechargeOrderID(ro.ID).SetChannel("epay").SetAmount(10000).SetChargedAmount(10000).
 		SetStatus("success").SetPricingSnapshot(json.RawMessage(`{"base_currency":"AUD"}`)).SaveX(ctx)
 	ro = r.data.Client.RechargeOrder.UpdateOne(ro).SetPaymentID(p.ID).SetStatus("success").SaveX(ctx)
+	r.data.Client.WalletTransaction.Create().SetUserID(u.ID).SetAmount(10500).SetBalanceBefore(100).SetBalanceAfter(10600).SetCurrency("AUD").SetType("recharge").SetDirection("in").SetReference(fmt.Sprintf("recharge:%d", p.ID)).SaveX(ctx)
 	payload, _ := json.Marshal(map[string]any{"user_id": u.ID, "recharge_id": ro.ID, "payment_id": p.ID, "subsite_id": 0})
 	event := r.data.Client.OutboxEvent.Create().SetModule("payment").SetType(events.RechargeSucceeded).
 		SetAggregateID(fmt.Sprintf("recharge:%d", ro.ID)).SetDedupeKey("member-recharge").SetPayload(payload).SaveX(ctx)
@@ -107,7 +108,7 @@ func TestTelegramMemberLifecycle(t *testing.T) {
 		if strings.Contains(log.Body, "private") || strings.Contains(log.Body, "13800138000") || strings.Contains(log.Body, "13900139000") || strings.Contains(log.Body, "@example.com") || strings.Contains(log.Body, "<b>") || !strings.Contains(log.Subject, "Store &lt;test&gt;") {
 			t.Fatal("unsafe member notification", log.Subject, log.Body)
 		}
-		if log.EventType == events.RechargeSucceeded && (!strings.Contains(log.Body, "100.00 AUD") || !strings.Contains(log.Body, "5.00 AUD") || !strings.Contains(log.Body, "105.00 AUD") || log.BizType != "recharge") {
+		if log.EventType == events.RechargeSucceeded && (!strings.Contains(log.Body, "支付渠道：epay") || !strings.Contains(log.Body, "支付单：#") || !strings.Contains(log.Body, "100.00 AUD") || !strings.Contains(log.Body, "5.00 AUD") || !strings.Contains(log.Body, "105.00 AUD") || log.BizType != "recharge") {
 			t.Fatal("incorrect recharge amounts/currency", log.Body)
 		}
 	}
@@ -165,6 +166,8 @@ func TestTelegramRechargeControlsAndScope(t *testing.T) {
 				env.EventID = 0
 				wantErr = true
 			case "legacy currency":
+				r.data.Client.WalletTransaction.Update().SetCurrency("CNY").SaveX(ctx)
+				r.data.Client.RechargeOrder.UpdateOne(ro).SetBaseCurrency("CNY").SaveX(ctx)
 				r.data.Client.Payment.UpdateOne(p).SetPricingSnapshot(json.RawMessage(`{}`)).SaveX(ctx)
 			}
 			d := NewDispatcher(r, NewTelegramChannel(s))
@@ -191,10 +194,11 @@ func TestTelegramMemberIndependentSwitches(t *testing.T) {
 	delete(s.values, "notify.telegram_recharge_enabled")
 	channel := NewTelegramChannel(s)
 	cfg, err := channel.tgConfig(ctx)
-	if err != nil || cfg.RegisterEnabled || cfg.RechargeEnabled || telegramEnabled(cfg, "telegram.test") {
+	if err != nil || cfg.RegisterEnabled || cfg.RechargeEnabled || cfg.SupplyRechargeEnabled || telegramEnabled(cfg, "telegram.test") {
 		t.Fatal("member notifications enabled by default", cfg, err)
 	}
-	for _, typ := range []string{events.UserRegistered, events.RechargeSucceeded} {
+	for _, typ := range []string{events.UserRegistered, events.RechargeSucceeded, telegramSupplyRecharge} {
+		cfg.SupplyRechargeEnabled = typ == telegramSupplyRecharge
 		cfg.RegisterEnabled = typ == events.UserRegistered
 		cfg.RechargeEnabled = typ == events.RechargeSucceeded
 		if !telegramEnabled(cfg, typ) || !telegramEnabled(cfg, "telegram.test") || telegramEnabled(cfg, events.OrderPaid) {
@@ -242,5 +246,77 @@ func TestTelegramMemberWithoutConfiguration(t *testing.T) {
 	}
 	if r.data.Client.NotificationLog.Query().CountX(ctx) != 0 {
 		t.Fatal("unconfigured Telegram created a delivery")
+	}
+}
+
+func TestTelegramSupplyRechargeChannel(t *testing.T) {
+	for _, disableBeforeSend := range []bool{false, true} {
+		t.Run(fmt.Sprintf("disableBeforeSend=%t", disableBeforeSend), func(t *testing.T) {
+			ctx := context.Background()
+			r := newNotifyRepo(t)
+			env, ro, p := memberRechargeFixture(t, r)
+			s := memberTelegramSettings()
+			s.values["notify.telegram_recharge_enabled"] = "false"
+			s.values["notify.telegram_supply_recharge_enabled"] = "true"
+			s.values["notify.telegram_targets"] = `[{"chat_id":"@finance_channel"}]`
+			channel := NewTelegramChannel(s)
+			sent := 0
+			channel.client = &http.Client{Transport: telegramTransport(func(req *http.Request) (*http.Response, error) {
+				var body map[string]any
+				if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+					t.Fatal(err)
+				}
+				if body["chat_id"] != "@finance_channel" || body["message_thread_id"] != nil {
+					t.Fatal("wrong channel", body)
+				}
+				sent++
+				return telegramResponse(200, `{"ok":true,"result":{"message_id":9}}`), nil
+			})}
+			d := NewDispatcher(r, channel)
+			// A supply-only subscription must skip member credits and incomplete supply orders.
+			enqueue := func() {
+				t.Helper()
+				if err := d.EnqueueTelegramMember(ctx, env); err != nil {
+					t.Fatal(err)
+				}
+			}
+			enqueue()
+			r.data.Client.RechargeOrder.UpdateOne(ro).SetTarget("supply").SetGiftAmount(0).SetStatus("pending").SaveX(ctx)
+			enqueue()
+			r.data.Client.RechargeOrder.UpdateOne(ro).SetSupplierAccountID(75).SetStatus("success").SaveX(ctx)
+			r.data.Client.SupplierAccount.Create().SetID(75).SetOwnerUserID(ro.UserID).SetName("private").SetAPIKey("private-key").SetAPISecret([]byte("private-secret")).SaveX(ctx)
+			r.data.Client.SupplierLedgerEntry.Create().SetAccountID(75).SetAmount(10000).SetType("recharge").SetCurrency("AUD").SetReference(fmt.Sprintf("recharge:%d", p.ID)).SaveX(ctx)
+			r.data.Client.Payment.UpdateOne(p).SetStatus("pending").SaveX(ctx)
+			enqueue()
+			if r.data.Client.NotificationLog.Query().CountX(ctx) != 0 {
+				t.Fatal("unexpected recharge notification")
+			}
+			r.data.Client.Payment.UpdateOne(p).SetStatus("success").SetChannel("epay<test>").SaveX(ctx)
+			enqueue()
+			enqueue()
+			log := r.data.Client.NotificationLog.Query().OnlyX(ctx)
+			if log.EventType != telegramSupplyRecharge || log.BizID != ro.ID || !strings.Contains(log.Subject, "供货账户充值到账") {
+				t.Fatal("wrong supply delivery", log.Subject)
+			}
+			for _, field := range []string{"供货账户：#75", fmt.Sprintf("支付单：#%d", p.ID), "epay&lt;test&gt;", "余额到账：100.00 AUD"} {
+				if !strings.Contains(log.Body, field) {
+					t.Fatal("missing", field, log.Body)
+				}
+			}
+			want := 1
+			if disableBeforeSend {
+				s.values["notify.telegram_supply_recharge_enabled"] = "false"
+				s.values["notify.telegram_recharge_enabled"] = "true"
+				want = 0
+			}
+			for i := 0; i < 2; i++ {
+				if err := d.deliverTelegramDue(ctx); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if sent != want {
+				t.Fatalf("sent %d, want %d", sent, want)
+			}
+		})
 	}
 }

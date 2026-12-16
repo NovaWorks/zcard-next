@@ -49,13 +49,19 @@ func telegramEnabled(cfg *TelegramConfig, event string) bool {
 		return false
 	}
 	if event == "telegram.test" {
-		return cfg.OrderEnabled || cfg.LowStockEnabled || cfg.TicketEnabled || cfg.RegisterEnabled || cfg.RechargeEnabled
+		return cfg.OrderEnabled || cfg.LowStockEnabled || cfg.TicketEnabled || cfg.RegisterEnabled || cfg.RechargeEnabled || cfg.SupplyRechargeEnabled || cfg.RechargeReviewEnabled
 	}
 	if event == events.UserRegistered {
 		return cfg.RegisterEnabled
 	}
+	if event == events.RechargeReview {
+		return cfg.RechargeReviewEnabled
+	}
 	if event == events.RechargeSucceeded {
 		return cfg.RechargeEnabled
+	}
+	if event == telegramSupplyRecharge {
+		return cfg.SupplyRechargeEnabled
 	}
 	if event == "stock.low" {
 		return cfg.LowStockEnabled
@@ -283,6 +289,10 @@ func (r *NotifyRepo) enqueueTelegram(ctx context.Context, eventID uint64, event 
 	}
 	for _, target := range targets {
 		key := telegramDeliveryKey(eventID, target)
+		if bizType == "recharge" || bizType == "recharge_review" {
+			// A new outbox ID for the same credit must not create a new job.
+			key = fmt.Sprintf("tg:%s:%d:%s:%d", bizType, bizID, target.ChatID, target.TopicID)
+		}
 		vars := map[string]any{}
 		if target.TopicID != 0 {
 			vars["telegram_topic_id"] = strconv.FormatInt(target.TopicID, 10)
@@ -361,6 +371,7 @@ func (d *Dispatcher) deliverTelegramDue(ctx context.Context) error {
 		var messageID string
 		target, targetErr := telegramLogTarget(row)
 		status := notificationlog.StatusSent
+		skipReason := "通知已关闭或原接收位置已移除，未改投其他话题"
 		if configErr != nil {
 			sendErr = configErr
 		} else if targetErr != nil {
@@ -368,11 +379,19 @@ func (d *Dispatcher) deliverTelegramDue(ctx context.Context) error {
 		} else if !telegramTargetEnabled(cfg, row.EventType, target) {
 			status = notificationlog.StatusSkipped
 		} else {
-			messageID, sendErr = c.sendResult(ctx, cfg.BotToken, target.ChatID, row.Subject+"\n"+row.Body, target.TopicID)
+			body, ok, err := d.repo.currentTelegramBody(ctx, row)
+			if err != nil {
+				sendErr = err
+			} else if !ok {
+				status = notificationlog.StatusSkipped
+				skipReason = "充值状态或入账凭证已变化，取消旧通知"
+			} else {
+				messageID, sendErr = c.sendResult(ctx, cfg.BotToken, target.ChatID, row.Subject+"\n"+body, target.TopicID)
+			}
 		}
 		update := client.NotificationLog.Update().Where(notificationlog.ID(row.ID), notificationlog.LeaseUntilEQ(lease), notificationlog.StatusEQ(notificationlog.StatusPending)).ClearLeaseUntil().ClearNextAttemptAt().SetMessageID(messageID).SetErrorMessage("")
 		if status == notificationlog.StatusSkipped {
-			update.SetErrorMessage("通知已关闭或原接收位置已移除，未改投其他话题")
+			update.SetErrorMessage(skipReason)
 		}
 		if sendErr != nil {
 			status = notificationlog.StatusFailed
@@ -393,4 +412,26 @@ func (d *Dispatcher) deliverTelegramDue(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// Check again after a lease is claimed, including retries of legacy queued messages.
+func (r *NotifyRepo) currentTelegramBody(ctx context.Context, row *ent.NotificationLog) (string, bool, error) {
+	switch row.EventType {
+	case events.RechargeSucceeded, telegramSupplyRecharge:
+		n, err := r.rechargeCredit(ctx, row.BizID, 0, 0)
+		if err != nil || n == nil || n.typ != row.EventType {
+			return "", false, err
+		}
+		return n.body, true, nil
+	case events.RechargeReview:
+		p, err := data.Client(ctx, r.data).Payment.Get(ctx, row.BizID)
+		if ent.IsNotFound(err) {
+			return "", false, nil
+		}
+		if err != nil {
+			return "", false, err
+		}
+		return row.Body, p.SubsiteID == 0 && p.RechargeOrderID != 0 && p.OrderID == 0 && p.ReviewReason != "", nil
+	}
+	return row.Body, true, nil
 }
