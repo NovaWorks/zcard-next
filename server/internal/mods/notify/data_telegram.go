@@ -22,7 +22,10 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/orderitem"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/payment"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/events"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 )
+
+const telegramOrderConsumer = "notify.telegram_orders"
 
 var telegramOrderEvents = map[string]string{
 	events.OrderCreated: "新订单", events.OrderPaid: "付款成功", events.OrderDelivered: "发货完成", events.OrderRefunded: "退款成功",
@@ -36,7 +39,7 @@ func TelegramEvents() []string {
 // the delivery jobs first lets the independent sender run while those calls wait.
 func (d *Dispatcher) RegisterTelegramOrders(dp *data.Dispatcher) {
 	for _, typ := range TelegramEvents() {
-		dp.Register(data.HandlerReg{Consumer: "notify.telegram_orders", Type: typ, Fn: d.EnqueueTelegram, Transactional: true})
+		dp.Register(data.HandlerReg{Consumer: telegramOrderConsumer, Type: typ, Fn: d.EnqueueTelegram, Transactional: true})
 	}
 }
 
@@ -188,6 +191,10 @@ func (d *Dispatcher) EnqueueTelegram(ctx context.Context, env events.Envelope) e
 		q = q.Where(order.OrderNo(no))
 	}
 	o, err := q.Only(ctx)
+	if ent.IsNotFound(err) {
+		// Some refund events omit subsite_id. Never retry a non-main order.
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -203,7 +210,7 @@ func (d *Dispatcher) EnqueueTelegram(ctx context.Context, env events.Envelope) e
 		}
 		at = event.CreatedAt
 	}
-	amount := o.TotalAmount
+	amount, units := o.TotalAmount, o.TotalUnits
 	amountLabel := "订单金额"
 	payChannel := o.PaymentChannel
 	if env.Type != events.OrderCreated {
@@ -212,42 +219,46 @@ func (d *Dispatcher) EnqueueTelegram(ctx context.Context, env events.Envelope) e
 			return err
 		}
 		if p != nil {
-			amount = p.Amount
+			amount, units = p.Amount, p.AmountUnits
 			payChannel = p.Channel
 			amountLabel = "支付金额"
 		}
 	}
-	read := func(key string) (string, error) {
-		raw, e := c.settings.GetJSON(ctx, "site", key)
-		var v string
-		if e == nil && len(raw) > 0 {
-			e = json.Unmarshal(raw, &v)
+	// Optional branding and links must not suppress the order alert. Omit the
+	// link if the configured admin entry cannot be resolved.
+	read := func(key string) string {
+		raw, err := c.settings.GetJSON(ctx, "site", key)
+		var value string
+		if err != nil || len(raw) == 0 || json.Unmarshal(raw, &value) != nil {
+			return ""
 		}
-		return v, e
+		return value
 	}
-	name, err := read("name")
-	if err != nil {
-		return err
-	}
+	name := read("name")
 	if name == "" {
 		name = "ZCard"
 	}
-	base, err := read("url")
-	if err != nil {
-		return err
-	}
-	path := "/admin"
-	if d.adminPath != nil {
+	base, path := read("url"), "/admin"
+	if base != "" && d.adminPath != nil {
 		path, err = d.adminPath(ctx)
 		if err != nil {
-			return err
+			base = ""
 		}
 	}
 	if len([]rune(name)) > 30 {
 		name = string([]rune(name)[:30])
 	}
 	subject := html.EscapeString(name + " · " + telegramOrderEvents[env.Type])
-	lines := []string{"订单号：" + html.EscapeString(o.OrderNo), fmt.Sprintf("%s：%s %d.%02d", amountLabel, html.EscapeString(o.BaseCurrency), amount/100, amount%100), "支付渠道：" + html.EscapeString(payChannel), "事件时间：" + at.Format(time.RFC3339)}
+	amountText := fmt.Sprintf("%d.%02d", amount/100, amount%100)
+	if units > 0 {
+		amountText = money.FormatUnits(units)
+	}
+	lines := []string{
+		"订单号：" + html.EscapeString(o.OrderNo),
+		fmt.Sprintf("%s：%s %s", amountLabel, html.EscapeString(o.BaseCurrency), amountText),
+		"支付渠道：" + html.EscapeString(payChannel),
+		"事件时间：" + at.Format(time.RFC3339),
+	}
 	if env.Type == events.OrderCreated {
 		lines = append(lines, "下单提醒不代表付款成功，请确认付款后再发货。")
 	}

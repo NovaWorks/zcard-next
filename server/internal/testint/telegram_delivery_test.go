@@ -30,6 +30,11 @@ func runTelegramDelivery(h *Harness) {
 	o := c.Order.Create().SetOrderNo("ORDER-TG").SetBaseCurrency("CNY").SetTotalAmount(100).SetExpiredAt(time.Now().UTC().Add(time.Hour)).SaveX(ctx)
 	payload, _ := json.Marshal(map[string]any{"order_id": o.ID})
 	event := c.OutboxEvent.Create().SetModule("order").SetType(events.OrderPaid).SetAggregateID(o.OrderNo).SetDedupeKey("tg-paid").SetPayload(payload).SaveX(ctx)
+	d.ScanTelegramOrders(ctx)
+	d.ScanTelegramOrders(ctx)
+	if c.NotificationLog.Query().CountX(ctx) != 1 || c.ProcessedEvent.Query().CountX(ctx) != 1 {
+		t.Fatal("expected one recovered Telegram job and one consumer receipt")
+	}
 	env := events.Envelope{EventID: event.ID, Type: event.Type, AggregateID: event.AggregateID, Payload: payload}
 	for i := 0; i < 2; i++ {
 		if err := data.Tx(ctx, h.Data, func(tx context.Context) error { return d.EnqueueTelegram(tx, env) }); err != nil {

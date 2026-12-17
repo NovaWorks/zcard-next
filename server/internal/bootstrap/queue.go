@@ -112,6 +112,7 @@ func NewCron(catalogPreview *supply.AdminSupplyService, notifyDisp *notify.Dispa
 	})
 	// ：定时群发扫描（到期 pending → 入队）
 	c.AddEvery("notify.broadcast_scan", time.Minute, broadcastSvc.ScanDue)
+	c.AddEvery("notify.telegram_orders", 5*time.Second, notifyDisp.ScanTelegramOrders)
 	c.AddEvery("notify.telegram_delivery", time.Second, notifyDisp.ScanTelegram)
 	// ：工单 resolved 超 7 天自动关闭
 	c.AddEvery("ticket.autoclose", time.Hour, ticketAdmin.AutoCloseResolved)

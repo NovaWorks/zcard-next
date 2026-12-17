@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/NovaWorks/zcard-next/server/internal/data"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/outboxevent"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/inventory"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/events"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +40,7 @@ func socialOrderFixture(t *testing.T) (*data.Data, *OrderUsecase, CreateOrderInp
 func TestSocialNativeOrderFrozenPackageAndPaidTaskAtomic(t *testing.T) {
 	d, uc, in := socialOrderFixture(t)
 	ctx := context.Background()
+	uc.Outbox = data.NewOutboxWriter(d)
 	result, e := uc.CreateOrder(ctx, in)
 	if e != nil {
 		t.Fatal(e)
@@ -81,6 +84,12 @@ func TestSocialNativeOrderFrozenPackageAndPaidTaskAtomic(t *testing.T) {
 	replay, e := uc.CreateOrder(ctx, in)
 	if e != nil || replay.OrderNo != result.OrderNo || d.Client.SocialTask.Query().CountX(ctx) != 1 {
 		t.Fatal("original purchase was not replayed", e)
+	}
+	for _, typ := range []string{events.OrderCreated, events.OrderPaid} {
+		ev := d.Client.OutboxEvent.Query().Where(outboxevent.Type(typ)).OnlyX(ctx)
+		if ev.AggregateID != result.OrderNo || strings.Contains(string(ev.Payload), "private-target") {
+			t.Fatalf("unexpected social order event: %s", typ)
+		}
 	}
 }
 func TestSocialQuoteOwnerAndChangedRequestRejected(t *testing.T) {

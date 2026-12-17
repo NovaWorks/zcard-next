@@ -1052,18 +1052,8 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 			result = &CreateOrderResult{TotalCents: totalCents, ShippingCents: shippingTotal, ShippingCollect: len(collectProducts) > 0, QuoteKey: quoteKey, ExpiresAt: exp, PointsTotal: pointsTotal}
 			return errQuoteRollback
 		}
-		if uc.Outbox != nil {
-			payload, err := json.Marshal(map[string]any{
-				"order_no": o.OrderNo, "order_id": o.ID,
-				"subsite_id": o.SubsiteID, "user_id": o.UserID,
-				"total_cents": o.TotalAmount,
-			})
-			if err != nil {
-				return err
-			}
-			if err := uc.Outbox.Write(txCtx, "order", events.OrderCreated, o.OrderNo, DedupeKey(o.OrderNo, "created"), payload); err != nil {
-				return err
-			}
+		if err := uc.publishCreated(txCtx, o); err != nil {
+			return err
 		}
 		if hasPhysical && totalCents == 0 {
 			if err := uc.MarkPaid(txCtx, orderNo); err != nil {
@@ -1117,6 +1107,22 @@ func (uc *OrderUsecase) CreateOrder(ctx context.Context, in CreateOrderInput) (*
 		}
 	}
 	return result, err
+}
+
+// publishCreated runs in the order transaction after all items have been saved.
+func (uc *OrderUsecase) publishCreated(ctx context.Context, o *ent.Order) error {
+	if uc.Outbox == nil {
+		return nil
+	}
+	payload, err := json.Marshal(map[string]any{
+		"order_no": o.OrderNo, "order_id": o.ID,
+		"subsite_id": o.SubsiteID, "user_id": o.UserID,
+		"total_cents": o.TotalAmount,
+	})
+	if err != nil {
+		return err
+	}
+	return uc.Outbox.Write(ctx, "order", events.OrderCreated, o.OrderNo, DedupeKey(o.OrderNo, "created"), payload)
 }
 
 // MarkPaid 支付回调事务内调用（ payment 消费）。

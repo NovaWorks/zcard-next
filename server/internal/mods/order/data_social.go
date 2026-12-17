@@ -304,6 +304,9 @@ func (uc *OrderUsecase) createSocialOrder(ctx context.Context, in CreateOrderInp
 		if e = c.OrderStatusEvent.Create().SetOrderID(o.ID).SetFromStatus("").SetToStatus("pending_payment").SetEvent("created").SetOperator("system").Exec(ctx); e != nil {
 			return e
 		}
+		if e = uc.publishCreated(ctx, o); e != nil {
+			return e
+		}
 		out = &CreateOrderResult{OrderNo: no, TotalCents: amount, ExpiresAt: expires, OrderAccessToken: accessToken}
 		return nil
 	})
