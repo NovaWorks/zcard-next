@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onDeactivated, onMounted, ref, watch } from "vue";
 import {
   NAlert,
   NButton,
@@ -42,7 +42,10 @@ const ticketEventOptions = [
  {value:"ticket.replied",label:"客户追加回复"},
  {value:"ticket.urgent",label:"工单加急"},
 ];
-const token = ref("");
+// Keep the password field out of the DOM until the operator chooses to edit.
+const tokenDraft = ref<string | null>(null);
+const token = computed(() => tokenDraft.value?.trim() ?? "");
+onDeactivated(() => { tokenDraft.value = null; });
 const savedToken = ref(false);
 const events = ref<string[]>(["order.paid"]);
 const targets = ref<Target[]>([]);
@@ -158,7 +161,7 @@ async function load() {
     ticketEnabled.value = values.telegram_ticket_enabled === true;
     ticketEvents.value = values.telegram_ticket_events || ["ticket.created", "ticket.replied", "ticket.urgent"];
     savedToken.value = values.telegram_bot_token === "****";
-    token.value = "";
+    tokenDraft.value = null;
     events.value = values.telegram_events || ["order.paid"];
     const list = Array.isArray(values.telegram_targets)
       ? values.telegram_targets
@@ -214,7 +217,7 @@ async function save() {
     );
     if (!error) {
       if (token.value) savedToken.value = true;
-      token.value = "";
+      tokenDraft.value = null;
       savedTargets.value = targets.value.map(destination);
       baseline.value = state();
       window.$message?.success("TG通知设置已保存");
@@ -291,21 +294,34 @@ onMounted(load);
         <NFormItem
           label="Bot Token"
           :validation-status="tokenError ? 'error' : undefined"
-          :feedback="
-            tokenError ||
-            (savedToken
-              ? '已配置，留空保留原 Token'
-              : '从 @BotFather 获取；Token 加密保存')
-          "
+          :feedback="tokenError || undefined"
         >
-          <NInput
-            v-model:value="token"
-            type="password"
-            show-password-on="click"
-            autocomplete="new-password"
-            placeholder="填写或替换 Bot Token"
-            aria-label="Bot Token"
-          />
+          <NSpace v-if="tokenDraft === null" align="center">
+            <span>{{ savedToken ? "已配置" : "未配置" }}</span>
+            <NButton
+              v-if="writable"
+              size="small"
+              :disabled="saving"
+              @click="tokenDraft = ''"
+            >{{ savedToken ? "更换 Bot Token" : "填写 Bot Token" }}</NButton>
+          </NSpace>
+          <div v-else class="tg-token-editor">
+            <NInput
+              v-model:value="tokenDraft"
+              type="password"
+              show-password-on="click"
+              autofocus
+              :input-props="{
+                name: 'telegram_bot_token',
+                autocomplete: 'new-password',
+                'aria-label': 'Bot Token',
+                spellcheck: false,
+                autocapitalize: 'off',
+              }"
+              placeholder="粘贴从 @BotFather 获取的 Bot Token"
+            />
+            <NButton :disabled="saving" @click="tokenDraft = null">取消</NButton>
+          </div>
         </NFormItem>
         <NFormItem label="通知事件"
           ><NCheckboxGroup v-model:value="events"
@@ -407,6 +423,11 @@ onMounted(load);
 <style scoped>
 .tg-form {
   max-width: 960px;
+}
+.tg-token-editor {
+  display: flex;
+  width: 100%;
+  gap: 8px;
 }
 .tg-switches {
   display: flex;
