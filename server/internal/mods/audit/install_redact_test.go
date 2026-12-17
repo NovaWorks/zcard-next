@@ -47,3 +47,11 @@ func TestInstallAndOrderCredentialsAreRedactedAtAuditBoundaries(t *testing.T) {
 		t.Fatal("historical audit credentials leaked through the API", err)
 	}
 }
+
+func TestPaymentCredentialsRedacted(t *testing.T) {
+	r := httptest.NewRequest("PUT", "/api/v1/admin/payment/channels/42", strings.NewReader(`{"configJson":"synthetic-secret","config_json":"synthetic-secret","driver":"mpay"}`))
+	m := ReadBodyJSON(r)
+	if m["configJson"] != "****" || m["config_json"] != "****" || m["driver"] != "mpay" {
+		t.Fatal("payment configuration was not redacted")
+	}
+}

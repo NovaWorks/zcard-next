@@ -99,6 +99,7 @@ test:
 # 本地起库：docker run -d -e MYSQL_ROOT_PASSWORD=root -p 3306:3306 mysql:8
 # docker run -d -e POSTGRES_PASSWORD=pass -p 5432:5432 postgres:16
 test-integration:
+	go test -tags=integration -count=1 -timeout 15m ./internal/mods/payment -run '^TestMPayConcurrent(MySQL|Postgres)$$'
 	go test -tags=integration -count=1 -timeout 15m ./internal/testint/...
 	go test -tags=integration -count=1 -timeout 15m ./internal/mods/supply -run '^TestCatalogSnapshotMySQLLargePayloadReuse$$'
 	go test -tags=integration -count=1 -timeout 15m ./internal/mods/supplier -run '^TestLegacySupplySKUCurrentRead(MySQL|PG)$$'

@@ -304,9 +304,13 @@ func (r *PaymentRepoImpl) createChannel(ctx context.Context, name, code, driver,
 	if isNativeCryptoDriver(driver) && len(methods) > 0 {
 		return nil, fmt.Errorf("payment.METHODS_INVALID: 此渠道不支持本地支付方式列表，请在渠道参数中配置币种与网络")
 	}
-	// A deleted channel keeps its code for historical callbacks. A replacement
-	// requested from the visible list must receive a fresh code and encryption AAD.
-	if isNativeCryptoDriver(driver) {
+	if driver == "mpay" {
+		if err := validateMPayChannel(&ent.PaymentChannel{Code: code, Methods: methods, Enabled: enabled}, json.RawMessage(configJSON)); err != nil {
+			return nil, err
+		}
+	}
+	// Keep retired channel identities and encryption AAD for historical callbacks.
+	if isNativeCryptoDriver(driver) || driver == "mpay" {
 		c := data.Client(ctx, r.data)
 		reserved, err := c.PaymentChannel.Query().Where(paymentchannel.SubsiteID(0), paymentchannel.Code(code), paymentchannel.DeletedAtNotNil()).Exist(ctx)
 		if err != nil {
@@ -371,6 +375,11 @@ func (r *PaymentRepoImpl) UpdateChannel(ctx context.Context, id uint64, name, co
 		}
 		if !ch.DeletedAt.IsZero() {
 			return fmt.Errorf("payment.CHANNEL_DELETED: 渠道已删除，请新建渠道")
+		}
+		if ch.Driver == "mpay" {
+			if err := r.checkMPayChange(txCtx, ch, configJSON, enabled, setMethods, methods); err != nil {
+				return err
+			}
 		}
 		result, err = r.updateChannel(txCtx, id, name, configJSON, fee, feeType, enabled, sort, setIcon, icon, setMethods, methods, usage...)
 		return err
@@ -440,7 +449,7 @@ func (r *PaymentRepoImpl) DeleteChannel(ctx context.Context, id uint64) error {
 		if err != nil {
 			return err
 		}
-		if isNativeCryptoDriver(ch.Driver) {
+		if isNativeCryptoDriver(ch.Driver) || ch.Driver == "mpay" {
 			if !ch.DeletedAt.IsZero() {
 				return nil
 			}
@@ -591,6 +600,12 @@ func (r *PaymentRepoImpl) CreatePayment(ctx context.Context, orderID uint64, cha
 		if len(methods) > 0 {
 			method = methods[0]
 		}
+		if ch.Driver == "mpay" {
+			ch, err = r.lockMPayChannel(ctx, ch, method, scenePurchase)
+			if err != nil {
+				return err
+			}
+		}
 		price, err := r.price(ctx, ch, o.TotalAmount, method)
 		if err == nil {
 			price, err = r.preciseOrderPricing(ch, o, price)
@@ -686,6 +701,12 @@ func (r *PaymentRepoImpl) CreateRechargePayment(ctx context.Context, rechargeOrd
 	var price paymentPricing
 	var p *ent.Payment
 	err = data.CurrencyTx(ctx, r.data, func(ctx context.Context) error {
+		if ch.Driver == "mpay" {
+			ch, err = r.lockMPayChannel(ctx, ch, method, scene)
+			if err != nil {
+				return err
+			}
+		}
 		price, err = r.price(ctx, ch, ro.Amount, method)
 		if err != nil {
 			return err
@@ -720,6 +741,9 @@ func (r *PaymentRepoImpl) CreateRechargePayment(ctx context.Context, rechargeOrd
 	cfg := r.DecryptConfig(ch)
 	if err := provider.ValidateConfig(cfg); err != nil {
 		return nil, fmt.Errorf("payment.CHANNEL_CONFIG_INVALID: %w", err)
+	}
+	if ch.Driver == "mpay" && scene == sceneSupplyRecharge {
+		ctx = port.WithRechargeReturnPath(ctx, "/member?tab=supplier")
 	}
 	snap := price.Charge
 	// 回跳/回调绝对化（同订单支付口径）：return 回充值 tab（调用方可经
@@ -824,12 +848,22 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			}
 		}
 
-		// Native crypto gateways must bind the exact attempt even for duplicate callbacks.
-		if isNativeCryptoDriver(p.DriverSnapshot) {
-			p, err = r.lockBepusdtPayment(txCtx, p.ID)
+		if p.DriverSnapshot == "mpay" || isNativeCryptoDriver(p.DriverSnapshot) {
+			p, err = r.lockPaymentAttempt(txCtx, p.ID)
 			if err != nil {
 				return err
 			}
+		}
+		if p.DriverSnapshot == "mpay" {
+			if err = matchMPayReceipt(p, fact); err != nil {
+				if p.Amount != fact.Amount || fact.Currency != "CNY" {
+					flagReceipt()
+				}
+				return err
+			}
+		}
+		// Native crypto gateways must bind the exact attempt even for duplicate callbacks.
+		if isNativeCryptoDriver(p.DriverSnapshot) {
 			if fact.GatewayOrderRef == "" || fact.GatewayOrderRef != p.GatewayOrderRef || fact.ChannelOrderNo == "" || (p.ChannelOrderNo != "" && p.ChannelOrderNo != fact.ChannelOrderNo) {
 				return fmt.Errorf("payment.GATEWAY_ORDER_MISMATCH")
 			}
@@ -897,15 +931,29 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			}
 		}
 
+		var lockedOrder *ent.Order
 		if p.OrderID > 0 {
-			o, err := client.Order.Get(txCtx, p.OrderID)
+			q := client.Order.Query().Where(order.ID(p.OrderID))
+			if p.DriverSnapshot == "mpay" && r.data.Dialect != db.SQLite {
+				// Different attempts can both be paid. Inspect the current order,
+				// not a repeatable-read snapshot taken before the first credit.
+				q.ForUpdate()
+			}
+			o, err := q.Only(txCtx)
 			if err != nil {
 				return err
 			}
+			if p.DriverSnapshot == "mpay" {
+				lockedOrder = o
+			}
 			if !paymentMatchesOrderCurrency(p, o) {
 				reviewReason = "付款快照与原订单币种不一致，实收待核对"
+			} else if lockedOrder != nil && !mpayOrderMatches(p, o) {
+				reviewReason = "MPAY 付款快照与订单金额或站点不一致，实收待核对"
 			} else if o.Status == order.StatusCanceled || o.Status == order.StatusExpired {
 				reviewReason = "已关闭的订单收到迟到付款，请按原实收核对退款"
+			} else if p.DriverSnapshot == "mpay" && o.Status == order.StatusPendingPayment && (o.ExpiryReview || !time.Now().Before(o.ExpiredAt)) {
+				reviewReason = "MPAY 付款已超过订单截止时间，请核对到账与库存"
 			} else if orderBaseCurrency(o) != "USD" && (o.InviteL1 != 0 || (o.SubsiteID != 0 && o.SubsiteProfit > 0)) {
 				base, err := data.BaseCurrency(txCtx, r.data)
 				if err != nil {
@@ -946,9 +994,12 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 			return data.RecordRechargeReview(txCtx, r.data, p, data.ReviewHold)
 		}
 		if p.OrderID > 0 {
-			o, err := client.Order.Get(txCtx, p.OrderID)
-			if err != nil {
-				return err
+			o := lockedOrder
+			if o == nil {
+				o, err = client.Order.Get(txCtx, p.OrderID)
+				if err != nil {
+					return err
+				}
 			}
 			if o.Status != order.StatusPendingPayment {
 				ch, err := r.channelForPayment(txCtx, p)
@@ -965,6 +1016,7 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 				_, err = client.OrderStatusEvent.Create().SetOrderID(o.ID).SetFromStatus(string(o.Status)).SetToStatus(string(o.Status)).SetEvent("payment_review").SetOperator("system").SetReason(reason).Save(txCtx)
 				return err
 			}
+			fact.OrderNo = o.OrderNo
 		}
 		if p.RechargeOrderID > 0 {
 			err := r.settleRecharge(txCtx, p, rechargeBase)
@@ -975,12 +1027,6 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 				rejected, category, detail = p, data.ReviewReceipt, "充值单与当前基础货币不一致，请核对原币实收"
 			}
 			return err
-		}
-		if p.OrderID > 0 {
-			// 钱包直付等内部路径 fact 不带单号——按支付单回填（MarkPaid 判据）
-			if o, err := client.Order.Get(txCtx, p.OrderID); err == nil {
-				fact.OrderNo = o.OrderNo
-			}
 		}
 		return r.settleOrder(txCtx, p, fact)
 	})
@@ -1075,7 +1121,7 @@ func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, ba
 	}
 	client := data.Client(ctx, r.data)
 	var ro *ent.RechargeOrder
-	if isNativeCryptoDriver(p.DriverSnapshot) {
+	if isNativeCryptoDriver(p.DriverSnapshot) || p.DriverSnapshot == "mpay" {
 		if r.data.Dialect != db.SQLite {
 			ro, err = client.RechargeOrder.Query().Where(rechargeorder.ID(p.RechargeOrderID)).ForUpdate().Only(ctx)
 		} else {
@@ -1110,13 +1156,16 @@ func (r *PaymentRepoImpl) settleRecharge(ctx context.Context, p *ent.Payment, ba
 		return nil
 	}
 	reviewOrReject := func() error {
-		if isNativeCryptoDriver(p.DriverSnapshot) {
+		if isNativeCryptoDriver(p.DriverSnapshot) || p.DriverSnapshot == "mpay" {
 			return hold(data.ReviewDuplicate, "充值单已处理，本次到账待核对，请处理退款")
 		}
 		return errRechargeProcessed
 	}
 	if ro.Status != rechargeorder.StatusPending {
 		return reviewOrReject()
+	}
+	if p.DriverSnapshot == "mpay" && (ro.Amount != pricingOf(p).Base || ro.BaseCurrency != "" && ro.BaseCurrency != paymentCurrency) {
+		return hold(data.ReviewHold, "MPAY 付款快照与充值本金或币种不一致，实收待核对")
 	}
 	// A second channel can pay the same recharge concurrently. The status CAS
 	// claims settlement across channels before either wallet or supplier credit.
@@ -1184,6 +1233,8 @@ func (r *PaymentRepoImpl) isWalletChannel(ctx context.Context, code string) bool
 
 // CallbackFact 回调事实（适配器产出）。
 type CallbackFact struct {
+	ChannelID       uint64
+	Method          string
 	GatewayOrderRef string
 	Channel         string
 	ChannelOrderNo  string
@@ -1257,6 +1308,9 @@ func ToPaymentPB(p *ent.Payment, orderNo string) *adminv1.Payment {
 	}
 	out.ReviewReason = p.ReviewReason
 	out.DriverSnapshot = p.DriverSnapshot
+	if p.DriverSnapshot == "mpay" {
+		out.GatewayOrderRef = p.GatewayOrderRef
+	}
 	if !p.ExpiresAt.IsZero() {
 		out.ExpiresAt = p.ExpiresAt.Unix()
 	}

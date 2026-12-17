@@ -95,6 +95,7 @@ interface MethodRow extends Usage, Recommendation {
 const driverBadges: Record<string, { char: string; bg: string; color?: string }> = {
   alipay: { char: "支", bg: "linear-gradient(135deg,#1677ff,#0e5fd8)", color: "#fff" },
   wechat: { char: "微", bg: "linear-gradient(135deg,#07c160,#06ad56)", color: "#fff" },
+  mpay: { char: "M", bg: "#087f8c", color: "#fff" },
   epay: { char: "易", bg: "linear-gradient(135deg,#8b5cf6,#7c3aed)", color: "#fff" },
   xunhupay: { char: "虎", bg: "linear-gradient(135deg,#ea580c,#c2410c)", color: "#fff" },
   upay: { char: "U", bg: "linear-gradient(135deg,#26a17b,#1d8a68)", color: "#fff" },
@@ -149,9 +150,16 @@ const visibleFields = computed(() => currentFields.value.filter(f => {
 }));
 
 // 聚合网关（一个渠道多种支付方式）：epay 协议 type 路由 / USDT 按链选择
-const isAggregateDriver = computed(() => ["epay", "epusdt"].includes(current.value?.driver || ""));
+const isAggregateDriver = computed(() => ["epay", "mpay", "epusdt"].includes(current.value?.driver || ""));
 
 // 方式参数选项（易支付协议 type / USDT network——网关参数域，静态即可）
+const mpayMethods = [
+  { code: "alipay", name: "支付宝" },
+  { code: "wxpay", name: "微信支付" },
+  { code: "unionpay", name: "云闪付" },
+  { code: "bank", name: "银行卡转账" },
+].map(m => ({ ...m, enabled: false, params: { type: m.code } }));
+
 const EPAY_TYPES = [
   { label: "支付宝", value: "alipay" },
   { label: "微信支付", value: "wxpay" },
@@ -366,7 +374,7 @@ async function handleAdd() {
         fee_type: "fixed",
         // 易支付默认挂支付宝+微信两方式（配置弹窗可增删改）
         methods_json:
-          d.code === "epay"
+          d.code === "mpay" ? JSON.stringify(mpayMethods) : d.code === "epay"
             ? JSON.stringify([
                 { code: "alipay", name: "支付宝", icon: "", enabled: true, params: { type: "alipay" } },
                 { code: "wxpay", name: "微信支付", icon: "", enabled: true, params: { type: "wxpay" } },
@@ -393,7 +401,9 @@ async function handleAdd() {
 // ── 配置弹窗：schema 驱动表单 ──
 const feeLabel = computed(() => (form.fee_type === "percent" ? "比例（%）" : `固定金额（${currencyUnit()}）`));
 
+const editingMPayKey = ref(false);
 function openConfig(ch: ChannelRow) {
+  editingMPayKey.value = false;
   resetAssetOptions();
   current.value = ch;
   form.name = ch.name;
@@ -445,6 +455,11 @@ function openConfig(ch: ChannelRow) {
   } catch {
     form.methods = [];
   }
+  if (ch.driver === "mpay") {
+    for (const method of mpayMethods) {
+      if (!form.methods.some(m => m.code === method.code)) form.methods.push({ ...method, icon: "", iconArr: [] });
+    }
+  }
   configVisible.value = true;
 }
 
@@ -459,6 +474,17 @@ function moveMethod(index: number, offset: number) {
 
 function handleConfigSave() {
   if (!current.value || saving.value || generatingMethods.value) return;
+  if (current.value.driver === "mpay") {
+    if (form.enabled && !form.methods.some(m => m.enabled)) {
+      message.warning("请至少启用一种已在 MPAY 开通的支付方式");
+      return;
+    }
+    const key = String(form.values.key ?? "");
+    if (key !== key.trim()) {
+      message.warning("请去掉应用 KEY 首尾的空白字符");
+      return;
+    }
+  }
   // 必填校验：未配置过的必填字段必须填写（数组=非空）
   for (const f of currentFields.value) {
     const v = form.values[f.key];
@@ -644,9 +670,9 @@ onMounted(() => {
             </NButton>
             <NPopconfirm :on-positive-click="() => handleDelete(ch)">
               <template #trigger>
-                <NButton v-auth="'payment:delete'" size="small" type="error" secondary :disabled="['bepusdt', 'upay'].includes(ch.driver) && ch.enabled" :title="['bepusdt', 'upay'].includes(ch.driver) && ch.enabled ? '请先停用渠道再删除' : undefined">删除</NButton>
+                <NButton v-auth="'payment:delete'" size="small" type="error" secondary :disabled="['bepusdt', 'upay', 'mpay'].includes(ch.driver) && ch.enabled" :title="['bepusdt', 'upay', 'mpay'].includes(ch.driver) && ch.enabled ? '请先停用渠道再删除' : undefined">删除</NButton>
               </template>
-              {{ ['bepusdt', 'upay'].includes(ch.driver) ? (ch.enabled ? '请先停用渠道再删除。' : '删除后将从渠道列表移除，历史支付记录和到账通知仍会保留，确定删除？') : '删除后该渠道将无法继续收款，确定删除？' }}
+              {{ ['bepusdt', 'upay', 'mpay'].includes(ch.driver) ? (ch.enabled ? '请先停用渠道再删除。' : '删除后将从渠道列表移除，历史支付记录和到账通知仍会保留，确定删除？') : '删除后该渠道将无法继续收款，确定删除？' }}
             </NPopconfirm>
           </div>
         </div>
@@ -733,9 +759,9 @@ onMounted(() => {
           </NDivider>
           <div class="flex items-center justify-between mb-8px">
             <span class="text-12px opacity-60">
-              {{ current?.driver === "epay" ? "同一易支付网关可分开接入支付宝/微信等，顾客按方式下单" : "每个方式指定收款链和代币，顾客在商城收银台选择" }}
+              {{ current?.driver === "mpay" ? "仅支持人民币订单。请勾选 MPAY 应用已开通的方式。" : current?.driver === "epay" ? "同一易支付网关可分开接入支付宝/微信等，顾客按方式下单" : "每个方式指定收款链和代币，顾客在商城收银台选择" }}
             </span>
-            <div class="flex gap-8px">
+            <div v-if="current?.driver !== 'mpay'" class="flex gap-8px">
               <NButton v-if="current?.driver === 'epusdt'" size="tiny" secondary @click="refreshAssets">刷新可用资产</NButton>
               <NButton size="tiny" secondary :loading="generatingMethods" @click="genDefaultMethods">按模板生成</NButton>
               <NButton size="tiny" type="primary" secondary @click="addMethod">添加方式</NButton>
@@ -753,7 +779,7 @@ onMounted(() => {
             >
               <NSwitch v-model:value="m.enabled" size="small" />
               <NInput v-model:value="m.name" size="small" placeholder="方式名称（如 支付宝）" style="width: 150px" />
-              <NInput v-model:value="m.code" size="small" placeholder="标识（如 alipay）" style="width: 120px" />
+              <NInput v-if="current?.driver !== 'mpay'" v-model:value="m.code" size="small" placeholder="标识（如 alipay）" style="width: 120px" />
               <NSelect
                 v-if="current?.driver === 'epay'"
                 v-model:value="m.params.type"
@@ -762,6 +788,7 @@ onMounted(() => {
                 placeholder="网关支付类型"
                 style="width: 130px"
               />
+              <NTag v-else-if="current?.driver === 'mpay'" size="small">{{ m.code }}</NTag>
               <template v-else>
                 <NSelect
                   v-model:value="m.params.network"
@@ -783,7 +810,7 @@ onMounted(() => {
               </div>
               <NButton size="tiny" :disabled="i === 0" @click="moveMethod(i, -1)">上移</NButton>
               <NButton size="tiny" :disabled="i === form.methods.length - 1" @click="moveMethod(i, 1)">下移</NButton>
-              <NButton size="tiny" type="error" quaternary @click="form.methods.splice(i, 1)">删除</NButton>
+              <NButton v-if="current?.driver !== 'mpay'" size="tiny" type="error" quaternary @click="form.methods.splice(i, 1)">删除</NButton>
               <div class="w-full flex items-center gap-8px flex-wrap">
                 <span class="text-12px">推荐此方式</span><NSwitch v-model:value="m.recommended" size="small" />
                 <NInput v-if="m.recommended" v-model:value="m.recommend_label" placeholder="推荐标签，默认推荐" :maxlength="6" style="width: 170px" size="small" />
@@ -837,7 +864,14 @@ onMounted(() => {
             :label="f.label"
             :required="f.required && !configuredKeys.has(f.key)"
           >
-            <template v-if="f.type === 'select'">
+            <template v-if="current?.driver === 'mpay' && f.key === 'key' && configuredKeys.has('key') && !editingMPayKey">
+              <div>
+                已配置
+                <NButton size="small" text type="primary" @click="editingMPayKey = true">更换应用 KEY</NButton>
+                <div class="text-12px opacity-70 mt-4px">{{ f.help }}</div>
+              </div>
+            </template>
+            <template v-else-if="f.type === 'select'">
               <div class="w-full">
                 <NSelect
                   v-model:value="form.values[f.key]"
@@ -884,11 +918,13 @@ onMounted(() => {
                 <NInput
                   v-model:value="form.values[f.key]"
                   :type="f.sensitive ? 'password' : 'text'"
+                  :input-props="current?.driver === 'mpay' ? { autocomplete: f.sensitive ? 'new-password' : 'off', spellcheck: false } : undefined"
                   show-password-on="click"
                   :placeholder="fieldHint(f)"
                   @blur="f.key === 'api_url' && f.dynamic !== true && current?.driver === 'epusdt' && refreshAssets()"
                 />
-                <div v-if="f.help && (current?.driver === 'upay' || (['epusdt', 'bepusdt'].includes(current?.driver || '') && f.key === 'api_url'))" class="text-12px opacity-70 mt-4px">
+                <NButton v-if="editingMPayKey && f.key === 'key'" size="small" text @click="form.values.key = ''; editingMPayKey = false">取消更换</NButton>
+                <div v-if="f.help && (current?.driver === 'mpay' || current?.driver === 'upay' || (['epusdt', 'bepusdt'].includes(current?.driver || '') && f.key === 'api_url'))" class="text-12px opacity-70 mt-4px">
                   {{ f.help }}
                 </div>
               </div>
@@ -897,10 +933,16 @@ onMounted(() => {
         </template>
 
         <!-- 回调地址（配置到支付平台 webhook/notify） -->
-        <template v-if="current?.callback_url">
+        <NAlert v-if="current?.driver === 'mpay' && !current.callback_url?.startsWith('https://')" type="warning">
+          请在站点设置中填写商城的公网 HTTPS 地址。配置完成前，商城会隐藏 MPAY 渠道。
+        </NAlert>
+        <template v-else-if="current?.callback_url">
           <NDivider title-placement="left" style="margin: 4px 0 16px">回调地址</NDivider>
           <NAlert type="info" :show-icon="true" title="异步通知回调地址" style="margin-bottom: 16px">
-            <div class="text-12px opacity-70 mb-8px">将该地址配置到支付平台的 webhook / 异步通知，用于接收支付结果</div>
+            <div v-if="current.driver === 'mpay'" class="text-12px opacity-70 mb-8px">
+              商城下单时自动发送此地址。请将通知域名和买家返回的商城域名加入 MPAY 应用的允许域名，并保留回调中的 channel_id 参数。
+            </div>
+            <div v-else class="text-12px opacity-70 mb-8px">将该地址配置到支付平台的 webhook / 异步通知，用于接收支付结果</div>
             <div class="flex items-center gap-8px">
               <code class="flex-1 text-12px break-all select-all bg-#f1f5f9 dark:bg-#333 rounded-6px px-8px py-6px">
                 {{ current.callback_url }}

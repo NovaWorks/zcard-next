@@ -61,6 +61,18 @@ export function createAppRouter(): Router {
 /** 登录守卫 + 尾斜杠规范化（注册到任意 router 实例；vite-ssg 与独立入口共用） */
 export function installRouterGuards(router: Router) {
   router.beforeEach(async (to, from) => {
+    // A signed cashier return only refreshes local state. Strip receipt fields
+    // before the auth guard can include them in a login redirect.
+    if (
+      (to.name === 'payment' || to.name === 'member') &&
+      to.query.sign && to.query.sign_type === 'MD5' && to.query.trade_status === 'TRADE_SUCCESS' &&
+      /^P[0-9]{19}$/.test(String(to.query.trade_no)) &&
+      /^ZP[0-9a-f]{30}$/.test(String(to.query.out_trade_no))
+    ) {
+      const query = { ...to.query };
+      for (const key of ['sign', 'sign_type', 'trade_status', 'trade_no', 'out_trade_no', 'pid', 'type', 'name', 'money', 'param']) delete query[key];
+      return { path: to.path, query, hash: to.hash, replace: true };
+    }
     // Capture before the route changes or a shorter detail page clamps scrollY.
     if (from.name === 'home' && to.name !== 'home') {
       catalogPositions.set(from.fullPath, { left: window.scrollX, top: window.scrollY });

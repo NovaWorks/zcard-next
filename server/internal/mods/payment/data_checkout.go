@@ -93,6 +93,14 @@ func (r *PaymentRepoImpl) price(ctx context.Context, ch *ent.PaymentChannel, bas
 		}
 		p.Total += p.Fee
 	}
+	if ch.Driver == "mpay" {
+		if err := adapter.ValidateMPayNotifyURL(r.callbackURLFor(ctx, ch)); err != nil {
+			return p, errors.BadRequest("payment.CHANNEL_CONFIG_INVALID", err.Error())
+		}
+		if p.Total > adapter.MPayMaxCents {
+			return p, errors.BadRequest("payment.INVALID_AMOUNT", "MPAY 含手续费金额不能超过 9,999,999.99 元")
+		}
+	}
 	if !money.ValidCents(p.Total) {
 		return p, errors.BadRequest("payment.INVALID_AMOUNT", "含手续费金额超出允许范围")
 	}

@@ -21,7 +21,7 @@ export interface PayOption {
 // 方式/渠道内置 emoji 回落（未配置自定义图标时）
 const EMOJI: Record<string, string> = {
   wallet: '💰', alipay: '🅰️', wxpay: '💬', wechat: '💬', qqpay: '🐧',
-  epay: '⚡', epusdt: '₮', bepusdt: '₮', upay: '₮', stripe: '🟦', paypal: '🅿️',
+  mpay: '💳', unionpay: '💳', bank: '🏦', epay: '⚡', epusdt: '₮', bepusdt: '₮', upay: '₮', stripe: '🟦', paypal: '🅿️',
 };
 
 export function emojiOf(code: string, driver: string) {

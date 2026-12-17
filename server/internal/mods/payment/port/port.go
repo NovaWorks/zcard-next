@@ -86,6 +86,7 @@ const RechargeCurrencyHoldReason = "充值实收币种待核对，请按原支�
 
 // CallbackFact 回调事实（VerifyCallback/ParseWebhook 的统一产出，四重校验的输入）。
 type CallbackFact struct {
+	Method          string
 	GatewayOrderRef string
 	Provider        string
 	ChannelOrderNo  string // 网关单号（独立字段隔离下游回传格式）

@@ -67,6 +67,9 @@ func (r *PaymentRepoImpl) checkPaymentUsage(ch *ent.PaymentChannel, method, scen
 	if err := checkPaymentUsage(ch, method, scene); err != nil {
 		return err
 	}
+	if ch.Driver == "mpay" {
+		return validateMPayChannel(ch, r.DecryptConfig(ch))
+	}
 	if ch.Driver == "upay" {
 		cfg, err := adapter.ParseUpayConfig(r.DecryptConfig(ch))
 		if err != nil {

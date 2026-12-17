@@ -272,7 +272,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 	defer cancel()
 	err = data.Tx(saveCtx, r.data, func(txCtx context.Context) error {
 		c := data.Client(txCtx, r.data)
-		current, err := r.lockBepusdtPayment(txCtx, p.ID)
+		current, err := r.lockPaymentAttempt(txCtx, p.ID)
 		if err != nil {
 			return err
 		}
@@ -353,7 +353,7 @@ func (r *PaymentRepoImpl) checkBepusdtConfigChange(ctx context.Context, ch *ent.
 
 // MySQL REPEATABLE READ may keep a stale snapshot after a no-op UPDATE.
 // Always use a locking read when supported; SQLite serializes writers instead.
-func (r *PaymentRepoImpl) lockBepusdtPayment(ctx context.Context, id uint64) (*ent.Payment, error) {
+func (r *PaymentRepoImpl) lockPaymentAttempt(ctx context.Context, id uint64) (*ent.Payment, error) {
 	c := data.Client(ctx, r.data)
 	if r.data.Dialect != db.SQLite {
 		return c.Payment.Query().Where(payment.ID(id)).ForUpdate().Only(ctx)

@@ -23,6 +23,11 @@ type gatewayAttempt struct {
 // Serialize gateway creation across tabs/processes, without holding a DB transaction
 // during network I/O. Recovery always uses the original gateway idempotency key.
 func (r *PaymentRepoImpl) dispatchPayment(ctx context.Context, p *ent.Payment, provider port.Provider, req port.CreatePaymentRequest) (*port.RedirectInfo, error) {
+	if p.DriverSnapshot == "mpay" {
+		if err := r.prepareMPay(ctx, p, &req); err != nil {
+			return nil, err
+		}
+	}
 	lease, err := bepusdtNonce()
 	if err != nil {
 		return nil, err

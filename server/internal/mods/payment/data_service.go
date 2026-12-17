@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
@@ -42,8 +43,9 @@ import (
 // AdminPaymentService 管理面支付服务。
 type AdminPaymentService struct {
 	adminv1.UnimplementedAdminPaymentServiceServer
-	repo *PaymentRepoImpl
-	data *data.Data
+	mpayCaptures sync.Map // reject concurrent administrator queries for the same payment
+	repo         *PaymentRepoImpl
+	data         *data.Data
 }
 
 // NewAdminPaymentService 构造。
@@ -100,6 +102,9 @@ func (s *AdminPaymentService) createChannel(ctx context.Context, req *adminv1.Cr
 		req.GetConfigJson(), req.GetFee(), feeType, req.GetEnabled(), req.GetSort(),
 		req.GetIcon(), methods, ChannelUsage{req.AllowPurchase, req.AllowMemberRecharge, req.AllowSupplyRecharge})
 	if err != nil {
+		if errors.Code(err) == 400 {
+			return nil, err
+		}
 		return nil, errors.InternalServer("payment.CREATE_FAILED", "创建失败（code 可能重复）")
 	}
 	ch, err = s.saveCheckout(ctx, ch, req.GetFeeBearer(), req.GetRecommended(), req.GetRecommendLabel(), req.GetRecommendDescription())
@@ -273,6 +278,9 @@ func (s *AdminPaymentService) updateChannel(ctx context.Context, req *adminv1.Up
 		return nil, errors.NotFound("payment.CHANNEL_NOT_FOUND", "渠道不存在")
 	}
 	if err != nil {
+		if errors.Code(err) == 400 {
+			return nil, err
+		}
 		if strings.HasPrefix(err.Error(), "payment.CHANNEL_BUSY") || strings.HasPrefix(err.Error(), "payment.CHANNEL_DELETED") || strings.HasPrefix(err.Error(), "payment.METHODS_INVALID") {
 			return nil, errors.BadRequest("payment.UPDATE_FAILED", err.Error())
 		}
@@ -355,7 +363,7 @@ func canCloseUnpaid(p *ent.Payment, now time.Time) bool {
 func (s *AdminPaymentService) CloseUnpaidPayment(ctx context.Context, req *adminv1.CloseUnpaidPaymentRequest) (*emptypb.Empty, error) {
 	subsiteID := tenancy.FromContext(ctx).SubsiteID
 	err := data.Tx(ctx, s.data, func(txCtx context.Context) error {
-		p, err := s.repo.lockBepusdtPayment(txCtx, req.GetId())
+		p, err := s.repo.lockPaymentAttempt(txCtx, req.GetId())
 		if ent.IsNotFound(err) {
 			return errors.NotFound("payment.NOT_FOUND", "支付单不存在")
 		}
@@ -392,6 +400,9 @@ func (s *AdminPaymentService) CapturePayment(ctx context.Context, req *adminv1.C
 	if err != nil {
 		return nil, errors.BadRequest("payment.CHANNEL_INVALID", "无法确定原支付渠道，请核对流水")
 	}
+	if ch.Driver == "mpay" && (p.SubsiteID != tenancy.FromContext(ctx).SubsiteID || p.DriverSnapshot != "mpay" || p.ChannelID != ch.ID || p.GatewayOrderRef == "" || p.Status != payment.StatusPending) {
+		return nil, errors.BadRequest("payment.CAPTURE_INVALID", "请核对原 MPAY 支付单与所属站点")
+	}
 	provider, err := s.repo.reg.Provider(ch.Driver)
 	if err != nil {
 		return nil, errors.BadRequest("payment.CHANNEL_UNSUPPORTED", "原支付驱动不可用")
@@ -399,6 +410,12 @@ func (s *AdminPaymentService) CapturePayment(ctx context.Context, req *adminv1.C
 	capr, ok := provider.(port.Capturer)
 	if !ok {
 		return nil, errors.BadRequest("payment.CAPTURE_UNSUPPORTED", "渠道不支持主动查单，请到网关核对到账")
+	}
+	if ch.Driver == "mpay" {
+		if _, busy := s.mpayCaptures.LoadOrStore(p.ID, struct{}{}); busy {
+			return nil, errors.Conflict("payment.IN_PROGRESS", "正在核对 MPAY 支付结果，请稍候")
+		}
+		defer s.mpayCaptures.Delete(p.ID)
 	}
 	var f *port.CallbackFact
 	if orderCapturer, ok := provider.(port.OrderCapturer); ok {
@@ -429,11 +446,20 @@ func (s *AdminPaymentService) CapturePayment(ctx context.Context, req *adminv1.C
 	if f == nil || !f.Success {
 		return nil, errors.BadRequest("payment.NOT_PAID", "上游尚未确认支付")
 	}
-	fact := CallbackFact{Channel: p.Channel, OrderNo: f.OrderNo, Amount: int64(f.Amount), Currency: f.Currency, Success: true, ChannelOrderNo: f.ChannelOrderNo, Raw: f.Raw}
+	fact := CallbackFact{ChannelID: ch.ID, Method: f.Method, GatewayOrderRef: f.GatewayOrderRef, Channel: p.Channel, OrderNo: f.OrderNo, Amount: int64(f.Amount), Currency: f.Currency, Success: true, ChannelOrderNo: f.ChannelOrderNo, Raw: f.Raw}
 	if err := s.repo.HandleCallback(ctx, p.ID, fact); err != nil {
+		if ch.Driver == "mpay" {
+			if errors.Code(err) == 400 {
+				return nil, err
+			}
+			return nil, errors.InternalServer("payment.CAPTURE_FAILED", "MPAY 补单失败，请核对原支付记录")
+		}
 		return nil, errors.InternalServer("payment.CAPTURE_FAILED", "补单失败: "+err.Error())
 	}
-	updated, _ := s.repo.GetPayment(ctx, req.GetId())
+	updated, err := s.repo.GetPayment(ctx, req.GetId())
+	if err != nil {
+		return nil, errors.InternalServer("payment.GET_FAILED", "读取补单结果失败，请刷新支付流水核对")
+	}
 	return s.adminPayment(ctx, updated), nil
 }
 
@@ -603,6 +629,9 @@ func (s *StorePaymentService) listChannelsForCurrency(ctx context.Context, scene
 			continue
 		}
 		if _, err := chargeCurrency(ch.Driver, s.repo.DecryptConfig(ch), baseCurrency); err != nil {
+			continue
+		}
+		if ch.Driver == "mpay" && (validateMPayChannel(ch, s.repo.DecryptConfig(ch)) != nil || adapter.ValidateMPayNotifyURL(s.repo.callbackURLFor(ctx, ch)) != nil) {
 			continue
 		}
 		if !channelAllows(ch, scene) {
@@ -810,7 +839,7 @@ func RegisterPaymentCallback(srv *khttp.Server, repo *PaymentRepoImpl, d *data.D
 			return ctx.JSON(http.StatusNotFound, map[string]string{"error": "channel not found"})
 		}
 		if err != nil {
-			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "channel lookup failed"})
 		}
 
 		// 3) 取 adapter + 解密凭据
@@ -841,11 +870,17 @@ func RegisterPaymentCallback(srv *khttp.Server, repo *PaymentRepoImpl, d *data.D
 			if !ok {
 				return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "driver has no callback verifier"})
 			}
-			form, err := parseCallbackForm(r, body)
+			var form map[string]string
+			if ch.Driver == "mpay" {
+				form, err = mpayCallbackForm(r, body, ch.ID)
+			} else {
+				form, err = parseCallbackForm(r, body)
+				delete(form, "channel_id")
+			}
 			if err != nil {
 				return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "parse failed"})
 			}
-			delete(form, "channel_id") // routing metadata is not part of gateway-signed fields
+
 			f, err = verifier.VerifyCallback(form, cfg)
 			if err != nil {
 				return ctx.JSON(http.StatusUnauthorized, map[string]string{"error": "verify failed"})
@@ -860,10 +895,12 @@ func RegisterPaymentCallback(srv *khttp.Server, repo *PaymentRepoImpl, d *data.D
 
 		// 6) 定位支付单（订单号定位；充值单 RCH<id> 前缀走 recharge 关联）
 		paymentID := uint64(0)
-		if isNativeCryptoDriver(ch.Driver) {
+		if isNativeCryptoDriver(ch.Driver) || ch.Driver == "mpay" {
 			matched, lookupErr := data.Client(ctx, d).Payment.Query().Where(payment.ChannelID(ch.ID), payment.DriverSnapshot(ch.Driver), payment.GatewayOrderRef(f.GatewayOrderRef)).Only(ctx)
 			if lookupErr == nil {
 				paymentID = matched.ID
+			} else if !ent.IsNotFound(lookupErr) {
+				return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "payment lookup failed"})
 			}
 		} else {
 			paymentID = locatePaymentByFact(ctx, d, channelCode, f)
@@ -876,6 +913,8 @@ func RegisterPaymentCallback(srv *khttp.Server, repo *PaymentRepoImpl, d *data.D
 		fact := CallbackFact{
 			Channel:         channelCode,
 			GatewayOrderRef: f.GatewayOrderRef,
+			ChannelID:       ch.ID,
+			Method:          f.Method,
 			ChannelOrderNo:  f.ChannelOrderNo,
 			OrderNo:         f.OrderNo,
 			Amount:          int64(f.Amount),
@@ -898,6 +937,12 @@ func RegisterPaymentCallback(srv *khttp.Server, repo *PaymentRepoImpl, d *data.D
 			return ctx.String(http.StatusOK, "success")
 		}
 		if err := repo.HandleCallback(ctx, paymentID, fact); err != nil {
+			if ch.Driver == "mpay" {
+				if errors.Code(err) == 400 || ent.IsConstraintError(err) {
+					return ctx.JSON(http.StatusConflict, map[string]string{"error": "receipt mismatch"})
+				}
+				return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": "settlement failed"})
+			}
 			return ctx.JSON(http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		}
 		// 应答体渠道感知（Acker 能力位）：epusdt 类网关要求纯文本 "ok"；
@@ -929,6 +974,9 @@ func RegisterPaymentCallback(srv *khttp.Server, repo *PaymentRepoImpl, d *data.D
 		provider, err := repo.reg.Provider(ch.Driver)
 		if err != nil {
 			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "unsupported driver"})
+		}
+		if ch.Driver != "paypal" {
+			return ctx.JSON(http.StatusBadRequest, map[string]string{"error": "unsupported return driver"})
 		}
 		capturer, ok := provider.(port.Capturer)
 		if !ok {

@@ -1335,6 +1335,7 @@ type Payment struct {
 	CaptureSupported bool                   `protobuf:"varint,15,opt,name=capture_supported,json=captureSupported,proto3" json:"capture_supported,omitempty"`
 	CanCloseUnpaid   bool                   `protobuf:"varint,16,opt,name=can_close_unpaid,json=canCloseUnpaid,proto3" json:"can_close_unpaid,omitempty"`
 	Currency         string                 `protobuf:"bytes,17,opt,name=currency,proto3" json:"currency,omitempty"`
+	GatewayOrderRef  string                 `protobuf:"bytes,18,opt,name=gateway_order_ref,json=gatewayOrderRef,proto3" json:"gateway_order_ref,omitempty"` // MPAY 商户单号，供后台核账
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1484,6 +1485,13 @@ func (x *Payment) GetCanCloseUnpaid() bool {
 func (x *Payment) GetCurrency() string {
 	if x != nil {
 		return x.Currency
+	}
+	return ""
+}
+
+func (x *Payment) GetGatewayOrderRef() string {
+	if x != nil {
+		return x.GatewayOrderRef
 	}
 	return ""
 }
@@ -2016,7 +2024,7 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\x15CapturePaymentRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"0\n" +
 	"\x19CloseUnpaidPaymentRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"\xa8\x04\n" +
+	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"\xd4\x04\n" +
 	"\aPayment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x19\n" +
@@ -2037,7 +2045,8 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\x0fdriver_snapshot\x18\x0e \x01(\tR\x0edriverSnapshot\x12+\n" +
 	"\x11capture_supported\x18\x0f \x01(\bR\x10captureSupported\x12(\n" +
 	"\x10can_close_unpaid\x18\x10 \x01(\bR\x0ecanCloseUnpaid\x12\x1a\n" +
-	"\bcurrency\x18\x11 \x01(\tR\bcurrency\"\x9c\x04\n" +
+	"\bcurrency\x18\x11 \x01(\tR\bcurrency\x12*\n" +
+	"\x11gateway_order_ref\x18\x12 \x01(\tR\x0fgatewayOrderRef\"\x9c\x04\n" +
 	"\x13CreateRefundRequest\x12\x1f\n" +
 	"\vrequest_key\x18\v \x01(\tR\n" +
 	"requestKey\x122\n" +

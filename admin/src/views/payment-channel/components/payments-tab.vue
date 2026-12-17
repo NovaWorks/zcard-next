@@ -29,6 +29,7 @@ const payments = ref<any[]>([]);
 const nextCursor = ref(0);
 const statusFilter = ref<string>("");
 const orderNo = ref("");
+const capturingId = ref<number | null>(null);
 const closingId = ref<number | null>(null);
 
 // 快捷筛选卡片（与 statusTag 同色系）
@@ -56,6 +57,10 @@ const columns: DataTableColumns<any> = [
         row.review_reason,
       ])
     : "-" },
+  {
+    title: "商户单号", key: "gateway_order_ref", width: 200,
+    render: row => row.gateway_order_ref ? h("code", { style: "overflow-wrap:anywhere;user-select:all" }, row.gateway_order_ref) : "—",
+  },
   { title: "渠道单号", key: "channel_order_no", width: 180, ellipsis: { tooltip: true } },
   {
     title: "应收（含手续费）",
@@ -64,7 +69,7 @@ const columns: DataTableColumns<any> = [
     render: (row) => formatMoney(row.amount_cents, row.currency),
   },
   { title: "用户手续费", key: "fee_cents", width: 110, render: (row) => formatMoney(row.fee_cents || 0, row.currency) },
-  { title: "实收", key: "charged_cents", width: 110, render: (row) => row.status === "success" ? formatMoney(row.charged_cents || 0, row.currency) : "—" },
+  { title: "确认金额", key: "charged_cents", width: 110, render: (row) => row.status === "success" ? formatMoney(row.charged_cents || 0, row.currency) : "—" },
   {
     title: "状态",
     key: "status",
@@ -91,8 +96,8 @@ const columns: DataTableColumns<any> = [
       if (row.status !== "pending" || !checkAuth("payment:capture")) return null;
       if (row.capture_supported) {
         return h(NPopconfirm, { onPositiveClick: () => handleCapture(row) }, {
-          trigger: () => h(NButton, { size: "small", type: "primary", secondary: true }, { default: () => "补单" }),
-          default: () => "主动向渠道查单并按网关结果处理，确定？",
+          trigger: () => h(NButton, { size: "small", type: "primary", loading: capturingId.value === row.id, secondary: true }, { default: () => "补单" }),
+          default: () => row.driver_snapshot === "mpay" ? "请先核实收款，确认没有暂缓通知或退款争议。查单确认已付款后将发货或入账，继续吗？" : "主动向渠道查单并按网关结果处理，确定？",
         });
       }
       if (row.can_close_unpaid) {
@@ -127,10 +132,16 @@ async function load(reset = true) {
 }
 
 async function handleCapture(row: any) {
-  const { error } = await capturePayment(row.id);
-  if (!error) {
-    window.$message?.success("补单已执行（结果以支付单状态为准）");
-    load();
+  if (capturingId.value !== null) return;
+  capturingId.value = row.id;
+  try {
+    const { error } = await capturePayment(row.id);
+    if (!error) {
+      window.$message?.success("补单已执行（结果以支付单状态为准）");
+      await load();
+    }
+  } finally {
+    capturingId.value = null;
   }
 }
 

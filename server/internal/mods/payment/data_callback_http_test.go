@@ -23,7 +23,7 @@ import (
 )
 
 func TestHTTPCallbackPaysAndDelivers(t *testing.T) {
-	for _, method := range []string{"POST", "GET", "JSON", "BEPUSDT", "XUNHUPAY"} {
+	for _, method := range []string{"POST", "GET", "JSON", "BEPUSDT", "XUNHUPAY", "MPAY"} {
 		t.Run(method, func(t *testing.T) { testHTTPCallbackPaysAndDelivers(t, method) })
 	}
 }
@@ -42,11 +42,19 @@ func testHTTPCallbackPaysAndDelivers(t *testing.T, method string) {
 	if method == "XUNHUPAY" {
 		driver, cfg = "xunhupay", `{"appid":"test-app","appsecret":"test-secret"}`
 	}
-	ch, err := repo.CreateChannel(ctx, "form gateway", "form-test", driver, cfg, 0, "fixed", true, 0, "", nil)
+	var methods []map[string]any
+	if method == "MPAY" {
+		driver, cfg = "mpay", mpayTestCfg
+		methods, _ = methodsJSON(mpayTestMethods)
+	}
+	ch, err := repo.CreateChannel(ctx, "form gateway", "form-test", driver, cfg, 0, "fixed", true, 0, "", methods)
 	if err != nil {
 		t.Fatal(err)
 	}
 	o, p := seedPendingOrder(t, d, "form-test", 1000)
+	if method == "MPAY" {
+		p = d.Client.Payment.UpdateOneID(p.ID).SetChannelID(ch.ID).SetDriverSnapshot(driver).SetGatewayOrderRef("ZP" + strings.Repeat("a", 30)).SetPricingSnapshot(pricingJSON(paymentPricing{Method: "wxpay", BaseCurrency: "CNY", Total: 1000, Base: 1000})).SaveX(ctx)
+	}
 	if method == "XUNHUPAY" {
 		p = d.Client.Payment.UpdateOneID(p.ID).SetChannelID(ch.ID).SetDriverSnapshot(driver).SetGatewayOrderRef("ZP-delivery").SaveX(ctx)
 	}
@@ -110,6 +118,9 @@ func testHTTPCallbackPaysAndDelivers(t *testing.T, method string) {
 	RegisterPaymentCallback(srv, repo, d)
 	for i := 0; i < 2; i++ {
 		requestMethod, target, contentType, body := "POST", fmt.Sprintf("/payments/callback/form-test?channel_id=%d", ch.ID), "application/x-www-form-urlencoded", form.Encode()
+		if method == "MPAY" {
+			requestMethod, target, body = "GET", mpayNotice(p, map[string]string{"money": "10.00"}), ""
+		}
 		if method == "GET" {
 			requestMethod, target, body = "GET", target+"&"+body, ""
 		}

@@ -12181,6 +12181,8 @@ components:
                     type: boolean
                 currency:
                     type: string
+                gatewayOrderRef:
+                    type: string
             description: Payment 支付单。
         zcard.api.admin.v1.PendingOrder:
             type: object

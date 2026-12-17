@@ -1,4 +1,5 @@
 {
+  "请按 MPAY 收银台显示的准确金额和备注付款，已付款请勿重复支付。": "Pay the exact amount shown by MPAY and follow its payment note instructions. Do not pay twice.",
   "此账号的待付款订单已达上限，请先支付或取消已有订单": "This account has reached its unpaid order limit. Pay or cancel an existing order first.",
   "此网络的待付款订单已达上限，请先处理已有订单": "This network has reached its unpaid order limit. Resolve an existing order first.",
   "此账号下单过于频繁，请稍后重试": "This account has placed too many orders. Try again later.",

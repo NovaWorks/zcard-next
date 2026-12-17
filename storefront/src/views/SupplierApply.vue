@@ -195,6 +195,7 @@
             <PaymentBreakdown :quote="(rechargeRedirect || rechargeQrcode) ? paidQuote : quote" :loading="!rechargeRedirect && !rechargeQrcode && quoteLoading" :error="quoteError" recharge @retry="refreshQuote" />
             <!-- 支付跳转 -->
             <div v-if="rechargeRedirect" style="margin-top: 12px;">
+              <p v-if="rechargeChannels.find(c => c.code === rechargeChannel)?.driver === 'mpay'" class="muted">{{ $t('请按 MPAY 收银台显示的准确金额和备注付款，已付款请勿重复支付。') }}</p>
               <button class="btn" style="width:100%" @click="openRechargeCheckout">{{ $t('去支付（跳转收银台）') }}</button>
               <div class="muted" style="text-align: center; margin-top: 6px;">{{ $t('支付完成后余额自动到账') }}</div>
             </div>

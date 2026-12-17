@@ -241,6 +241,7 @@
         <div class="rc-qr-title">{{ $t('正在前往收银台') }}</div>
         <PaymentBreakdown :quote="paidQuote" recharge />
         <div class="muted">{{ $t('使用 {0} 完成支付；充值单金额 {1}', [selectedOption?.name || $t('所选渠道'), formatBaseMoney(pendingAmountCents)]) }}</div>
+        <p v-if="rechargeChannels.find(c => c.code === rechargeChannel)?.driver === 'mpay'" class="muted">{{ $t('请按 MPAY 收银台显示的准确金额和备注付款，已付款请勿重复支付。') }}</p>
         <div class="rc-btn-row">
           <button class="btn" @click="openRedirect">{{ $t('重新打开收银台') }}</button>
           <button v-if="!rechargeParams" class="btn secondary" @click="copyLink">{{ $t('复制支付链接') }}</button>

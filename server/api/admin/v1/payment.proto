@@ -218,6 +218,7 @@ message Payment {
   bool capture_supported = 15;
   bool can_close_unpaid = 16;
   string currency = 17;
+  string gateway_order_ref = 18; // MPAY 商户单号，供后台核账
 }
 
 message CreateRefundRequest {
