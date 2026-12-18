@@ -23,6 +23,14 @@ service AdminPaymentService {
   rpc FieldOptions(FieldOptionsRequest) returns (FieldOptionsReply) {
     option (google.api.http) = { get: "/api/v1/admin/payment/drivers/{code}/field-options" };
   }
+  // Probe the saved application without disclosing its credentials.
+  rpc TestMPayConnection(MPayChannelRequest) returns (MPayConnectionReply) {
+    option (google.api.http) = { post: "/api/v1/admin/payment/channels/{id}/mpay/test" body: "*" };
+  }
+  // Compare a page of upstream orders without settling any payments.
+  rpc ReconcileMPay(MPayReconcileRequest) returns (MPayReconcileReply) {
+    option (google.api.http) = { post: "/api/v1/admin/payment/channels/{id}/mpay/reconcile" body: "*" };
+  }
   rpc CreateChannel(CreateChannelRequest) returns (Channel) {
     option (google.api.http) = { post: "/api/v1/admin/payment/channels" body: "*" };
   }
@@ -219,6 +227,8 @@ message Payment {
   bool can_close_unpaid = 16;
   string currency = 17;
   string gateway_order_ref = 18; // MPAY 商户单号，供后台核账
+  int64 mpay_cny_cents = 19;
+  string mpay_rate = 20; // 每单位原币对应人民币金额
 }
 
 message CreateRefundRequest {
@@ -262,4 +272,31 @@ message RefundOrder {
   uint64 operator_id = 13;
   string amount = 14;
   string currency = 15; // original order accounting currency
+}
+
+message MPayChannelRequest {
+  uint64 id = 1;
+}
+message MPayConnectionReply {
+  string pid = 1;
+  bool active = 2;
+}
+message MPayReconcileRequest {
+  uint64 id = 1;
+  int32 page = 2;
+}
+message MPayReconcileReply {
+  repeated MPayComparison items = 1;
+  bool has_more = 2;
+}
+message MPayComparison {
+  string merchant_ref = 1;
+  string trade_no = 2;
+  string method = 3;
+  string money = 4;
+  bool paid = 5;
+  uint64 payment_id = 6;
+  string local_status = 7;
+  string result = 8;
+  string expected_money = 9;
 }

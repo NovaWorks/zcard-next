@@ -20,6 +20,8 @@ type CreatePaymentRequest struct {
 	Channel         string      // 渠道码
 	Amount          money.Cents // 应收（基础货币分；记账与核对权威值）
 	Subject         string
+	ClientIP        string // Transport peer after trusted proxy resolution.
+	MPayDevice      string // MPAY includes the original device in its creation fingerprint.
 	ReturnURL       string
 	NotifyBaseURL   string
 	IdempotencyKey  string          // 写接口幂等（）
@@ -54,13 +56,16 @@ type CryptoPayment struct {
 
 // RechargePaymentInfo 充值支付单发起结果（wallet 模块消费）。
 type RechargePaymentInfo struct {
-	BaseCents     int64
-	FeeCents      int64
-	TotalCents    int64
-	PaymentID     uint64
-	Type          string // redirect / qrcode / params
-	Payload       string
-	CryptoPayment *CryptoPayment
+	ChargedCurrency  string
+	ChargedUnits     int64
+	ChargedPrecision int32
+	BaseCents        int64
+	FeeCents         int64
+	TotalCents       int64
+	PaymentID        uint64
+	Type             string // redirect / qrcode / params
+	Payload          string
+	CryptoPayment    *CryptoPayment
 }
 
 // RechargePayer 充值支付单创建端口（wallet 模块消费，通道 A）：

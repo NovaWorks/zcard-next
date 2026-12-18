@@ -3307,6 +3307,56 @@ paths:
                 "200":
                     description: OK
                     content: {}
+    /api/v1/admin/payment/channels/{id}/mpay/reconcile:
+        post:
+            tags:
+                - AdminPaymentService
+            description: Compare a page of upstream orders without settling any payments.
+            operationId: AdminPaymentService_ReconcileMPay
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/zcard.api.admin.v1.MPayReconcileRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/zcard.api.admin.v1.MPayReconcileReply'
+    /api/v1/admin/payment/channels/{id}/mpay/test:
+        post:
+            tags:
+                - AdminPaymentService
+            description: Probe the saved application without disclosing its credentials.
+            operationId: AdminPaymentService_TestMPayConnection
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/zcard.api.admin.v1.MPayChannelRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/zcard.api.admin.v1.MPayConnectionReply'
     /api/v1/admin/payment/drivers:
         get:
             tags:
@@ -11783,6 +11833,56 @@ components:
                 revision:
                     type: integer
                     format: int32
+        zcard.api.admin.v1.MPayChannelRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+        zcard.api.admin.v1.MPayComparison:
+            type: object
+            properties:
+                merchantRef:
+                    type: string
+                tradeNo:
+                    type: string
+                method:
+                    type: string
+                money:
+                    type: string
+                paid:
+                    type: boolean
+                paymentId:
+                    type: string
+                localStatus:
+                    type: string
+                result:
+                    type: string
+                expectedMoney:
+                    type: string
+        zcard.api.admin.v1.MPayConnectionReply:
+            type: object
+            properties:
+                pid:
+                    type: string
+                active:
+                    type: boolean
+        zcard.api.admin.v1.MPayReconcileReply:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/zcard.api.admin.v1.MPayComparison'
+                hasMore:
+                    type: boolean
+        zcard.api.admin.v1.MPayReconcileRequest:
+            type: object
+            properties:
+                id:
+                    type: string
+                page:
+                    type: integer
+                    format: int32
         zcard.api.admin.v1.ManageProductListingReply:
             type: object
             properties:
@@ -12182,6 +12282,10 @@ components:
                 currency:
                     type: string
                 gatewayOrderRef:
+                    type: string
+                mpayCnyCents:
+                    type: string
+                mpayRate:
                     type: string
             description: Payment 支付单。
         zcard.api.admin.v1.PendingOrder:

@@ -44,6 +44,7 @@ import (
 type AdminPaymentService struct {
 	adminv1.UnimplementedAdminPaymentServiceServer
 	mpayCaptures sync.Map // reject concurrent administrator queries for the same payment
+	mpayChecks   sync.Map
 	repo         *PaymentRepoImpl
 	data         *data.Data
 }
@@ -605,7 +606,7 @@ func (s *StorePaymentService) USDCheckoutBlocker(ctx context.Context) (string, e
 		return "", err
 	}
 	if len(target.Channels) == 0 {
-		return "切换 USD 后没有可用的在线购买渠道。请先配置可用于 USD 订单的店铺收款渠道；使用 UPAY PRO 时请保留已启用的 CNY 货币。", nil
+		return "切换 USD 后没有可用的在线购买渠道。请先配置可用于 USD 订单的店铺收款渠道；使用 UPAY PRO 或 MPAY 换算时请保留已启用的 CNY 货币。", nil
 	}
 	return "", nil
 }
@@ -618,14 +619,14 @@ func (s *StorePaymentService) listChannelsForCurrency(ctx context.Context, scene
 	if err != nil {
 		return nil, errors.InternalServer("payment.LIST_FAILED", "读取渠道失败")
 	}
-	var upayFXReady bool
-	if baseCurrency == "USD" && s.repo.currency != nil {
+	var cnyFXReady bool
+	if baseCurrency != "CNY" && s.repo.currency != nil {
 		rate, _, err := s.repo.currency.CurrencyByCode(ctx, "CNY")
-		upayFXReady = err == nil && usableChargeRate(rate)
+		cnyFXReady = err == nil && usableChargeRate(rate)
 	}
 	reply := &storefrontv1.ChannelListReply{}
 	for _, ch := range rows {
-		if ch.Driver == "upay" && baseCurrency == "USD" && !upayFXReady {
+		if (ch.Driver == "upay" || ch.Driver == "mpay") && baseCurrency != "CNY" && !cnyFXReady {
 			continue
 		}
 		if _, err := chargeCurrency(ch.Driver, s.repo.DecryptConfig(ch), baseCurrency); err != nil {

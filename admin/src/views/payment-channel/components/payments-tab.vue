@@ -59,7 +59,13 @@ const columns: DataTableColumns<any> = [
     : "-" },
   {
     title: "商户单号", key: "gateway_order_ref", width: 200,
-    render: row => row.gateway_order_ref ? h("code", { style: "overflow-wrap:anywhere;user-select:all" }, row.gateway_order_ref) : "—",
+    render: row => row.gateway_order_ref ? h("div", [
+      h("code", { style: "overflow-wrap:anywhere;user-select:all" }, row.gateway_order_ref),
+      Number(row.mpay_cny_cents) > 0 && h("div", { class: "text-12px" }, [
+        "MPAY 应收 " + formatMoney(row.mpay_cny_cents, "CNY"),
+        row.mpay_rate && h("div", `1 ${row.currency} = ${row.mpay_rate} CNY`),
+      ]),
+    ]) : "—",
   },
   { title: "渠道单号", key: "channel_order_no", width: 180, ellipsis: { tooltip: true } },
   {

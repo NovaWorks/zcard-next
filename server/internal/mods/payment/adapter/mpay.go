@@ -37,11 +37,13 @@ func (*MPayAdapter) Type() string { return "mpay" }
 func (*MPayAdapter) SuccessAck() string { return "success" }
 
 func (*MPayAdapter) Meta() port.DriverMeta {
-	return port.DriverMeta{Name: "MPAY 码支付", Icon: "mpay", Description: "MPAY V1 人民币收款，支持支付宝、微信、云闪付与银行卡转账"}
+	return port.DriverMeta{Name: "MPAY 码支付", Icon: "mpay", Description: "MPAY V1 人民币收款，可将外币订单按汇率换算为人民币"}
 }
 
 func (*MPayAdapter) ConfigFields() []port.ConfigField {
 	return []port.ConfigField{
+		{Key: "mode", Label: "下单方式", Type: "select", Default: "submit", Options: []port.ConfigOption{{Label: "页面跳转", Value: "submit"}, {Label: "API 下单", Value: "mapi"}}, Help: "API 模式由服务器获取收银台链接，需正确配置可信代理和买家 IP。"},
+		{Key: "fx", Label: "外币订单", Type: "select", Default: "cny", Options: []port.ConfigOption{{Label: "仅限人民币订单", Value: "cny"}, {Label: "按汇率换算成人民币", Value: "convert"}}, Help: "外币结算时须启用 CNY 并设置汇率。按含手续费总额换算，锁定下单汇率，按原币入账。"},
 		{Key: "api_url", Label: "网关地址", Type: "text", Required: true, Placeholder: "https://pay.example.com", Help: "填写 MPAY 站点根地址。应用允许域名需包含商城通知和返回域名。"},
 		{Key: "pid", Label: "应用 PID", Type: "text", Required: true},
 		{Key: "key", Label: "应用 KEY", Type: "password", Required: true, Sensitive: true, Help: "首次发起支付后凭据锁定。如需更换应用，请新建渠道。"},
@@ -61,14 +63,15 @@ var (
 	mpayDomain    = regexp.MustCompile(`^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z][a-zA-Z0-9-]{0,62}$`)
 )
 
-type MPayConfig struct{ Origin, PID, Key string }
+type MPayConfig struct{ Origin, PID, Key, Mode, FX string }
+
+// Reserved local choice for submit.php without a type.
+const MPayCashier = "mpay_cashier"
+
+var mpayType = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 
 func MPayMethod(method string) bool {
-	switch method {
-	case "alipay", "wxpay", "unionpay", "bank":
-		return true
-	}
-	return false
+	return method != MPayCashier && mpayType.MatchString(method)
 }
 
 func mpayURL(raw string) (*url.URL, error) {
@@ -95,8 +98,24 @@ func mpayURL(raw string) (*url.URL, error) {
 
 func ParseMPayConfig(raw json.RawMessage) (MPayConfig, error) {
 	var m map[string]string
-	if json.Unmarshal(raw, &m) != nil || len(m) != 3 || !mpayPID.MatchString(m["pid"]) {
+	if json.Unmarshal(raw, &m) != nil || !mpayPID.MatchString(m["pid"]) {
 		return MPayConfig{}, errors.New("mpay: 请填写网关、1 至 32 位正整数 PID 和应用 KEY")
+	}
+	for field := range m {
+		switch field {
+		case "api_url", "pid", "key", "mode", "fx":
+		default:
+			return MPayConfig{}, errors.New("mpay: 不支持的配置字段")
+		}
+	}
+	if m["mode"] == "" {
+		m["mode"] = "submit"
+	}
+	if m["fx"] == "" {
+		m["fx"] = "cny"
+	}
+	if (m["mode"] != "submit" && m["mode"] != "mapi") || (m["fx"] != "cny" && m["fx"] != "convert") {
+		return MPayConfig{}, errors.New("mpay: 下单方式或币种配置错误")
 	}
 	k := m["key"]
 	if k == "" || k == "****" || len(k) > 512 || strings.TrimSpace(k) != k || strings.ContainsAny(k, "\r\n\x00") {
@@ -106,7 +125,7 @@ func ParseMPayConfig(raw json.RawMessage) (MPayConfig, error) {
 	if e != nil || u.RawQuery != "" || u.ForceQuery || u.RawPath != "" || (u.Path != "" && u.Path != "/" && u.Path != "/submit.php") {
 		return MPayConfig{}, errors.New("mpay: 请输入公网 HTTPS 网关根地址")
 	}
-	return MPayConfig{Origin: "https://" + strings.ToLower(u.Host), PID: m["pid"], Key: k}, nil
+	return MPayConfig{Origin: "https://" + strings.ToLower(u.Host), PID: m["pid"], Key: k, Mode: m["mode"], FX: m["fx"]}, nil
 }
 
 func (*MPayAdapter) ValidateConfig(raw json.RawMessage) error {
@@ -124,15 +143,22 @@ func ValidateMPayNotifyURL(raw string) error {
 	return nil
 }
 
-func (*MPayAdapter) CreatePayment(_ context.Context, req port.CreatePaymentRequest) (*port.RedirectInfo, error) {
+func (a *MPayAdapter) CreatePayment(ctx context.Context, req port.CreatePaymentRequest) (*port.RedirectInfo, error) {
 	c, e := ParseMPayConfig(req.Config)
 	if e != nil {
 		return nil, e
 	}
-	if req.Amount < 1 || req.Amount > MPayMaxCents || req.ChargedUnits != 0 || (req.ChargedCurrency != "" && req.ChargedCurrency != "CNY") {
+	cents := int64(req.Amount)
+	if req.ChargedUnits != 0 {
+		if c.FX != "convert" || req.ChargedCurrency != "CNY" {
+			return nil, errors.New("mpay: 订单换算币种不匹配")
+		}
+		cents = req.ChargedUnits
+	}
+	if req.Amount < 1 || cents < 1 || cents > MPayMaxCents || (req.ChargedCurrency != "" && req.ChargedCurrency != "CNY") {
 		return nil, errors.New("mpay: 人民币金额超限")
 	}
-	if !mpayRef.MatchString(req.GatewayOrderRef) || req.OrderNo != req.GatewayOrderRef || !MPayMethod(req.MethodCode) || req.MethodParams["type"] != req.MethodCode || req.Subject == "" || len(req.Subject) > 127 {
+	if !mpayRef.MatchString(req.GatewayOrderRef) || req.OrderNo != req.GatewayOrderRef || !(MPayMethod(req.MethodCode) || req.MethodCode == MPayCashier && c.Mode == "submit") || req.MethodParams["type"] != req.MethodCode || req.Subject == "" || len(req.Subject) > 127 {
 		return nil, errors.New("mpay: 订单或支付方式无效")
 	}
 	if e := ValidateMPayNotifyURL(req.NotifyBaseURL); e != nil {
@@ -144,9 +170,25 @@ func (*MPayAdapter) CreatePayment(_ context.Context, req port.CreatePaymentReque
 	params := map[string]string{
 		"pid": c.PID, "type": req.MethodCode, "out_trade_no": req.GatewayOrderRef,
 		"notify_url": req.NotifyBaseURL, "return_url": req.ReturnURL,
-		"name": req.Subject, "money": centsToYuan(int64(req.Amount)), "sign_type": "MD5",
+		"name": req.Subject, "money": centsToYuan(cents), "sign_type": "MD5",
+	}
+	if req.MethodCode == MPayCashier {
+		delete(params, "type")
+	}
+	if c.Mode == "mapi" {
+		if net.ParseIP(req.ClientIP) == nil {
+			return nil, errors.New("mpay: 缺少有效的买家 IP")
+		}
+		params["clientip"] = req.ClientIP
+		params["device"] = req.MPayDevice
+		if params["device"] == "" {
+			params["device"] = MPayDevice(ctx)
+		}
 	}
 	params["sign"] = md5Hex(sortParams(params, "sign", "sign_type") + c.Key)
+	if c.Mode == "mapi" {
+		return a.createAPI(ctx, c, params)
+	}
 	return &port.RedirectInfo{Type: "params", Payload: jsonMust(map[string]any{"url": c.Origin + "/submit.php", "method": "POST", "params": params})}, nil
 }
 
@@ -193,36 +235,11 @@ func (a *MPayAdapter) query(ctx context.Context, field, id string, cfg json.RawM
 		return nil, errors.New("mpay: 查单单号错误")
 	}
 	form := url.Values{"act": {"order"}, "pid": {c.PID}, "key": {c.Key}, field: {id}}
-	req, e := http.NewRequestWithContext(ctx, http.MethodPost, c.Origin+"/api.php", strings.NewReader(form.Encode()))
-	if e != nil {
-		return nil, errors.New("mpay: 查单请求无效")
+	var r MPayOrder
+	if e = a.post(ctx, c.Origin+"/api.php", form, &r); e != nil {
+		return nil, e
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, e := a.client.Do(req)
-	if e != nil {
-		return nil, errors.New("mpay: 无法连接网关，请稍后核对")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == 429 {
-		if n, err := strconv.ParseUint(resp.Header.Get("Retry-After"), 10, 32); err == nil {
-			return nil, fmt.Errorf("mpay: 查询受限，请在 %d 秒后重试", n)
-		}
-		return nil, errors.New("mpay: 查询受限，请稍后重试")
-	}
-	if resp.StatusCode/100 != 2 {
-		return nil, fmt.Errorf("mpay: 查单 HTTP %d", resp.StatusCode)
-	}
-	var r struct {
-		Code   int
-		Status *int
-		PID    string
-		Ref    string `json:"out_trade_no"`
-		Trade  string `json:"trade_no"`
-		Type   string
-		Money  string
-	}
-	body, e := io.ReadAll(resp.Body)
-	if e != nil || json.Unmarshal(body, &r) != nil || r.Code != 1 || r.Status == nil {
+	if r.Code != 1 || r.Status == nil {
 		return nil, errors.New("mpay: 查单失败，请核对应用和原订单")
 	}
 	if r.PID != c.PID || field == "trade_no" && id != r.Trade || field == "out_trade_no" && id != r.Ref {
@@ -236,4 +253,32 @@ func (a *MPayAdapter) query(ctx context.Context, field, id string, cfg json.RawM
 	default:
 		return nil, errors.New("mpay: 未知支付状态")
 	}
+}
+
+func (a *MPayAdapter) post(ctx context.Context, target string, form url.Values, result any) error {
+	req, e := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(form.Encode()))
+	if e != nil {
+		return errors.New("mpay: 请求无效")
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, e := a.client.Do(req)
+	if e != nil {
+		return errors.New("mpay: 无法连接网关，请稍后核对")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 429 {
+		if n, err := strconv.ParseUint(resp.Header.Get("Retry-After"), 10, 32); err == nil {
+			return fmt.Errorf("mpay: 查询受限，请在 %d 秒后重试", n)
+		}
+		return errors.New("mpay: 查询受限，请稍后重试")
+	}
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("mpay: 请求 HTTP %d", resp.StatusCode)
+	}
+
+	body, e := io.ReadAll(resp.Body)
+	if e != nil || json.Unmarshal(body, result) != nil {
+		return errors.New("mpay: 网关响应无效")
+	}
+	return nil
 }

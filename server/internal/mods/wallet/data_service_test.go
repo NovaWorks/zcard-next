@@ -24,7 +24,7 @@ type fakePayer struct {
 
 func (f *fakePayer) CreateRechargePayment(_ context.Context, rechargeOrderID uint64, channel, method string, _ money.Cents) (*paymentport.RechargePaymentInfo, error) {
 	f.calls++
-	return &paymentport.RechargePaymentInfo{PaymentID: 900 + uint64(f.calls), Type: "redirect", Payload: "https://pay.example/1"}, nil
+	return &paymentport.RechargePaymentInfo{ChargedCurrency: "CNY", ChargedUnits: 72000, ChargedPrecision: 2, PaymentID: 900 + uint64(f.calls), Type: "redirect", Payload: "https://pay.example/1"}, nil
 }
 
 // fakeSettings 充值档位假实现（settings.recharge 组键值）。
@@ -105,6 +105,9 @@ func TestRechargeFailClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 充值单 pending，赠送服务端算定
+	if q := reply.GetQuote(); q.GetChargedCurrency() != "CNY" || q.GetChargedUnits() != 72000 || q.GetChargedPrecision() != 2 {
+		t.Fatalf("lost gateway amount after recharge: %v", q)
+	}
 	ro, err := repo.data.Client.RechargeOrder.Get(ctx, reply.RechargeId)
 	if err != nil {
 		t.Fatal(err)

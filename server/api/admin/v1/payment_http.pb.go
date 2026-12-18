@@ -29,6 +29,8 @@ const OperationAdminPaymentServiceListChannels = "/zcard.api.admin.v1.AdminPayme
 const OperationAdminPaymentServiceListDrivers = "/zcard.api.admin.v1.AdminPaymentService/ListDrivers"
 const OperationAdminPaymentServiceListPayments = "/zcard.api.admin.v1.AdminPaymentService/ListPayments"
 const OperationAdminPaymentServiceListRefunds = "/zcard.api.admin.v1.AdminPaymentService/ListRefunds"
+const OperationAdminPaymentServiceReconcileMPay = "/zcard.api.admin.v1.AdminPaymentService/ReconcileMPay"
+const OperationAdminPaymentServiceTestMPayConnection = "/zcard.api.admin.v1.AdminPaymentService/TestMPayConnection"
 const OperationAdminPaymentServiceUpdateChannel = "/zcard.api.admin.v1.AdminPaymentService/UpdateChannel"
 
 type AdminPaymentServiceHTTPServer interface {
@@ -51,6 +53,10 @@ type AdminPaymentServiceHTTPServer interface {
 	// ListPayments ── 支付单 ──
 	ListPayments(context.Context, *ListPaymentsRequest) (*ListPaymentsReply, error)
 	ListRefunds(context.Context, *ListRefundsRequest) (*ListRefundsReply, error)
+	// ReconcileMPay Compare a page of upstream orders without settling any payments.
+	ReconcileMPay(context.Context, *MPayReconcileRequest) (*MPayReconcileReply, error)
+	// TestMPayConnection Probe the saved application without disclosing its credentials.
+	TestMPayConnection(context.Context, *MPayChannelRequest) (*MPayConnectionReply, error)
 	UpdateChannel(context.Context, *UpdateChannelRequest) (*Channel, error)
 }
 
@@ -59,6 +65,8 @@ func RegisterAdminPaymentServiceHTTPServer(s *http.Server, srv AdminPaymentServi
 	r.Handle("GET", "/api/v1/admin/payment/channels", _AdminPaymentService_ListChannels0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/admin/payment/drivers", _AdminPaymentService_ListDrivers0_HTTP_Handler(srv))
 	r.Handle("GET", "/api/v1/admin/payment/drivers/{code}/field-options", _AdminPaymentService_FieldOptions0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/admin/payment/channels/{id}/mpay/test", _AdminPaymentService_TestMPayConnection0_HTTP_Handler(srv))
+	r.Handle("POST", "/api/v1/admin/payment/channels/{id}/mpay/reconcile", _AdminPaymentService_ReconcileMPay0_HTTP_Handler(srv))
 	r.Handle("POST", "/api/v1/admin/payment/channels", _AdminPaymentService_CreateChannel0_HTTP_Handler(srv))
 	r.Handle("PUT", "/api/v1/admin/payment/channels/{id}", _AdminPaymentService_UpdateChannel0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/api/v1/admin/payment/channels/{id}", _AdminPaymentService_DeleteChannel0_HTTP_Handler(srv))
@@ -126,6 +134,50 @@ func _AdminPaymentService_FieldOptions0_HTTP_Handler(srv AdminPaymentServiceHTTP
 			return err
 		}
 		reply := out.(*FieldOptionsReply)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AdminPaymentService_TestMPayConnection0_HTTP_Handler(srv AdminPaymentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in MPayChannelRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAdminPaymentServiceTestMPayConnection)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.TestMPayConnection(ctx, req.(*MPayChannelRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*MPayConnectionReply)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AdminPaymentService_ReconcileMPay0_HTTP_Handler(srv AdminPaymentServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in MPayReconcileRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAdminPaymentServiceReconcileMPay)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ReconcileMPay(ctx, req.(*MPayReconcileRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*MPayReconcileReply)
 		return ctx.Result(200, reply)
 	}
 }
@@ -336,6 +388,10 @@ type AdminPaymentServiceHTTPClient interface {
 	// ListPayments ── 支付单 ──
 	ListPayments(ctx context.Context, req *ListPaymentsRequest, opts ...http.CallOption) (rsp *ListPaymentsReply, err error)
 	ListRefunds(ctx context.Context, req *ListRefundsRequest, opts ...http.CallOption) (rsp *ListRefundsReply, err error)
+	// ReconcileMPay Compare a page of upstream orders without settling any payments.
+	ReconcileMPay(ctx context.Context, req *MPayReconcileRequest, opts ...http.CallOption) (rsp *MPayReconcileReply, err error)
+	// TestMPayConnection Probe the saved application without disclosing its credentials.
+	TestMPayConnection(ctx context.Context, req *MPayChannelRequest, opts ...http.CallOption) (rsp *MPayConnectionReply, err error)
 	UpdateChannel(ctx context.Context, req *UpdateChannelRequest, opts ...http.CallOption) (rsp *Channel, err error)
 }
 
@@ -529,6 +585,42 @@ func (c *AdminPaymentServiceHTTPClientImpl) ListRefunds(ctx context.Context, in 
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ReconcileMPay Compare a page of upstream orders without settling any payments.
+func (c *AdminPaymentServiceHTTPClientImpl) ReconcileMPay(ctx context.Context, in *MPayReconcileRequest, opts ...http.CallOption) (*MPayReconcileReply, error) {
+	var out MPayReconcileReply
+	pattern := "/api/v1/admin/payment/channels/{id}/mpay/reconcile"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAdminPaymentServiceReconcileMPay),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// TestMPayConnection Probe the saved application without disclosing its credentials.
+func (c *AdminPaymentServiceHTTPClientImpl) TestMPayConnection(ctx context.Context, in *MPayChannelRequest, opts ...http.CallOption) (*MPayConnectionReply, error) {
+	var out MPayConnectionReply
+	pattern := "/api/v1/admin/payment/channels/{id}/mpay/test"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAdminPaymentServiceTestMPayConnection),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

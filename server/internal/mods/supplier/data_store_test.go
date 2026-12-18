@@ -32,7 +32,7 @@ type fakeRechargePayer struct {
 
 func (f *fakeRechargePayer) CreateRechargePayment(ctx context.Context, rechargeOrderID uint64, channel, method string, amount money.Cents) (*port.RechargePaymentInfo, error) {
 	f.calls++
-	return &port.RechargePaymentInfo{PaymentID: 900 + uint64(f.calls), Type: "redirect", Payload: "https://pay.example.com/"}, nil
+	return &port.RechargePaymentInfo{ChargedCurrency: "CNY", ChargedUnits: 72000, ChargedPrecision: 2, PaymentID: 900 + uint64(f.calls), Type: "redirect", Payload: "https://pay.example.com/"}, nil
 }
 
 func userCtx(uid uint64) context.Context {
@@ -272,6 +272,9 @@ func TestStoreSupplierRecharge(t *testing.T) {
 		t.Fatalf("充值发起异常: %+v calls=%d", reply, payer.calls)
 	}
 	// 充值单落库：target=supply + supplier_account_id + pending
+	if q := reply.GetQuote(); q.GetChargedCurrency() != "CNY" || q.GetChargedUnits() != 72000 || q.GetChargedPrecision() != 2 {
+		t.Fatalf("lost gateway amount after recharge: %v", q)
+	}
 	ro, err := repo.data.Client.RechargeOrder.Get(context.Background(), reply.RechargeId)
 	if err != nil {
 		t.Fatal(err)

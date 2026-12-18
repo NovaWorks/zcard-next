@@ -32,6 +32,7 @@ import (
 // Fee is a customer surcharge, not the provider's settlement cost.
 // Amount on a payment remains the exact gross amount requested from the gateway.
 type paymentPricing struct {
+	MPayMode     string         `json:"mpay_mode,omitempty"`
 	BaseUnits    int64          `json:"base_units,omitempty"`
 	TotalUnits   int64          `json:"total_units,omitempty"`
 	BaseCurrency string         `json:"base_currency,omitempty"`
@@ -97,8 +98,12 @@ func (r *PaymentRepoImpl) price(ctx context.Context, ch *ent.PaymentChannel, bas
 		if err := adapter.ValidateMPayNotifyURL(r.callbackURLFor(ctx, ch)); err != nil {
 			return p, errors.BadRequest("payment.CHANNEL_CONFIG_INVALID", err.Error())
 		}
-		if p.Total > adapter.MPayMaxCents {
-			return p, errors.BadRequest("payment.INVALID_AMOUNT", "MPAY 含手续费金额不能超过 9,999,999.99 元")
+		cfg, err := adapter.ParseMPayConfig(r.DecryptConfig(ch))
+		if err != nil {
+			return p, err
+		}
+		if cfg.Mode == "mapi" {
+			p.MPayMode = cfg.Mode
 		}
 	}
 	if !money.ValidCents(p.Total) {
@@ -109,6 +114,15 @@ func (r *PaymentRepoImpl) price(ctx context.Context, ch *ent.PaymentChannel, bas
 		p.Charge, err = r.computeChargeWithBase(ctx, ch.Driver, r.DecryptConfig(ch), money.Cents(p.Total), p.BaseCurrency)
 		if err != nil {
 			return p, err
+		}
+	}
+	if ch.Driver == "mpay" {
+		amount := p.Total
+		if p.Charge.Units != 0 {
+			amount = p.Charge.Units
+		}
+		if amount > adapter.MPayMaxCents {
+			return p, errors.BadRequest("payment.INVALID_AMOUNT", "MPAY 换算后含手续费金额不能超过 9,999,999.99 元")
 		}
 	}
 	return p, nil
@@ -131,6 +145,14 @@ func pricingQuote(p paymentPricing, channel string, channelID uint64, scope stri
 	}{p, channelID, scope, paymentID})
 	return &storefrontv1.PaymentQuote{BaseCents: p.Base, FeeCents: p.Fee, TotalCents: p.Total, BaseAmount: money.FormatUnits(money.ResolveUnits(p.BaseUnits, p.Base)), FeeAmount: money.FormatUnits(money.UnitsFromCents(p.Fee)), TotalAmount: money.FormatUnits(money.ResolveUnits(p.TotalUnits, p.Total)), FeeType: p.Type, FeeRate: p.Rate, FeeBearer: p.Bearer, QuoteKey: fmt.Sprintf("%x", sha256.Sum256(raw)), PaymentId: paymentID, Channel: channel, Method: p.Method, ChargedCurrency: p.Charge.Currency, ChargedUnits: p.Charge.Units, ChargedPrecision: p.Charge.Precision}
 }
+func checkCheckoutQuote(ctx context.Context, ch *ent.PaymentChannel, price paymentPricing, scope string) error {
+	// A zero fee must not bypass FX confirmation or MPAY API attempt reuse.
+	if ch.Driver == "mpay" && (price.Charge.Units > 0 || price.MPayMode == "mapi") && port.QuoteKey(ctx) == "" {
+		return errors.BadRequest("payment.QUOTE_CHANGED", "请刷新费用明细并确认 MPAY 应付金额")
+	}
+	return checkQuote(ctx, pricingQuote(price, ch.Code, ch.ID, scope, 0))
+}
+
 func checkQuote(ctx context.Context, q *storefrontv1.PaymentQuote) error {
 	key := port.QuoteKey(ctx)
 	if (key != "" && key != q.QuoteKey) || (key == "" && q.FeeCents > 0) {

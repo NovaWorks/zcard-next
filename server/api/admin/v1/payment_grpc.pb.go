@@ -23,6 +23,8 @@ const (
 	AdminPaymentService_ListChannels_FullMethodName       = "/zcard.api.admin.v1.AdminPaymentService/ListChannels"
 	AdminPaymentService_ListDrivers_FullMethodName        = "/zcard.api.admin.v1.AdminPaymentService/ListDrivers"
 	AdminPaymentService_FieldOptions_FullMethodName       = "/zcard.api.admin.v1.AdminPaymentService/FieldOptions"
+	AdminPaymentService_TestMPayConnection_FullMethodName = "/zcard.api.admin.v1.AdminPaymentService/TestMPayConnection"
+	AdminPaymentService_ReconcileMPay_FullMethodName      = "/zcard.api.admin.v1.AdminPaymentService/ReconcileMPay"
 	AdminPaymentService_CreateChannel_FullMethodName      = "/zcard.api.admin.v1.AdminPaymentService/CreateChannel"
 	AdminPaymentService_UpdateChannel_FullMethodName      = "/zcard.api.admin.v1.AdminPaymentService/UpdateChannel"
 	AdminPaymentService_DeleteChannel_FullMethodName      = "/zcard.api.admin.v1.AdminPaymentService/DeleteChannel"
@@ -47,6 +49,10 @@ type AdminPaymentServiceClient interface {
 	// FieldOptions 驱动字段选项动态加载（epusdt network/token 以网关 supported_assets
 	// 为准；网关不可达时后端回落静态矩阵并标记 fallback）。
 	FieldOptions(ctx context.Context, in *FieldOptionsRequest, opts ...grpc.CallOption) (*FieldOptionsReply, error)
+	// Probe the saved application without disclosing its credentials.
+	TestMPayConnection(ctx context.Context, in *MPayChannelRequest, opts ...grpc.CallOption) (*MPayConnectionReply, error)
+	// Compare a page of upstream orders without settling any payments.
+	ReconcileMPay(ctx context.Context, in *MPayReconcileRequest, opts ...grpc.CallOption) (*MPayReconcileReply, error)
 	CreateChannel(ctx context.Context, in *CreateChannelRequest, opts ...grpc.CallOption) (*Channel, error)
 	UpdateChannel(ctx context.Context, in *UpdateChannelRequest, opts ...grpc.CallOption) (*Channel, error)
 	DeleteChannel(ctx context.Context, in *DeleteChannelRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
@@ -94,6 +100,26 @@ func (c *adminPaymentServiceClient) FieldOptions(ctx context.Context, in *FieldO
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(FieldOptionsReply)
 	err := c.cc.Invoke(ctx, AdminPaymentService_FieldOptions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminPaymentServiceClient) TestMPayConnection(ctx context.Context, in *MPayChannelRequest, opts ...grpc.CallOption) (*MPayConnectionReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MPayConnectionReply)
+	err := c.cc.Invoke(ctx, AdminPaymentService_TestMPayConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminPaymentServiceClient) ReconcileMPay(ctx context.Context, in *MPayReconcileRequest, opts ...grpc.CallOption) (*MPayReconcileReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MPayReconcileReply)
+	err := c.cc.Invoke(ctx, AdminPaymentService_ReconcileMPay_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -203,6 +229,10 @@ type AdminPaymentServiceServer interface {
 	// FieldOptions 驱动字段选项动态加载（epusdt network/token 以网关 supported_assets
 	// 为准；网关不可达时后端回落静态矩阵并标记 fallback）。
 	FieldOptions(context.Context, *FieldOptionsRequest) (*FieldOptionsReply, error)
+	// Probe the saved application without disclosing its credentials.
+	TestMPayConnection(context.Context, *MPayChannelRequest) (*MPayConnectionReply, error)
+	// Compare a page of upstream orders without settling any payments.
+	ReconcileMPay(context.Context, *MPayReconcileRequest) (*MPayReconcileReply, error)
 	CreateChannel(context.Context, *CreateChannelRequest) (*Channel, error)
 	UpdateChannel(context.Context, *UpdateChannelRequest) (*Channel, error)
 	DeleteChannel(context.Context, *DeleteChannelRequest) (*emptypb.Empty, error)
@@ -234,6 +264,12 @@ func (UnimplementedAdminPaymentServiceServer) ListDrivers(context.Context, *empt
 }
 func (UnimplementedAdminPaymentServiceServer) FieldOptions(context.Context, *FieldOptionsRequest) (*FieldOptionsReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method FieldOptions not implemented")
+}
+func (UnimplementedAdminPaymentServiceServer) TestMPayConnection(context.Context, *MPayChannelRequest) (*MPayConnectionReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method TestMPayConnection not implemented")
+}
+func (UnimplementedAdminPaymentServiceServer) ReconcileMPay(context.Context, *MPayReconcileRequest) (*MPayReconcileReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReconcileMPay not implemented")
 }
 func (UnimplementedAdminPaymentServiceServer) CreateChannel(context.Context, *CreateChannelRequest) (*Channel, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateChannel not implemented")
@@ -333,6 +369,42 @@ func _AdminPaymentService_FieldOptions_Handler(srv interface{}, ctx context.Cont
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AdminPaymentServiceServer).FieldOptions(ctx, req.(*FieldOptionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminPaymentService_TestMPayConnection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MPayChannelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminPaymentServiceServer).TestMPayConnection(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminPaymentService_TestMPayConnection_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminPaymentServiceServer).TestMPayConnection(ctx, req.(*MPayChannelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminPaymentService_ReconcileMPay_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MPayReconcileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminPaymentServiceServer).ReconcileMPay(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminPaymentService_ReconcileMPay_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminPaymentServiceServer).ReconcileMPay(ctx, req.(*MPayReconcileRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -517,6 +589,14 @@ var AdminPaymentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "FieldOptions",
 			Handler:    _AdminPaymentService_FieldOptions_Handler,
+		},
+		{
+			MethodName: "TestMPayConnection",
+			Handler:    _AdminPaymentService_TestMPayConnection_Handler,
+		},
+		{
+			MethodName: "ReconcileMPay",
+			Handler:    _AdminPaymentService_ReconcileMPay_Handler,
 		},
 		{
 			MethodName: "CreateChannel",

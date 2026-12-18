@@ -70,4 +70,26 @@ func testMPayConcurrency(t *testing.T, h *testint.Harness) {
 	if held != 1 || h.Data.Client.Order.GetX(ctx, o.ID).Status != order.StatusPaid || len(writer.evts) != 1 {
 		t.Fatalf("expected one payment and one review, held=%d events=%d", held, len(writer.evts))
 	}
+
+	// Independently verify the 8-decimal snapshot survives database serialization.
+	fx, _ := seedPendingOrder(t, h.Data, ch.Code, 1000)
+	h.Data.Client.Order.UpdateOne(fx).SetBaseCurrency("USD").SetTotalUnits(1000000).ExecX(ctx)
+	price := paymentPricing{Base: 1000, BaseUnits: 1000000, Fee: 50, Total: 1050, Method: "wxpay", BaseCurrency: "USD", Charge: ChargeSnapshot{Units: 7047, Rate: 6.71140943, Currency: "CNY", Precision: 2}}
+	foreign := h.Data.Client.Payment.Create().SetOrderID(fx.ID).SetChannel(ch.Code).SetChannelID(ch.ID).
+		SetDriverSnapshot("mpay").SetAmount(1050).SetFee(50).SetPricingSnapshot(pricingJSON(price)).
+		SetChargedUnits(price.Charge.Units).SetExchangeRate(price.Charge.Rate).SetChargedCurrency("CNY").SetChargedPrecision(2).
+		SetGatewayOrderRef(fmt.Sprintf("ZP%030x", 3)).SaveX(ctx)
+	path := mpayNotice(foreign, map[string]string{"money": "70.47", "trade_no": "P2026121700000000013"})
+	for i := 0; i < 2; i++ {
+		go func() { replies <- mpayHTTP(srv, path) }()
+	}
+	for i := 0; i < 2; i++ {
+		if rec := <-replies; rec.Body.String() != "success" {
+			t.Errorf("foreign notice %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	paid := h.Data.Client.Payment.GetX(ctx, foreign.ID)
+	if paid.Status != "success" || paid.ReviewReason != "" || paid.ChargedAmount != 1050 || h.Data.Client.Order.GetX(ctx, fx.ID).Status != order.StatusPaid {
+		t.Fatal("foreign settlement", paid.Status, paid.ReviewReason, paid.ChargedAmount)
+	}
 }

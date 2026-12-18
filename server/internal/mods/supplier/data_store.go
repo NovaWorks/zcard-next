@@ -236,7 +236,11 @@ func (s *StoreSupplierService) CreateSupplierRecharge(ctx context.Context, req *
 	}
 	return &storefrontv1.CreateSupplierRechargeReply{
 		RechargeId: ro.ID, PaymentId: info.PaymentID,
-		Type: info.Type, Payload: info.Payload, Quote: &storefrontv1.PaymentQuote{BaseCents: info.BaseCents, FeeCents: info.FeeCents, TotalCents: info.TotalCents},
+		Type: info.Type, Payload: info.Payload,
+		Quote: &storefrontv1.PaymentQuote{
+			BaseCents: info.BaseCents, FeeCents: info.FeeCents, TotalCents: info.TotalCents,
+			ChargedCurrency: info.ChargedCurrency, ChargedUnits: info.ChargedUnits, ChargedPrecision: info.ChargedPrecision,
+		},
 	}, nil
 }
 

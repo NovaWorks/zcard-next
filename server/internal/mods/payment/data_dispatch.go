@@ -14,10 +14,19 @@ import (
 	"github.com/go-kratos/kratos/v3/errors"
 )
 
+// MPAY binds these fields to out_trade_no on first acceptance. A timeout
+// can leave the provider with an order even though we have no redirect yet.
+// Never persist the merchant config or the buyer IP here.
+type mpayAPIFingerprint struct {
+	Device    string `json:"device"`
+	NotifyURL string `json:"notify_url"`
+	ReturnURL string `json:"return_url"`
+}
 type gatewayAttempt struct {
-	Lease      string             `json:"lease,omitempty"`
-	LeaseUntil time.Time          `json:"lease_until,omitempty"`
-	Info       *port.RedirectInfo `json:"info,omitempty"`
+	MPayAPI    *mpayAPIFingerprint `json:"mpay_api,omitempty"`
+	Lease      string              `json:"lease,omitempty"`
+	LeaseUntil time.Time           `json:"lease_until,omitempty"`
+	Info       *port.RedirectInfo  `json:"info,omitempty"`
 }
 
 // Serialize gateway creation across tabs/processes, without holding a DB transaction
@@ -62,6 +71,15 @@ func (r *PaymentRepoImpl) dispatchPayment(ctx context.Context, p *ent.Payment, p
 		if time.Now().Before(state.LeaseUntil) {
 			return errors.BadRequest("payment.IN_PROGRESS", "正在发起支付，请稍后重试")
 		}
+		if current.DriverSnapshot == "mpay" && req.MPayDevice != "" {
+			if state.MPayAPI == nil {
+				state.MPayAPI = &mpayAPIFingerprint{Device: req.MPayDevice, NotifyURL: req.NotifyBaseURL, ReturnURL: req.ReturnURL}
+			} else {
+				req.MPayDevice = state.MPayAPI.Device
+				req.NotifyBaseURL = state.MPayAPI.NotifyURL
+				req.ReturnURL = state.MPayAPI.ReturnURL
+			}
+		}
 		state.Lease = lease
 		state.LeaseUntil = time.Now().Add(time.Minute)
 		raw, _ := json.Marshal(state)
@@ -89,6 +107,9 @@ func (r *PaymentRepoImpl) dispatchPayment(ctx context.Context, p *ent.Payment, p
 		state := gatewayAttempt{}
 		if json.Unmarshal(current.GatewayContext, &state) != nil || state.Lease != lease {
 			return fmt.Errorf("payment.ATTEMPT_CHANGED")
+		}
+		if current.DriverSnapshot == "mpay" && current.Status != payment.StatusPending {
+			return errors.BadRequest("payment.NOT_PENDING", "支付已处理，请刷新查看结果")
 		}
 		state.Lease = ""
 		state.LeaseUntil = time.Time{}

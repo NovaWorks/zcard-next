@@ -49,7 +49,7 @@ func CurrencyChargeUnit(driver, code string) (ChargeUnit, error) {
 		if unit.Precision <= 3 {
 			return unit, nil
 		}
-	case "upay":
+	case "upay", "mpay":
 		if code == "CNY" {
 			return unit, nil
 		}

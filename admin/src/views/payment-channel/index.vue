@@ -2,6 +2,7 @@
 import { useMediaQuery } from "@vueuse/core";
 const narrowPaymentForm = useMediaQuery("(max-width: 639px)");
 import SponsorSlots from "@/components/common/sponsor-slots.vue";
+import MPayTools from "./components/mpay-tools.vue";
 import UsageSwitches from "./components/usage-switches.vue";
 type Usage = { allow_purchase?: boolean; allow_member_recharge?: boolean; allow_supply_recharge?: boolean };
 // 支付渠道管理（ 重写）——大厂交互：
@@ -83,6 +84,7 @@ interface ChannelRow extends Usage, Recommendation {
 
 // 支付方式（收银台顾客看到的选项；params=网关路由参数）
 interface MethodRow extends Usage, Recommendation {
+  customMPay?: boolean;
   code: string;
   name: string;
   icon: string;
@@ -179,6 +181,11 @@ function uniqueMethodCode(base: string, rows = form.methods): string {
 function cryptoMethod(network: string, token: string, rows = form.methods): MethodRow {
   const label = cryptoNetworks.value.find(o => o.value === network)?.label || network;
   return { code: uniqueMethodCode(`${token.toLowerCase()}-${network}`, rows), name: `${token} · ${label}`, icon: "", iconArr: [], enabled: true, params: { network, token } };
+}
+const mpayCashier = "mpay_cashier";
+function addMPayMethod(cashier: boolean) {
+  const code = cashier ? mpayCashier : "";
+  form.methods.push({ code, customMPay: !cashier, name: cashier ? "收银台自选" : "", icon: "", iconArr: [], enabled: false, params: { type: code } });
 }
 async function addMethod() {
   if (current.value?.driver !== "epusdt") {
@@ -426,7 +433,7 @@ function openConfig(ch: ChannelRow) {
     echo = {};
   }
   for (const f of currentFields.value) {
-    const v = echo[f.key] ?? (ch.driver === "upay" && f.key === "trade_types" ? echo.trade_type ?? f.default : ["bepusdt", "upay"].includes(ch.driver) ? f.default : undefined);
+    const v = echo[f.key] ?? (ch.driver === "upay" && f.key === "trade_types" ? echo.trade_type ?? f.default : ["bepusdt", "upay", "mpay"].includes(ch.driver) ? f.default : undefined);
     if (f.type === "number" && v !== undefined && v !== "" && Number.isFinite(Number(v))) {
       form.values[f.key] = Number(v);
     } else if (ch.driver === "upay" && f.key === "trade_types") {
@@ -456,6 +463,9 @@ function openConfig(ch: ChannelRow) {
     form.methods = [];
   }
   if (ch.driver === "mpay") {
+    for (const m of form.methods) {
+      m.customMPay = m.code !== mpayCashier && !mpayMethods.some(b => b.code === m.code);
+    }
     for (const method of mpayMethods) {
       if (!form.methods.some(m => m.code === method.code)) form.methods.push({ ...method, icon: "", iconArr: [] });
     }
@@ -477,6 +487,15 @@ function handleConfigSave() {
   if (current.value.driver === "mpay") {
     if (form.enabled && !form.methods.some(m => m.enabled)) {
       message.warning("请至少启用一种已在 MPAY 开通的支付方式");
+      return;
+    }
+    if (form.methods.some(m => m.customMPay && (!/^[a-z][a-z0-9_]{0,31}$/.test(m.code.trim()) || m.code.trim() === mpayCashier))) {
+      message.warning("自定义标识须以小写字母开头，仅限小写字母、数字、下划线，最长 32 位。mpay_cashier 为保留标识。");
+      return;
+    }
+    const active = form.methods.filter(m => m.enabled);
+    if (active.some(m => m.code === mpayCashier) && (active.length !== 1 || form.values.mode === "mapi")) {
+      message.warning("收银台自选须单独启用，请关闭其他方式并选择页面跳转");
       return;
     }
     const key = String(form.values.key ?? "");
@@ -544,7 +563,7 @@ function handleConfigSave() {
     methods_json: isAggregateDriver.value
       ? JSON.stringify(form.methods.map((m) => ({
           code: m.code.trim(), name: m.name.trim(), icon: (m.iconArr && m.iconArr[0]) || m.icon || "",
-          enabled: m.enabled, params: m.params,
+          enabled: m.enabled, params: current.value?.driver === "mpay" ? { type: m.code.trim() } : m.params,
           recommended: !!m.recommended, recommend_label: (m.recommend_label || "").trim(), recommend_description: (m.recommend_description || "").trim(),
           allow_purchase: m.allow_purchase !== false, allow_member_recharge: m.allow_member_recharge !== false, allow_supply_recharge: m.allow_supply_recharge !== false,
         })))
@@ -663,6 +682,7 @@ onMounted(() => {
           <!-- 驱动说明 -->
           <div class="text-12px opacity-60 flex-1">{{ driverOf(ch.driver)?.description || ch.driver }}</div>
 
+          <MPayTools v-if="ch.driver === 'mpay' && isConfigured(ch)" :id="ch.id" :name="ch.name" />
           <!-- 操作 -->
           <div class="flex items-center gap-8px pt-4px border-t border-#f1f5f9 dark:border-#333">
             <NButton v-auth="'payment:write'" size="small" type="primary" secondary class="flex-1" @click="openConfig(ch)">
@@ -759,13 +779,18 @@ onMounted(() => {
           </NDivider>
           <div class="flex items-center justify-between mb-8px">
             <span class="text-12px opacity-60">
-              {{ current?.driver === "mpay" ? "仅支持人民币订单。请勾选 MPAY 应用已开通的方式。" : current?.driver === "epay" ? "同一易支付网关可分开接入支付宝/微信等，顾客按方式下单" : "每个方式指定收款链和代币，顾客在商城收银台选择" }}
+              {{ current?.driver === "mpay" ? "请勾选 MPAY 已开通的方式，自定义标识须与网关一致。" : current?.driver === "epay" ? "同一易支付网关可分开接入支付宝/微信等，顾客按方式下单" : "每个方式指定收款链和代币，顾客在商城收银台选择" }}
             </span>
             <div v-if="current?.driver !== 'mpay'" class="flex gap-8px">
               <NButton v-if="current?.driver === 'epusdt'" size="tiny" secondary @click="refreshAssets">刷新可用资产</NButton>
               <NButton size="tiny" secondary :loading="generatingMethods" @click="genDefaultMethods">按模板生成</NButton>
               <NButton size="tiny" type="primary" secondary @click="addMethod">添加方式</NButton>
             </div>
+          </div>
+          <div v-if="current?.driver === 'mpay'" class="flex flex-wrap gap-8px mb-12px">
+            <NButton size="small" secondary @click="addMPayMethod(false)">添加自定义方式</NButton>
+            <NButton v-if="!form.methods.some(m => m.code === mpayCashier)" size="small" secondary @click="addMPayMethod(true)">添加收银台自选</NButton>
+            <NAlert v-else type="warning">自选时由 MPAY 决定可用方式，商城对各具体方式的限制不生效。仅支持页面跳转，须单独启用。</NAlert>
           </div>
           <NAlert v-if="current?.driver === 'epusdt'" type="info" class="mb-12px">
             先在 EP 后台启用链、代币并配置收款钱包。这里的支付方式优先于下方渠道默认值；修改默认值不会改写已有方式。TRX 请选择 Tron + TRX；Polygon 是链名，收款代币需按 EP 实际支持选择。
@@ -779,7 +804,7 @@ onMounted(() => {
             >
               <NSwitch v-model:value="m.enabled" size="small" />
               <NInput v-model:value="m.name" size="small" placeholder="方式名称（如 支付宝）" style="width: 150px" />
-              <NInput v-if="current?.driver !== 'mpay'" v-model:value="m.code" size="small" placeholder="标识（如 alipay）" style="width: 120px" />
+              <NInput v-if="current?.driver !== 'mpay' || m.customMPay" v-model:value="m.code" size="small" placeholder="标识（如 alipay）" style="width: 120px" />
               <NSelect
                 v-if="current?.driver === 'epay'"
                 v-model:value="m.params.type"
@@ -788,7 +813,7 @@ onMounted(() => {
                 placeholder="网关支付类型"
                 style="width: 130px"
               />
-              <NTag v-else-if="current?.driver === 'mpay'" size="small">{{ m.code }}</NTag>
+              <NTag v-else-if="current?.driver === 'mpay' && !m.customMPay" size="small">{{ m.code }}</NTag>
               <template v-else>
                 <NSelect
                   v-model:value="m.params.network"
@@ -810,7 +835,7 @@ onMounted(() => {
               </div>
               <NButton size="tiny" :disabled="i === 0" @click="moveMethod(i, -1)">上移</NButton>
               <NButton size="tiny" :disabled="i === form.methods.length - 1" @click="moveMethod(i, 1)">下移</NButton>
-              <NButton v-if="current?.driver !== 'mpay'" size="tiny" type="error" quaternary @click="form.methods.splice(i, 1)">删除</NButton>
+              <NButton v-if="current?.driver !== 'mpay' || m.customMPay || m.code === mpayCashier" size="tiny" type="error" quaternary @click="form.methods.splice(i, 1)">删除</NButton>
               <div class="w-full flex items-center gap-8px flex-wrap">
                 <span class="text-12px">推荐此方式</span><NSwitch v-model:value="m.recommended" size="small" />
                 <NInput v-if="m.recommended" v-model:value="m.recommend_label" placeholder="推荐标签，默认推荐" :maxlength="6" style="width: 170px" size="small" />
@@ -895,7 +920,7 @@ onMounted(() => {
                 <div v-if="f.dynamic && dynamicOpts[f.key]?.fallback" class="text-12px opacity-50 mt-4px">
                   无法连接网关，当前为内置选项（配置网关地址后自动刷新）
                 </div>
-                <div v-if="['bepusdt', 'upay'].includes(current?.driver || '') && f.help" class="text-12px opacity-70 mt-4px">{{ f.help }}</div>
+                <div v-if="['bepusdt', 'upay', 'mpay'].includes(current?.driver || '') && f.help" class="text-12px opacity-70 mt-4px">{{ f.help }}</div>
               </div>
             </template>
             <template v-else-if="f.type === 'textarea'">
@@ -910,7 +935,7 @@ onMounted(() => {
                 <NInputNumber v-model:value="form.values[f.key] as any" style="width: 100%" :placeholder="fieldHint(f)"
                   :min="f.key === 'timeout' ? (current?.driver === 'upay' ? 60 : current?.driver === 'bepusdt' ? 180 : undefined) : undefined"
                   :max="['bepusdt', 'upay'].includes(current?.driver || '') && f.key === 'timeout' ? 3600 : undefined" />
-                <div v-if="['bepusdt', 'upay'].includes(current?.driver || '') && f.help" class="text-12px opacity-70 mt-4px">{{ f.help }}</div>
+                <div v-if="['bepusdt', 'upay', 'mpay'].includes(current?.driver || '') && f.help" class="text-12px opacity-70 mt-4px">{{ f.help }}</div>
               </div>
             </template>
             <template v-else>

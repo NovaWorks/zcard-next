@@ -335,7 +335,7 @@ func TestMPayAdminAndCurrency(t *testing.T) {
 		t.Fatal(e)
 	}
 	enable := checkoutPtr(true)
-	for _, patch := range []*adminv1.UpdateChannelRequest{{Enabled: enable}, {Enabled: enable, ConfigJson: mpayTestCfg}, {Enabled: enable, ConfigJson: mpayTestCfg, MethodsJson: checkoutPtr(strings.ReplaceAll(mpayTestMethods, "wxpay", "qqpay"))}} {
+	for _, patch := range []*adminv1.UpdateChannelRequest{{Enabled: enable}, {Enabled: enable, ConfigJson: mpayTestCfg}, {Enabled: enable, ConfigJson: mpayTestCfg, MethodsJson: checkoutPtr(strings.ReplaceAll(mpayTestMethods, "wxpay", "invalid-code"))}} {
 		patch.Id = ch.Id
 		if _, e = a.UpdateChannel(ctx, patch); e == nil {
 			t.Fatal("bad activation")

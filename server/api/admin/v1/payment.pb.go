@@ -1336,6 +1336,8 @@ type Payment struct {
 	CanCloseUnpaid   bool                   `protobuf:"varint,16,opt,name=can_close_unpaid,json=canCloseUnpaid,proto3" json:"can_close_unpaid,omitempty"`
 	Currency         string                 `protobuf:"bytes,17,opt,name=currency,proto3" json:"currency,omitempty"`
 	GatewayOrderRef  string                 `protobuf:"bytes,18,opt,name=gateway_order_ref,json=gatewayOrderRef,proto3" json:"gateway_order_ref,omitempty"` // MPAY 商户单号，供后台核账
+	MpayCnyCents     int64                  `protobuf:"varint,19,opt,name=mpay_cny_cents,json=mpayCnyCents,proto3" json:"mpay_cny_cents,omitempty"`
+	MpayRate         string                 `protobuf:"bytes,20,opt,name=mpay_rate,json=mpayRate,proto3" json:"mpay_rate,omitempty"` // 每单位原币对应人民币金额
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1492,6 +1494,20 @@ func (x *Payment) GetCurrency() string {
 func (x *Payment) GetGatewayOrderRef() string {
 	if x != nil {
 		return x.GatewayOrderRef
+	}
+	return ""
+}
+
+func (x *Payment) GetMpayCnyCents() int64 {
+	if x != nil {
+		return x.MpayCnyCents
+	}
+	return 0
+}
+
+func (x *Payment) GetMpayRate() string {
+	if x != nil {
+		return x.MpayRate
 	}
 	return ""
 }
@@ -1881,6 +1897,314 @@ func (x *RefundOrder) GetCurrency() string {
 	return ""
 }
 
+type MPayChannelRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MPayChannelRequest) Reset() {
+	*x = MPayChannelRequest{}
+	mi := &file_admin_v1_payment_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MPayChannelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MPayChannelRequest) ProtoMessage() {}
+
+func (x *MPayChannelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_payment_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MPayChannelRequest.ProtoReflect.Descriptor instead.
+func (*MPayChannelRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_payment_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *MPayChannelRequest) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+type MPayConnectionReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Pid           string                 `protobuf:"bytes,1,opt,name=pid,proto3" json:"pid,omitempty"`
+	Active        bool                   `protobuf:"varint,2,opt,name=active,proto3" json:"active,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MPayConnectionReply) Reset() {
+	*x = MPayConnectionReply{}
+	mi := &file_admin_v1_payment_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MPayConnectionReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MPayConnectionReply) ProtoMessage() {}
+
+func (x *MPayConnectionReply) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_payment_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MPayConnectionReply.ProtoReflect.Descriptor instead.
+func (*MPayConnectionReply) Descriptor() ([]byte, []int) {
+	return file_admin_v1_payment_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *MPayConnectionReply) GetPid() string {
+	if x != nil {
+		return x.Pid
+	}
+	return ""
+}
+
+func (x *MPayConnectionReply) GetActive() bool {
+	if x != nil {
+		return x.Active
+	}
+	return false
+}
+
+type MPayReconcileRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Page          int32                  `protobuf:"varint,2,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MPayReconcileRequest) Reset() {
+	*x = MPayReconcileRequest{}
+	mi := &file_admin_v1_payment_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MPayReconcileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MPayReconcileRequest) ProtoMessage() {}
+
+func (x *MPayReconcileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_payment_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MPayReconcileRequest.ProtoReflect.Descriptor instead.
+func (*MPayReconcileRequest) Descriptor() ([]byte, []int) {
+	return file_admin_v1_payment_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *MPayReconcileRequest) GetId() uint64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *MPayReconcileRequest) GetPage() int32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+type MPayReconcileReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*MPayComparison      `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	HasMore       bool                   `protobuf:"varint,2,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MPayReconcileReply) Reset() {
+	*x = MPayReconcileReply{}
+	mi := &file_admin_v1_payment_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MPayReconcileReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MPayReconcileReply) ProtoMessage() {}
+
+func (x *MPayReconcileReply) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_payment_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MPayReconcileReply.ProtoReflect.Descriptor instead.
+func (*MPayReconcileReply) Descriptor() ([]byte, []int) {
+	return file_admin_v1_payment_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *MPayReconcileReply) GetItems() []*MPayComparison {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *MPayReconcileReply) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
+}
+
+type MPayComparison struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MerchantRef   string                 `protobuf:"bytes,1,opt,name=merchant_ref,json=merchantRef,proto3" json:"merchant_ref,omitempty"`
+	TradeNo       string                 `protobuf:"bytes,2,opt,name=trade_no,json=tradeNo,proto3" json:"trade_no,omitempty"`
+	Method        string                 `protobuf:"bytes,3,opt,name=method,proto3" json:"method,omitempty"`
+	Money         string                 `protobuf:"bytes,4,opt,name=money,proto3" json:"money,omitempty"`
+	Paid          bool                   `protobuf:"varint,5,opt,name=paid,proto3" json:"paid,omitempty"`
+	PaymentId     uint64                 `protobuf:"varint,6,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	LocalStatus   string                 `protobuf:"bytes,7,opt,name=local_status,json=localStatus,proto3" json:"local_status,omitempty"`
+	Result        string                 `protobuf:"bytes,8,opt,name=result,proto3" json:"result,omitempty"`
+	ExpectedMoney string                 `protobuf:"bytes,9,opt,name=expected_money,json=expectedMoney,proto3" json:"expected_money,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MPayComparison) Reset() {
+	*x = MPayComparison{}
+	mi := &file_admin_v1_payment_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MPayComparison) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MPayComparison) ProtoMessage() {}
+
+func (x *MPayComparison) ProtoReflect() protoreflect.Message {
+	mi := &file_admin_v1_payment_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MPayComparison.ProtoReflect.Descriptor instead.
+func (*MPayComparison) Descriptor() ([]byte, []int) {
+	return file_admin_v1_payment_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *MPayComparison) GetMerchantRef() string {
+	if x != nil {
+		return x.MerchantRef
+	}
+	return ""
+}
+
+func (x *MPayComparison) GetTradeNo() string {
+	if x != nil {
+		return x.TradeNo
+	}
+	return ""
+}
+
+func (x *MPayComparison) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+func (x *MPayComparison) GetMoney() string {
+	if x != nil {
+		return x.Money
+	}
+	return ""
+}
+
+func (x *MPayComparison) GetPaid() bool {
+	if x != nil {
+		return x.Paid
+	}
+	return false
+}
+
+func (x *MPayComparison) GetPaymentId() uint64 {
+	if x != nil {
+		return x.PaymentId
+	}
+	return 0
+}
+
+func (x *MPayComparison) GetLocalStatus() string {
+	if x != nil {
+		return x.LocalStatus
+	}
+	return ""
+}
+
+func (x *MPayComparison) GetResult() string {
+	if x != nil {
+		return x.Result
+	}
+	return ""
+}
+
+func (x *MPayComparison) GetExpectedMoney() string {
+	if x != nil {
+		return x.ExpectedMoney
+	}
+	return ""
+}
+
 var File_admin_v1_payment_proto protoreflect.FileDescriptor
 
 const file_admin_v1_payment_proto_rawDesc = "" +
@@ -2024,7 +2348,7 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\x15CapturePaymentRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"0\n" +
 	"\x19CloseUnpaidPaymentRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"\xd4\x04\n" +
+	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"\x97\x05\n" +
 	"\aPayment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x19\n" +
 	"\border_id\x18\x02 \x01(\x04R\aorderId\x12\x19\n" +
@@ -2046,7 +2370,9 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\x11capture_supported\x18\x0f \x01(\bR\x10captureSupported\x12(\n" +
 	"\x10can_close_unpaid\x18\x10 \x01(\bR\x0ecanCloseUnpaid\x12\x1a\n" +
 	"\bcurrency\x18\x11 \x01(\tR\bcurrency\x12*\n" +
-	"\x11gateway_order_ref\x18\x12 \x01(\tR\x0fgatewayOrderRef\"\x9c\x04\n" +
+	"\x11gateway_order_ref\x18\x12 \x01(\tR\x0fgatewayOrderRef\x12$\n" +
+	"\x0empay_cny_cents\x18\x13 \x01(\x03R\fmpayCnyCents\x12\x1b\n" +
+	"\tmpay_rate\x18\x14 \x01(\tR\bmpayRate\"\x9c\x04\n" +
 	"\x13CreateRefundRequest\x12\x1f\n" +
 	"\vrequest_key\x18\v \x01(\tR\n" +
 	"requestKey\x122\n" +
@@ -2087,11 +2413,35 @@ const file_admin_v1_payment_proto_rawDesc = "" +
 	"\voperator_id\x18\r \x01(\x04R\n" +
 	"operatorId\x12\x16\n" +
 	"\x06amount\x18\x0e \x01(\tR\x06amount\x12\x1a\n" +
-	"\bcurrency\x18\x0f \x01(\tR\bcurrency2\xab\f\n" +
+	"\bcurrency\x18\x0f \x01(\tR\bcurrency\"$\n" +
+	"\x12MPayChannelRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\"?\n" +
+	"\x13MPayConnectionReply\x12\x10\n" +
+	"\x03pid\x18\x01 \x01(\tR\x03pid\x12\x16\n" +
+	"\x06active\x18\x02 \x01(\bR\x06active\":\n" +
+	"\x14MPayReconcileRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x04R\x02id\x12\x12\n" +
+	"\x04page\x18\x02 \x01(\x05R\x04page\"i\n" +
+	"\x12MPayReconcileReply\x128\n" +
+	"\x05items\x18\x01 \x03(\v2\".zcard.api.admin.v1.MPayComparisonR\x05items\x12\x19\n" +
+	"\bhas_more\x18\x02 \x01(\bR\ahasMore\"\x91\x02\n" +
+	"\x0eMPayComparison\x12!\n" +
+	"\fmerchant_ref\x18\x01 \x01(\tR\vmerchantRef\x12\x19\n" +
+	"\btrade_no\x18\x02 \x01(\tR\atradeNo\x12\x16\n" +
+	"\x06method\x18\x03 \x01(\tR\x06method\x12\x14\n" +
+	"\x05money\x18\x04 \x01(\tR\x05money\x12\x12\n" +
+	"\x04paid\x18\x05 \x01(\bR\x04paid\x12\x1d\n" +
+	"\n" +
+	"payment_id\x18\x06 \x01(\x04R\tpaymentId\x12!\n" +
+	"\flocal_status\x18\a \x01(\tR\vlocalStatus\x12\x16\n" +
+	"\x06result\x18\b \x01(\tR\x06result\x12%\n" +
+	"\x0eexpected_money\x18\t \x01(\tR\rexpectedMoney2\xf0\x0e\n" +
 	"\x13AdminPaymentService\x12o\n" +
 	"\fListChannels\x12\x16.google.protobuf.Empty\x1a\x1f.zcard.api.admin.v1.ChannelList\"&\x82\xd3\xe4\x93\x02 \x12\x1e/api/v1/admin/payment/channels\x12l\n" +
 	"\vListDrivers\x12\x16.google.protobuf.Empty\x1a\x1e.zcard.api.admin.v1.DriverList\"%\x82\xd3\xe4\x93\x02\x1f\x12\x1d/api/v1/admin/payment/drivers\x12\x9a\x01\n" +
-	"\fFieldOptions\x12'.zcard.api.admin.v1.FieldOptionsRequest\x1a%.zcard.api.admin.v1.FieldOptionsReply\":\x82\xd3\xe4\x93\x024\x122/api/v1/admin/payment/drivers/{code}/field-options\x12\x81\x01\n" +
+	"\fFieldOptions\x12'.zcard.api.admin.v1.FieldOptionsRequest\x1a%.zcard.api.admin.v1.FieldOptionsReply\":\x82\xd3\xe4\x93\x024\x122/api/v1/admin/payment/drivers/{code}/field-options\x12\x9f\x01\n" +
+	"\x12TestMPayConnection\x12&.zcard.api.admin.v1.MPayChannelRequest\x1a'.zcard.api.admin.v1.MPayConnectionReply\"8\x82\xd3\xe4\x93\x022:\x01*\"-/api/v1/admin/payment/channels/{id}/mpay/test\x12\xa0\x01\n" +
+	"\rReconcileMPay\x12(.zcard.api.admin.v1.MPayReconcileRequest\x1a&.zcard.api.admin.v1.MPayReconcileReply\"=\x82\xd3\xe4\x93\x027:\x01*\"2/api/v1/admin/payment/channels/{id}/mpay/reconcile\x12\x81\x01\n" +
 	"\rCreateChannel\x12(.zcard.api.admin.v1.CreateChannelRequest\x1a\x1b.zcard.api.admin.v1.Channel\")\x82\xd3\xe4\x93\x02#:\x01*\"\x1e/api/v1/admin/payment/channels\x12\x86\x01\n" +
 	"\rUpdateChannel\x12(.zcard.api.admin.v1.UpdateChannelRequest\x1a\x1b.zcard.api.admin.v1.Channel\".\x82\xd3\xe4\x93\x02(:\x01*\x1a#/api/v1/admin/payment/channels/{id}\x12~\n" +
 	"\rDeleteChannel\x12(.zcard.api.admin.v1.DeleteChannelRequest\x1a\x16.google.protobuf.Empty\"+\x82\xd3\xe4\x93\x02%*#/api/v1/admin/payment/channels/{id}\x12~\n" +
@@ -2115,7 +2465,7 @@ func file_admin_v1_payment_proto_rawDescGZIP() []byte {
 	return file_admin_v1_payment_proto_rawDescData
 }
 
-var file_admin_v1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_admin_v1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_admin_v1_payment_proto_goTypes = []any{
 	(*ChannelList)(nil),               // 0: zcard.api.admin.v1.ChannelList
 	(*Channel)(nil),                   // 1: zcard.api.admin.v1.Channel
@@ -2138,7 +2488,12 @@ var file_admin_v1_payment_proto_goTypes = []any{
 	(*ListRefundsRequest)(nil),        // 18: zcard.api.admin.v1.ListRefundsRequest
 	(*ListRefundsReply)(nil),          // 19: zcard.api.admin.v1.ListRefundsReply
 	(*RefundOrder)(nil),               // 20: zcard.api.admin.v1.RefundOrder
-	(*emptypb.Empty)(nil),             // 21: google.protobuf.Empty
+	(*MPayChannelRequest)(nil),        // 21: zcard.api.admin.v1.MPayChannelRequest
+	(*MPayConnectionReply)(nil),       // 22: zcard.api.admin.v1.MPayConnectionReply
+	(*MPayReconcileRequest)(nil),      // 23: zcard.api.admin.v1.MPayReconcileRequest
+	(*MPayReconcileReply)(nil),        // 24: zcard.api.admin.v1.MPayReconcileReply
+	(*MPayComparison)(nil),            // 25: zcard.api.admin.v1.MPayComparison
+	(*emptypb.Empty)(nil),             // 26: google.protobuf.Empty
 }
 var file_admin_v1_payment_proto_depIdxs = []int32{
 	1,  // 0: zcard.api.admin.v1.ChannelList.channels:type_name -> zcard.api.admin.v1.Channel
@@ -2148,35 +2503,40 @@ var file_admin_v1_payment_proto_depIdxs = []int32{
 	5,  // 4: zcard.api.admin.v1.FieldOptionsReply.options:type_name -> zcard.api.admin.v1.Option
 	16, // 5: zcard.api.admin.v1.ListPaymentsReply.payments:type_name -> zcard.api.admin.v1.Payment
 	20, // 6: zcard.api.admin.v1.ListRefundsReply.refunds:type_name -> zcard.api.admin.v1.RefundOrder
-	21, // 7: zcard.api.admin.v1.AdminPaymentService.ListChannels:input_type -> google.protobuf.Empty
-	21, // 8: zcard.api.admin.v1.AdminPaymentService.ListDrivers:input_type -> google.protobuf.Empty
-	6,  // 9: zcard.api.admin.v1.AdminPaymentService.FieldOptions:input_type -> zcard.api.admin.v1.FieldOptionsRequest
-	8,  // 10: zcard.api.admin.v1.AdminPaymentService.CreateChannel:input_type -> zcard.api.admin.v1.CreateChannelRequest
-	9,  // 11: zcard.api.admin.v1.AdminPaymentService.UpdateChannel:input_type -> zcard.api.admin.v1.UpdateChannelRequest
-	10, // 12: zcard.api.admin.v1.AdminPaymentService.DeleteChannel:input_type -> zcard.api.admin.v1.DeleteChannelRequest
-	11, // 13: zcard.api.admin.v1.AdminPaymentService.ListPayments:input_type -> zcard.api.admin.v1.ListPaymentsRequest
-	13, // 14: zcard.api.admin.v1.AdminPaymentService.GetPayment:input_type -> zcard.api.admin.v1.GetPaymentRequest
-	14, // 15: zcard.api.admin.v1.AdminPaymentService.CapturePayment:input_type -> zcard.api.admin.v1.CapturePaymentRequest
-	15, // 16: zcard.api.admin.v1.AdminPaymentService.CloseUnpaidPayment:input_type -> zcard.api.admin.v1.CloseUnpaidPaymentRequest
-	17, // 17: zcard.api.admin.v1.AdminPaymentService.CreateRefund:input_type -> zcard.api.admin.v1.CreateRefundRequest
-	18, // 18: zcard.api.admin.v1.AdminPaymentService.ListRefunds:input_type -> zcard.api.admin.v1.ListRefundsRequest
-	0,  // 19: zcard.api.admin.v1.AdminPaymentService.ListChannels:output_type -> zcard.api.admin.v1.ChannelList
-	2,  // 20: zcard.api.admin.v1.AdminPaymentService.ListDrivers:output_type -> zcard.api.admin.v1.DriverList
-	7,  // 21: zcard.api.admin.v1.AdminPaymentService.FieldOptions:output_type -> zcard.api.admin.v1.FieldOptionsReply
-	1,  // 22: zcard.api.admin.v1.AdminPaymentService.CreateChannel:output_type -> zcard.api.admin.v1.Channel
-	1,  // 23: zcard.api.admin.v1.AdminPaymentService.UpdateChannel:output_type -> zcard.api.admin.v1.Channel
-	21, // 24: zcard.api.admin.v1.AdminPaymentService.DeleteChannel:output_type -> google.protobuf.Empty
-	12, // 25: zcard.api.admin.v1.AdminPaymentService.ListPayments:output_type -> zcard.api.admin.v1.ListPaymentsReply
-	16, // 26: zcard.api.admin.v1.AdminPaymentService.GetPayment:output_type -> zcard.api.admin.v1.Payment
-	16, // 27: zcard.api.admin.v1.AdminPaymentService.CapturePayment:output_type -> zcard.api.admin.v1.Payment
-	21, // 28: zcard.api.admin.v1.AdminPaymentService.CloseUnpaidPayment:output_type -> google.protobuf.Empty
-	20, // 29: zcard.api.admin.v1.AdminPaymentService.CreateRefund:output_type -> zcard.api.admin.v1.RefundOrder
-	19, // 30: zcard.api.admin.v1.AdminPaymentService.ListRefunds:output_type -> zcard.api.admin.v1.ListRefundsReply
-	19, // [19:31] is the sub-list for method output_type
-	7,  // [7:19] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	25, // 7: zcard.api.admin.v1.MPayReconcileReply.items:type_name -> zcard.api.admin.v1.MPayComparison
+	26, // 8: zcard.api.admin.v1.AdminPaymentService.ListChannels:input_type -> google.protobuf.Empty
+	26, // 9: zcard.api.admin.v1.AdminPaymentService.ListDrivers:input_type -> google.protobuf.Empty
+	6,  // 10: zcard.api.admin.v1.AdminPaymentService.FieldOptions:input_type -> zcard.api.admin.v1.FieldOptionsRequest
+	21, // 11: zcard.api.admin.v1.AdminPaymentService.TestMPayConnection:input_type -> zcard.api.admin.v1.MPayChannelRequest
+	23, // 12: zcard.api.admin.v1.AdminPaymentService.ReconcileMPay:input_type -> zcard.api.admin.v1.MPayReconcileRequest
+	8,  // 13: zcard.api.admin.v1.AdminPaymentService.CreateChannel:input_type -> zcard.api.admin.v1.CreateChannelRequest
+	9,  // 14: zcard.api.admin.v1.AdminPaymentService.UpdateChannel:input_type -> zcard.api.admin.v1.UpdateChannelRequest
+	10, // 15: zcard.api.admin.v1.AdminPaymentService.DeleteChannel:input_type -> zcard.api.admin.v1.DeleteChannelRequest
+	11, // 16: zcard.api.admin.v1.AdminPaymentService.ListPayments:input_type -> zcard.api.admin.v1.ListPaymentsRequest
+	13, // 17: zcard.api.admin.v1.AdminPaymentService.GetPayment:input_type -> zcard.api.admin.v1.GetPaymentRequest
+	14, // 18: zcard.api.admin.v1.AdminPaymentService.CapturePayment:input_type -> zcard.api.admin.v1.CapturePaymentRequest
+	15, // 19: zcard.api.admin.v1.AdminPaymentService.CloseUnpaidPayment:input_type -> zcard.api.admin.v1.CloseUnpaidPaymentRequest
+	17, // 20: zcard.api.admin.v1.AdminPaymentService.CreateRefund:input_type -> zcard.api.admin.v1.CreateRefundRequest
+	18, // 21: zcard.api.admin.v1.AdminPaymentService.ListRefunds:input_type -> zcard.api.admin.v1.ListRefundsRequest
+	0,  // 22: zcard.api.admin.v1.AdminPaymentService.ListChannels:output_type -> zcard.api.admin.v1.ChannelList
+	2,  // 23: zcard.api.admin.v1.AdminPaymentService.ListDrivers:output_type -> zcard.api.admin.v1.DriverList
+	7,  // 24: zcard.api.admin.v1.AdminPaymentService.FieldOptions:output_type -> zcard.api.admin.v1.FieldOptionsReply
+	22, // 25: zcard.api.admin.v1.AdminPaymentService.TestMPayConnection:output_type -> zcard.api.admin.v1.MPayConnectionReply
+	24, // 26: zcard.api.admin.v1.AdminPaymentService.ReconcileMPay:output_type -> zcard.api.admin.v1.MPayReconcileReply
+	1,  // 27: zcard.api.admin.v1.AdminPaymentService.CreateChannel:output_type -> zcard.api.admin.v1.Channel
+	1,  // 28: zcard.api.admin.v1.AdminPaymentService.UpdateChannel:output_type -> zcard.api.admin.v1.Channel
+	26, // 29: zcard.api.admin.v1.AdminPaymentService.DeleteChannel:output_type -> google.protobuf.Empty
+	12, // 30: zcard.api.admin.v1.AdminPaymentService.ListPayments:output_type -> zcard.api.admin.v1.ListPaymentsReply
+	16, // 31: zcard.api.admin.v1.AdminPaymentService.GetPayment:output_type -> zcard.api.admin.v1.Payment
+	16, // 32: zcard.api.admin.v1.AdminPaymentService.CapturePayment:output_type -> zcard.api.admin.v1.Payment
+	26, // 33: zcard.api.admin.v1.AdminPaymentService.CloseUnpaidPayment:output_type -> google.protobuf.Empty
+	20, // 34: zcard.api.admin.v1.AdminPaymentService.CreateRefund:output_type -> zcard.api.admin.v1.RefundOrder
+	19, // 35: zcard.api.admin.v1.AdminPaymentService.ListRefunds:output_type -> zcard.api.admin.v1.ListRefundsReply
+	22, // [22:36] is the sub-list for method output_type
+	8,  // [8:22] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_admin_v1_payment_proto_init() }
@@ -2194,7 +2554,7 @@ func file_admin_v1_payment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_admin_v1_payment_proto_rawDesc), len(file_admin_v1_payment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

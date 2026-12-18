@@ -139,7 +139,11 @@ func (s *StoreWalletService) CreateRecharge(ctx context.Context, req *storefront
 	}
 	return &storefrontv1.CreateRechargeReply{
 		RechargeId: ro.ID, PaymentId: info.PaymentID,
-		Type: info.Type, Payload: info.Payload, Quote: &storefrontv1.PaymentQuote{BaseCents: info.BaseCents, FeeCents: info.FeeCents, TotalCents: info.TotalCents},
+		Type: info.Type, Payload: info.Payload,
+		Quote: &storefrontv1.PaymentQuote{
+			BaseCents: info.BaseCents, FeeCents: info.FeeCents, TotalCents: info.TotalCents,
+			ChargedCurrency: info.ChargedCurrency, ChargedUnits: info.ChargedUnits, ChargedPrecision: info.ChargedPrecision,
+		},
 	}, nil
 }
 

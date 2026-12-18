@@ -25,6 +25,7 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/rechargeorder"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/refundorder"
 	orderport "github.com/NovaWorks/zcard-next/server/internal/mods/order/port"
+	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/adapter"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/currencyunit"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/port"
 	settingsport "github.com/NovaWorks/zcard-next/server/internal/mods/settings/port"
@@ -148,6 +149,15 @@ func chargeCurrency(driver string, cfg json.RawMessage, base string) (string, er
 	switch driver {
 	case "wallet":
 		return base, nil
+	case "mpay":
+		c, err := adapter.ParseMPayConfig(cfg)
+		if err != nil {
+			return "", err
+		}
+		if base != "CNY" && c.FX != "convert" {
+			return "", fmt.Errorf("payment.CURRENCY_UNSUPPORTED: MPAY 未开启外币订单换算")
+		}
+		return "CNY", nil
 	case "upay":
 		if (base != "CNY" && base != "USD") || (target != "" && target != "CNY") {
 			return "", fmt.Errorf("payment.CURRENCY_UNSUPPORTED: UPAY PRO 只能按人民币报价")
@@ -616,7 +626,7 @@ func (r *PaymentRepoImpl) CreatePayment(ctx context.Context, orderID uint64, cha
 		if price.BaseCurrency != orderBaseCurrency(o) {
 			return fmt.Errorf("payment.CURRENCY_MISMATCH: 订单支付币种已变更，请重新下单")
 		}
-		if err = checkQuote(ctx, pricingQuote(price, ch.Code, ch.ID, o.OrderNo, 0)); err != nil {
+		if err = checkCheckoutQuote(ctx, ch, price, o.OrderNo); err != nil {
 			return err
 		}
 		if port.QuoteKey(ctx) != "" {
@@ -714,7 +724,7 @@ func (r *PaymentRepoImpl) CreateRechargePayment(ctx context.Context, rechargeOrd
 		if price.BaseCurrency != base {
 			return fmt.Errorf("payment.CURRENCY_MISMATCH: 充值支付币种已变更，请重新下单")
 		}
-		if err = checkQuote(ctx, pricingQuote(price, ch.Code, ch.ID, scene, 0)); err != nil {
+		if err = checkCheckoutQuote(ctx, ch, price, scene); err != nil {
 			return err
 		}
 		ref, err := bepusdtNonce()
@@ -764,7 +774,9 @@ func (r *PaymentRepoImpl) CreateRechargePayment(ctx context.Context, rechargeOrd
 		return nil, fmt.Errorf("payment.CREATE_FAILED: %w", err)
 	}
 	return &port.RechargePaymentInfo{
-		PaymentID: p.ID, Type: info.Type, Payload: string(info.Payload), BaseCents: price.Base, FeeCents: price.Fee, TotalCents: price.Total,
+		PaymentID: p.ID, Type: info.Type, Payload: string(info.Payload),
+		BaseCents: price.Base, FeeCents: price.Fee, TotalCents: price.Total,
+		ChargedCurrency: snap.Currency, ChargedUnits: snap.Units, ChargedPrecision: snap.Precision,
 	}, nil
 }
 
@@ -856,7 +868,7 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 		}
 		if p.DriverSnapshot == "mpay" {
 			if err = matchMPayReceipt(p, fact); err != nil {
-				if p.Amount != fact.Amount || fact.Currency != "CNY" {
+				if mpayCents(p) != fact.Amount || fact.Currency != "CNY" {
 					flagReceipt()
 				}
 				return err
@@ -912,6 +924,9 @@ func (r *PaymentRepoImpl) HandleCallback(ctx context.Context, paymentID uint64, 
 				// Record receipt without crediting wallet or fulfilling an ambiguous payment.
 				reviewReason = "历史跨币支付金额单位无法确认，请核对网关实收后补单或退款"
 				chargedBase = 0
+			} else if p.DriverSnapshot == "mpay" {
+				// The verified CNY charge may not round-trip to the original minor units.
+				chargedBase = p.Amount
 			} else {
 				base, _ := money.FromDisplay(fact.Amount, rate, precision)
 				chargedBase = int64(base)
@@ -1310,6 +1325,10 @@ func ToPaymentPB(p *ent.Payment, orderNo string) *adminv1.Payment {
 	out.DriverSnapshot = p.DriverSnapshot
 	if p.DriverSnapshot == "mpay" {
 		out.GatewayOrderRef = p.GatewayOrderRef
+		out.MpayCnyCents = mpayCents(p)
+		if p.ChargedUnits > 0 {
+			out.MpayRate = decimal.NewFromFloat(p.ExchangeRate).String()
+		}
 	}
 	if !p.ExpiresAt.IsZero() {
 		out.ExpiresAt = p.ExpiresAt.Unix()
