@@ -1,0 +1,9 @@
+ZCard v1.2.174 已发布
+
+Docker 首次安装找不到安装码？在安装页展开「Docker 安装码获取命令」，选择 Compose 或面板、docker run 对应的命令，复制到宿主机终端执行，再把输出填回安装页。
+
+• 支持手机和电脑，中英文提示同步更新。
+• 补充 README 和部署指南中的安装码路径、取码步骤及常见报错排查。
+• 安装前重启服务会换码，请勿分享安装码。已安装的站点无需重新初始化。
+
+https://github.com/NovaWorks/zcard-next/releases/tag/v1.2.174
