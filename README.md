@@ -236,6 +236,8 @@ docker cp "$(docker compose ps -q zcard)":/app/data/.install-token - | tar -xOf 
 | UPAY PRO | 原生接口，CNY 计价，支持 USDT、USDC 多链及 TRX |
 
 - 一个支付渠道可承载多种支付方式，收银台按方式选择，支持自定义图标与描述
+- BEpusdt 固定网络会在付款前显示币种和网络。商户可在「支付渠道 → BEpusdt → 配置」开启「换币帮助」，填写 HTTPS 链接和可选说明。该功能默认关闭，多链收银台不显示。打开帮助不会创建支付，商品订单倒计时仍会继续。
+- 自建客户端使用 BEpusdt 支付商品订单时，即使免手续费，也需先调用 `POST /api/v1/storefront/payment/quote`，再把买家确认的 `quote_key` 提交至 `POST /api/v1/storefront/payments`。从帮助页返回后重新获取订单、渠道和报价，等待买家确认。实际链上支付数量以网关为准。
 - 回调验签、幂等、金额核对；支持主动查单的渠道提供「补单」，可按支付能力及订单状态处理退款或余额支付。
 - UPAY PRO 的过期待核对单可在网关确认未到账后关闭。流水保留，迟到款项重新进入待核对。 [UPAY PRO 配置与对账](docs/payment-upay-pro.md)
 

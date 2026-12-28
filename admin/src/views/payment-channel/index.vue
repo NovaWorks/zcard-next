@@ -148,6 +148,8 @@ const form = reactive({
 const visibleFields = computed(() => currentFields.value.filter(f => {
   if (current.value?.driver !== "bepusdt") return true;
   const cashier = form.values.checkout_mode === "cashier";
+  if (f.key === "swap_help_enabled") return !cashier;
+  if (f.key === "swap_help_url" || f.key === "swap_help_text") return !cashier && form.values.swap_help_enabled === true;
   return (f.key !== "trade_type" || !cashier) && (f.key !== "currencies" || cashier);
 }));
 
@@ -434,7 +436,9 @@ function openConfig(ch: ChannelRow) {
   }
   for (const f of currentFields.value) {
     const v = echo[f.key] ?? (ch.driver === "upay" && f.key === "trade_types" ? echo.trade_type ?? f.default : ["bepusdt", "upay", "mpay"].includes(ch.driver) ? f.default : undefined);
-    if (f.type === "number" && v !== undefined && v !== "" && Number.isFinite(Number(v))) {
+    if (f.type === "switch") {
+      form.values[f.key] = v === true;
+    } else if (f.type === "number" && v !== undefined && v !== "" && Number.isFinite(Number(v))) {
       form.values[f.key] = Number(v);
     } else if (ch.driver === "upay" && f.key === "trade_types") {
       form.values[f.key] = selectedValues(v);
@@ -484,6 +488,20 @@ function moveMethod(index: number, offset: number) {
 
 function handleConfigSave() {
   if (!current.value || saving.value || generatingMethods.value) return;
+  if (current.value.driver === "bepusdt" && form.values.swap_help_enabled) {
+    const link = String(form.values.swap_help_url ?? "").trim();
+    try {
+      const url = new URL(link);
+      if (!/^https:\/\//i.test(link) || url.username || url.password || /[\\\s]/.test(link)) throw new Error();
+    } catch {
+      message.warning("请填写有效的 HTTPS 换币帮助链接，不能包含登录信息");
+      return;
+    }
+    if (Array.from(String(form.values.swap_help_text ?? "").trim()).length > 300) {
+      message.warning("换币说明最多 300 字");
+      return;
+    }
+  }
   if (current.value.driver === "mpay") {
     if (form.enabled && !form.methods.some(m => m.enabled)) {
       message.warning("请至少启用一种已在 MPAY 开通的支付方式");
@@ -517,7 +535,12 @@ function handleConfigSave() {
   const cfg: Record<string, any> = {};
   for (const f of currentFields.value) {
     const v = form.values[f.key];
-    if (f.type === "number") {
+    if (f.type === "switch") {
+      cfg[f.key] = v === true;
+    } else if (f.key === "swap_help_url" || f.key === "swap_help_text") {
+      // Explicit empty strings clear the old values in the server's merge.
+      cfg[f.key] = form.values.swap_help_enabled ? String(v ?? "").trim() : "";
+    } else if (f.type === "number") {
       if (typeof v === "number" && Number.isFinite(v)) cfg[f.key] = v;
     } else if (Array.isArray(v)) {
       cfg[f.key] = v; // 空数组也提交，允许清空旧的币种/网络限制
@@ -887,13 +910,19 @@ onMounted(() => {
             v-for="f in visibleFields"
             :key="f.key"
             :label="f.label"
-            :required="f.required && !configuredKeys.has(f.key)"
+            :required="(f.required && !configuredKeys.has(f.key)) || f.key === 'swap_help_url'"
           >
             <template v-if="current?.driver === 'mpay' && f.key === 'key' && configuredKeys.has('key') && !editingMPayKey">
               <div>
                 已配置
                 <NButton size="small" text type="primary" @click="editingMPayKey = true">更换应用 KEY</NButton>
                 <div class="text-12px opacity-70 mt-4px">{{ f.help }}</div>
+              </div>
+            </template>
+            <template v-else-if="f.type === 'switch'">
+              <div>
+                <NSwitch v-model:value="form.values[f.key]" />
+                <div v-if="f.help" class="text-12px opacity-70 mt-4px">{{ f.help }}</div>
               </div>
             </template>
             <template v-else-if="f.type === 'select'">
@@ -909,6 +938,11 @@ onMounted(() => {
                   style="width: 100%"
                   @update:value="
                     (v) => {
+                      if (current?.driver === 'bepusdt' && ['checkout_mode', 'trade_type'].includes(f.key)) {
+                        form.values.swap_help_enabled = false;
+                        form.values.swap_help_url = '';
+                        form.values.swap_help_text = '';
+                      }
                       // 级联：network 变化 → 刷新 token 选项（已选链的代币并集）
                       if (f.dynamic && f.key === 'network') {
                         const tokenField = currentFields.find((x) => x.key === 'token');
@@ -949,7 +983,7 @@ onMounted(() => {
                   @blur="f.key === 'api_url' && f.dynamic !== true && current?.driver === 'epusdt' && refreshAssets()"
                 />
                 <NButton v-if="editingMPayKey && f.key === 'key'" size="small" text @click="form.values.key = ''; editingMPayKey = false">取消更换</NButton>
-                <div v-if="f.help && (current?.driver === 'mpay' || current?.driver === 'upay' || (['epusdt', 'bepusdt'].includes(current?.driver || '') && f.key === 'api_url'))" class="text-12px opacity-70 mt-4px">
+                <div v-if="f.help && (current?.driver === 'mpay' || current?.driver === 'upay' || (['epusdt', 'bepusdt'].includes(current?.driver || '') && ['api_url', 'swap_help_url'].includes(f.key)))" class="text-12px opacity-70 mt-4px">
                   {{ f.help }}
                 </div>
               </div>

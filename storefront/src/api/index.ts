@@ -971,6 +971,10 @@ export interface PaymentQuote {
   payment_id?: number; channel: string; method: string;
   charged_currency?: string; charged_units?: number; charged_precision?: number;
   crypto_payment?: { amount: string; asset: string; network: string };
+  bepusdt_checkout?: {
+    mode?: 'fixed' | 'cashier'; asset?: string; network?: string;
+    help_url?: string; help_text?: string; expires_at?: number;
+  };
 }
 export interface PaymentQuoteRequest {
   order_no?: string; channel: string; method?: string;

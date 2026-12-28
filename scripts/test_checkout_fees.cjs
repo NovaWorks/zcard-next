@@ -2,7 +2,7 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http');
-const root = path.resolve(__dirname, '../storefront/dist');
+const root = process.env.STOREFRONT_DIST || path.resolve(__dirname, '../storefront/dist');
 const output = process.env.CHECKOUT_SCREENSHOTS || '/tmp/zcard-checkout-fees';
 fs.mkdirSync(output, { recursive: true });
 let fee = 50, paid = false, submissions = [];

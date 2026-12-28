@@ -19,6 +19,10 @@ defineEmits<{ retry: [] }>();
       </div>
       <div><span>{{ $t('支付手续费') }}<template v-if="quote.fee_bearer === 'user' && quote.fee_type === 'percent'">（{{ Number(quote.fee_rate) / 100 }}%）</template></span><span>{{ Number(quote.fee_cents) ? `+${formatBaseExact(quote.fee_amount, quote.fee_cents, orderCurrency)}` : $t('免手续费') }}</span></div>
       <template v-if="cryptoGateway">
+        <div v-if="quote.bepusdt_checkout" class="payment-total">
+          <span>{{ $t('网关计价金额') }}</span>
+          <strong>{{ formatBaseAmount(quote.total_amount, quote.total_cents, orderCurrency) }} {{ orderCurrency || getBaseCurrency().code }}</strong>
+        </div>
         <div v-if="quote.crypto_payment" class="payment-total">
           <span>{{ $t('链上应付金额') }}</span>
           <strong>{{ quote.crypto_payment.amount }} {{ quote.crypto_payment.asset }}</strong>

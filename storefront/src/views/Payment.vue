@@ -104,12 +104,13 @@
     <div v-else-if="phase === 'redirect'" class="pay-center-card">
       <div class="pay-state-icon blue">🚀</div>
       <div class="pay-state-title">{{ $t('正在前往收银台') }}</div>
-      <PaymentBreakdown :quote="paidQuote" :crypto-gateway="payingChannel?.driver === 'upay'" :order-currency="order?.currency" />
+      <PaymentBreakdown :quote="paidQuote" :crypto-gateway="['upay','bepusdt'].includes(payingChannel?.driver || '')" :order-currency="order?.currency" />
+      <p v-if="redirectExpired" class="error">{{ $t('支付链接已过期。如已付款，请等待到账确认，切勿重复支付。') }}</p>
       <div class="muted">{{ $t('使用 {0} 完成支付；支付后本页自动检测', [payingChannel?.name || $t('所选渠道')]) }}</div>
       <p v-if="payingChannel?.driver === 'mpay'" class="muted">{{ $t('请按 MPAY 收银台显示的准确金额和备注付款，已付款请勿重复支付。') }}</p>
       <div class="pay-btn-row">
-        <button class="btn btn-primary" @click="openRedirect">{{ $t('重新打开收银台') }}</button>
-        <button v-if="!redirectParams" class="btn btn-outline" @click="copyLink">{{ $t('复制支付链接') }}</button>
+        <button class="btn btn-primary" :disabled="redirectExpired" @click="openRedirect">{{ $t('重新打开收银台') }}</button>
+        <button v-if="!redirectParams" class="btn btn-outline" :disabled="redirectExpired" @click="copyLink">{{ $t('复制支付链接') }}</button>
         <button class="btn btn-outline" @click="backToSelect">{{ $t('更换支付方式') }}</button>
       </div>
       <div class="pay-qr-hint" style="margin-top: 14px;">
@@ -136,7 +137,7 @@
       </div>
 
       <!-- 渠道网格（方式级收银台，与充值页共用组件） -->
-      <div class="pay-channels">
+      <div class="pay-channels" :inert="submitting || refreshing">
         <div class="pay-channels-title">{{ $t('选择支付方式') }}</div>
         <PayChannelGrid
           :options="payOptions"
@@ -152,9 +153,25 @@
 
       <div v-if="error" class="error" style="margin-bottom: 12px;">{{ uiText(error) }}</div>
 
-      <PaymentBreakdown :quote="quote" :loading="quoteLoading" :error="quoteError" :crypto-gateway="selectedUpay" :order-currency="order?.currency" @retry="refreshQuote" />
-      <button class="pay-submit" :disabled="!selectedAvailable || submitting || !quote || quoteLoading" @click="pay">
-        {{ submitting ? $t('创建支付中…') : !quote ? $t('等待计算金额') : selectedUpay ? $t('前往收银台') : $t('立即支付 {0}', [formatPaymentAmount(quote)]) }}
+      <PaymentBreakdown :quote="quote" :loading="refreshing || quoteLoading" :error="quoteError" :crypto-gateway="selectedCrypto" :order-currency="order?.currency" @retry="initializePayment" />
+      <button v-if="(!checkoutReady || timeWarning) && !refreshing" type="button" class="btn btn-outline" @click="initializePayment">{{ $t('刷新支付信息') }}</button>
+      <p v-if="quoteChanged" role="status" class="pay-notice">{{ $t('支付信息已更新，请重新核对后再付款。') }}</p>
+      <section v-if="preview && !timeWarning" class="pay-preview">
+        <template v-if="preview.mode === 'fixed' && preview.asset && preview.network">
+          <strong>{{ $t('请使用 {0} 网络的 {1} 付款', [preview.network, preview.asset]) }}</strong>
+          <p>{{ $t('请预留网络手续费。准备期间，订单倒计时仍会继续。') }}</p>
+          <template v-if="helpLink && !submitting">
+            <p v-if="preview.help_text" class="pay-help-text">{{ preview.help_text }}</p>
+            <a :href="helpLink.href" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"
+               @click="invalidateCheckout" @auxclick.middle="invalidateCheckout">{{ $t('查看换币帮助') }} · {{ helpLink.host }} ↗</a>
+            <p>{{ $t('第三方服务可能收费。换币后请返回此页确认支付。') }}</p>
+          </template>
+        </template>
+        <strong v-else-if="preview.mode === 'cashier'">{{ $t('请在收银台选择币种和网络。') }}</strong>
+      </section>
+      <p v-if="timeWarning" role="alert" class="error">{{ timeWarning }}</p>
+      <button class="pay-submit" :disabled="!canPay" @click="pay">
+        {{ submitting ? $t('创建支付中…') : !quote ? $t('等待计算金额') : selectedCrypto ? $t('前往收银台') : $t('立即支付 {0}', [formatPaymentAmount(quote)]) }}
       </button>
       <div class="pay-assure">{{ $t('🔒 支付过程安全加密 · 付款后按商品交付方式处理') }}</div>
     </div>
@@ -192,9 +209,19 @@ const channels = ref<ChannelItem[]>([]);
 // 方式级选择：channel=渠道码 + method=方式 code（单方式渠道 method 为空串）
 const selected = ref<{ channel: string; method: string }>({ channel: '', method: '' });
 let selectionTouched = false;
-function selectPayment(channel: string, method: string) { selectionTouched = true; selected.value = { channel, method }; error.value = ''; }
+function selectPayment(channel: string, method: string) {
+  if (submitting.value || refreshing.value) return;
+  selectionTouched = true;
+  selected.value = { channel, method };
+  error.value = '';
+  quoteChanged.value = false;
+}
 const payingChannel = ref<ChannelItem | null>(null);
-const selectedUpay = computed(() => channels.value.some(channel => channel.code === selected.value.channel && channel.driver === 'upay'));
+const selectedDriver = computed(() => channels.value.find(c => c.code === selected.value.channel)?.driver);
+const checkoutReady = ref(false);
+const refreshing = ref(false);
+const quoteChanged = ref(false);
+let previousQuoteKey = '';
 const submitting = ref(false);
 const error = ref('');
 const queryPassword = ref('');
@@ -203,12 +230,27 @@ const copiedAccessLink=ref(false);
 async function saveAccessLink(){try{await navigator.clipboard.writeText(orderAccessLink(orderNo));copiedAccessLink.value=true;}catch{error.value=$t('无法复制链接，请允许剪贴板权限后重试');}}
 const retrying = ref(false);
 const paidQuote = ref<PaymentQuote | null>(null);
-const { quote, quoteLoading, quoteError, refreshQuote } = usePaymentQuote(() =>
-  order.value?.status === 'pending_payment' && selected.value.channel ? {
+const { quote, quoteLoading, quoteError } = usePaymentQuote(() =>
+  checkoutReady.value && phase.value === 'select' && order.value?.status === 'pending_payment' && selected.value.channel ? {
     order_no: orderNo, channel: selected.value.channel, method: selected.value.method,
     scene: 'purchase', query_password: getOrderPassword(orderNo), order_access_token: getOrderAccessToken(orderNo),
   } : null,
 );
+watch(quote, current => {
+  if (!current) return;
+  quoteChanged.value = !!previousQuoteKey && current.quote_key !== previousQuoteKey;
+  previousQuoteKey = '';
+});
+const preview = computed(() => selectedDriver.value === 'bepusdt' ? quote.value?.bepusdt_checkout : undefined);
+const selectedCrypto = computed(() => selectedDriver.value === 'upay' || !!preview.value);
+const helpLink = computed(() => {
+  const info = preview.value;
+  if (info?.mode !== 'fixed' || !info.help_url || Number(quote.value?.payment_id)) return null;
+  try {
+    const url = new URL(info.help_url);
+    return url.protocol === 'https:' && !url.username && !url.password ? url : null;
+  } catch { return null; }
+});
 
 
 // 二维码 / 跳转
@@ -229,6 +271,20 @@ const POLL_MAX = 45;
 
 // 倒计时
 const countdown = ref<number | null>(null);
+const now = ref(Math.floor(Date.now() / 1000));
+function linkExpired(at: number) {
+  const expiry = Number(paidQuote.value?.bepusdt_checkout?.expires_at);
+  return expiry > 0 && at >= expiry;
+}
+const redirectExpired = computed(() => linkExpired(now.value));
+const timeWarning = computed(() => {
+  if (countdown.value === 0) return $t('订单支付时间已结束，请刷新订单状态。');
+  if (!preview.value) return '';
+  const expiry = Number(preview.value.expires_at);
+  if (expiry > 0 && expiry <= now.value) return $t('支付链接已过期。如已付款，请等待到账确认，切勿重复支付。');
+  if (!expiry && countdown.value !== null && countdown.value < 180) return $t('剩余支付时间不足 180 秒，请重新下单');
+  return '';
+});
 let cdTimer: ReturnType<typeof setInterval> | null = null;
 const countdownText = computed(() => {
   if (countdown.value === null) return '';
@@ -262,6 +318,8 @@ const payOptions = computed(() => flattenPayOptions(channels.value.filter(c=>!fr
       : $t("可用余额 {0}{1}", [formatBaseExact(walletExact.value,available ?? 0), shortage > 0 ? $t("，余额不足") : '']) };
 }));
 const selectedAvailable = computed(() => payOptions.value.some(o => !o.disabled && o.channel === selected.value.channel && o.method === selected.value.method));
+const canPay = computed(() => phase.value === 'select' && checkoutReady.value && selectedAvailable.value &&
+  !submitting.value && !refreshing.value && !quoteLoading.value && !!quote.value?.quote_key && !timeWarning.value);
 watch(payOptions, options => {
   if (options.some(o => !o.disabled && o.channel === selected.value.channel && o.method === selected.value.method)) return;
   // A selected wallet becoming unavailable requires a deliberate new choice.
@@ -287,7 +345,21 @@ async function refreshBalance() {
   walletBalance.value = data && Number.isSafeInteger(value) && value >= 0 ? value : null;
   walletState.value = walletBalance.value === null ? 'error' : 'ready';
 }
-function refreshOnFocus() { if (phase.value === 'select') void refreshBalance(); }
+function invalidateCheckout() {
+  if (quote.value) previousQuoteKey = quote.value.quote_key;
+  checkoutReady.value = false;
+  quoteChanged.value = false;
+  stopPolling();
+}
+
+function refreshOnFocus() {
+  if (document.hidden || submitting.value || refreshing.value || disposed) return;
+  now.value = Math.floor(Date.now() / 1000);
+  if (phase.value === 'select') void initializePayment();
+  else if (['redirect', 'qrcode', 'waiting'].includes(phase.value)) void checkOnce();
+}
+function restorePage(event: PageTransitionEvent) { if (event.persisted) refreshOnFocus(); }
+function refreshStoredBalance() { if (phase.value === 'select') void refreshBalance(); }
 
 
 onMounted(async () => {
@@ -298,22 +370,37 @@ onMounted(async () => {
     router.replace({ path: `/payment/${orderNo}` });
   }
   window.addEventListener('focus', refreshOnFocus);
-  window.addEventListener('storage', refreshOnFocus);
+  window.addEventListener('storage', refreshStoredBalance);
+  window.addEventListener('pageshow', restorePage);
+  document.addEventListener('visibilitychange', refreshOnFocus);
   await initializePayment();
 });
 
 async function initializePayment() {
-  if (!await refreshOrder()) return;
-  if (phase.value === 'success') { await loadDelivery(); if (!order.value?.commerce_version && !['delivered', 'completed'].includes(order.value?.status || '')) startPolling(); return; }
-  if (phase.value === 'closed') return;
-  const { data } = await fetchPaymentChannels();
-  if (disposed) return;
-  channels.value = (data?.channels || []).filter(c=>!order.value?.items.some(i=>['sms_activation','social_service'].includes(i.delivery_kind || '')) || c.driver==='wallet');
-  await refreshBalance();
-  if (disposed) return;
-  const first = payOptions.value.find(o => !o.disabled);
-  if (!selectionTouched) selected.value = first ? { channel: first.channel, method: first.method } : { channel: '', method: '' };
-  startPolling();
+  if (refreshing.value || submitting.value || disposed) return;
+  refreshing.value = true;
+  invalidateCheckout();
+  try {
+    if (!await refreshOrder()) return;
+    if (phase.value === 'success') { await loadDelivery(); if (!order.value?.commerce_version && !['delivered', 'completed'].includes(order.value?.status || '')) startPolling(); return; }
+    if (phase.value !== 'select') return;
+    const { data, error: channelError } = await fetchPaymentChannels();
+    if (disposed) return;
+    if (!data) { error.value = channelError || $t('网络异常，请重试'); return; }
+    channels.value = (data.channels || []).filter(c=>!order.value?.items.some(i=>['sms_activation','social_service'].includes(i.delivery_kind || '')) || c.driver==='wallet');
+    await refreshBalance();
+    if (disposed) return;
+    if (!selectionTouched && !previousQuoteKey) {
+      const first = payOptions.value.find(option => !option.disabled);
+      if (first) selected.value = { channel: first.channel, method: first.method };
+    }
+    checkoutReady.value = true;
+    startPolling();
+  } catch {
+    error.value = $t('网络异常，请重试');
+  } finally {
+    refreshing.value = false;
+  }
 }
 
 async function retryOrder() {
@@ -322,14 +409,25 @@ async function retryOrder() {
   try { await initializePayment(); } finally { retrying.value = false; }
 }
 
-onUnmounted(() => { disposed = true; balanceRequest++; window.removeEventListener('focus', refreshOnFocus); window.removeEventListener('storage', refreshOnFocus); stopPolling(); stopCountdown(); });
+onUnmounted(() => {
+  disposed = true;
+  balanceRequest++;
+  window.removeEventListener('focus', refreshOnFocus);
+  window.removeEventListener('storage', refreshStoredBalance);
+  window.removeEventListener('pageshow', restorePage);
+  document.removeEventListener('visibilitychange', refreshOnFocus);
+  stopPolling();
+  stopCountdown();
+});
 
 // ── 订单加载与状态分发 ──
 // 游客订单查询需带下单时密码（会话记忆）；登录本人订单免密——两参数都传由后端裁决
+let orderRequest = 0;
 async function refreshOrder() {
+  const request = ++orderRequest;
   const pwd = getOrderPassword(orderNo);
   const { data, error: loadError } = await getOrder(orderNo, pwd || undefined).catch(() => ({ data: null, get error() { return $t("网络异常，请重试"); } }));
-  if (disposed) return false;
+  if (disposed || request !== orderRequest) return false;
   if (!data) {
     error.value = loadError || $t("订单加载失败，请重试");
     if (!order.value) phase.value = 'error';
@@ -351,12 +449,21 @@ function decidePhase() {
 }
 
 // ── 轮询 ──
+let pollRevision = 0;
 function startPolling() {
   stopPolling();
+  if (disposed) return;
+  const revision = pollRevision;
+  let busy = false;
   pollCount = 0;
   pollTimer = setInterval(async () => {
+    if (busy || document.hidden) return;
+    busy = true;
+    const loaded = await refreshOrder();
+    busy = false;
+    if (revision !== pollRevision) return;
+    if (!loaded) { stopPolling(); return; }
     pollCount += 1;
-    if (!await refreshOrder()) { stopPolling(); return; }
     const st = order.value?.status;
     if (st && PAID_STATES.includes(st)) {
       phase.value = 'success';
@@ -365,16 +472,21 @@ function startPolling() {
       return;
     }
     if (phase.value === 'closed') { stopPolling(); return; }
-    if (pollCount >= POLL_MAX) { stopPolling(); phase.value = 'waiting'; }
+    if (pollCount >= POLL_MAX) {
+      stopPolling();
+      if (phase.value === 'redirect' || phase.value === 'qrcode') phase.value = 'waiting';
+    }
 
   }, 4000);
 }
 function stopPolling() {
+  pollRevision++;
+  orderRequest++;
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
 }
 
 async function checkOnce(manual = false) {
-  await refreshOrder();
+  if (!await refreshOrder()) return;
   decidePhase();
   if (phase.value === 'success') { await loadDelivery(); if (!order.value?.commerce_version && !['delivered', 'completed'].includes(order.value?.status || '')) startPolling(); return; }
   if (manual && phase.value === 'waiting') window.alert($t("暂未检测到支付，请稍后再试"));
@@ -384,7 +496,10 @@ async function checkOnce(manual = false) {
 // ── 倒计时 ──
 function startCountdown(expiresAt: number) {
   stopCountdown();
-  const tick = () => { countdown.value = Math.max(0, expiresAt - Math.floor(Date.now() / 1000)); };
+  const tick = () => {
+    now.value = Math.floor(Date.now() / 1000);
+    countdown.value = Math.max(0, expiresAt - now.value);
+  };
   tick();
   cdTimer = setInterval(tick, 1000);
 }
@@ -394,7 +509,8 @@ function stopCountdown() {
 
 // ── 支付创建 ──
 async function pay() {
-  if (!selectedAvailable.value || submitting.value || !quote.value || quoteLoading.value) return;
+  if (!canPay.value || !quote.value) return;
+  stopPolling();
   submitting.value = true;
   error.value = '';
   qrDataUrl.value = '';
@@ -403,21 +519,31 @@ async function pay() {
   payingChannel.value = channels.value.find((c) => c.code === selected.value.channel) || null;
   const { data, error: err } = await createPayment(orderNo, selected.value.channel, selected.value.method, quote.value.quote_key, getOrderPassword(orderNo));
   submitting.value = false;
-  if (err || !data) { error.value = err || $t("创建支付失败"); if (payingChannel.value?.driver === 'wallet') { walletBalance.value = null; await refreshBalance(); } await refreshQuote(); return; }
+  if (disposed) return;
+  if (err || !data) {
+    if (payingChannel.value?.driver === 'wallet') walletBalance.value = null;
+    await initializePayment();
+    if (phase.value === 'select' && !error.value) error.value = err || $t("创建支付失败");
+    return;
+  }
   paidQuote.value = data.quote || quote.value;
 
   const payload = data.payload || '';
   // 余额支付：同步扣款即完成，不走收银台跳转（后端 payload 为本页地址，避免弹窗）
   if (payingChannel.value?.driver === 'wallet') {
-    await refreshOrder();
-    decidePhase();
-    if (phase.value === 'success') loadDelivery();
+    // The debit succeeded. A slow or failed order read must not re-enable payment.
+    phase.value = 'waiting';
+    startPolling();
+    await checkOnce();
     return;
   }
   if (data.type === 'qrcode') {
+    submitting.value = true;
     let content = payload;
     try { const parsed = JSON.parse(payload); content = parsed.code_url || payload; } catch { /* 原文即内容 */ }
     qrDataUrl.value = await makeQr(content);
+    submitting.value = false;
+    if (disposed) return;
     phase.value = 'qrcode';
   } else if (data.type === 'params') {
     // 易支付表单 POST：自动提交
@@ -448,13 +574,14 @@ async function makeQr(content: string): Promise<string> {
 }
 
 function openRedirect() {
-  if (!redirectUrl.value) return;
+  if (!redirectUrl.value || linkExpired(Math.floor(Date.now() / 1000))) return;
   if (redirectParams.value) { submitForm(redirectUrl.value, redirectParams.value); return; }
   // 新窗口打开 + noopener 防反向控制（大厂同款纪律）
   window.open(redirectUrl.value, '_blank', 'noopener');
 }
 
 async function copyLink() {
+  if (!redirectUrl.value || linkExpired(Math.floor(Date.now() / 1000))) return;
   try {
     await navigator.clipboard.writeText(redirectUrl.value);
     window.alert($t("支付链接已复制"));
@@ -462,9 +589,8 @@ async function copyLink() {
 }
 
 function backToSelect() {
-  stopPolling();
   phase.value = 'select';
-  void refreshBalance();
+  void initializePayment();
   qrDataUrl.value = '';
   redirectUrl.value = '';
   redirectParams.value = null;
@@ -614,6 +740,13 @@ function fmtTime(ts?: number): string {
 .pay-channels { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; }
 .pay-channels-title { font-size: 15px; font-weight: 700; color: #111827; margin-bottom: 14px; }
 
+.pay-preview, .pay-notice {
+  padding: 14px 16px; border-radius: 12px; background: var(--zc-primary-soft);
+  color: #334155; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere;
+}
+.pay-preview p { margin: 4px 0 0; font-size: 13px; }
+.pay-preview .pay-help-text { white-space: pre-wrap; margin-top: 10px; }
+.pay-preview a { display: inline-block; margin-top: 8px; color: var(--zc-primary); text-decoration: underline; }
 .pay-submit {
   width: 100%; padding: 14px 0; border: none; cursor: pointer;
   border-radius: 12px; font-size: 16px; font-weight: 700; color: #fff;

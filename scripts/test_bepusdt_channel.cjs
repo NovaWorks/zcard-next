@@ -1,7 +1,7 @@
 /** Built admin smoke test with disposable API fixtures: no production credentials. */
-const { chromium, expect } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
-const root = path.resolve(__dirname, '../admin/dist');
+const root = process.env.ADMIN_DIST || path.resolve(__dirname, '../admin/dist');
 const server = http.createServer((req, res) => {
  let file = path.join(root, new URL(req.url, 'http://localhost').pathname.replace(/^\/admin\/?/, ''));
  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(root, 'index.html');
@@ -23,6 +23,9 @@ const server = http.createServer((req, res) => {
     {key:'currencies',label:'收银台币种',type:'select',multiple:true,options:[{label:'USDT',value:'USDT'},{label:'USDC',value:'USDC'},{label:'TON（GRAM）',value:'GRAM'}],help:'不选表示允许网关全部可用币种'},
     {key:'trade_type',label:'收款网络',type:'select',required:true,default:'usdt.trc20',options:[{label:'USDT · TRC20',value:'usdt.trc20'},{label:'USDT · ERC20',value:'usdt.erc20'},{label:'USDT · BEP20',value:'usdt.bep20'},{label:'USDC · Solana',value:'usdc.solana'}]},
     {key:'timeout',label:'支付期限（秒）',type:'number',default:'1200',help:'180–3600 秒；同时受商品订单剩余期限限制。重试不会延长期限'},
+    {key:'swap_help_enabled',label:'换币帮助',type:'switch'},
+    {key:'swap_help_url',label:'换币帮助链接',type:'text'},
+    {key:'swap_help_text',label:'换币说明',type:'textarea'},
    ]},{code:"epusdt",name:"GM Pay",description:"GM Pay 多链多币种收款",fields:[]}];
    page.on('pageerror',e=>errors.push(e.message));
    await page.addInitScript(()=>{localStorage.setItem('token',JSON.stringify('local-test'));localStorage.setItem('refreshToken',JSON.stringify('local-refresh'));});
@@ -58,10 +61,25 @@ const server = http.createServer((req, res) => {
    await config.getByRole('button',{name:'保存',exact:true}).click();await config.waitFor({state:'hidden'});
    const cfg=JSON.parse(updates.at(-1).config_json);assert.equal(cfg.trade_type,'usdt.bep20');assert.equal(Number(cfg.timeout),1200);assert.equal(cfg.api_token,'fixture-token');assert.deepEqual(errors,[]);
    assert.equal(cfg.checkout_mode,'fixed');assert.deepEqual(cfg.currencies,[]);
+   assert.equal(cfg.swap_help_enabled,false);
    await page.getByRole('button',{name:'配置',exact:true}).click();await config.waitFor();
    assert.equal(await field('收银台币种').count(),0);
    await field('收款网络').locator('.n-base-selection').click();await page.getByText('USDC · Solana',{exact:true}).click();
+   const help=config.getByRole('switch').and(config.locator('.n-form-item').filter({hasText:'换币帮助'}).locator('.n-switch'));
+   assert.equal(await field('换币帮助链接').count(),0);
+   await help.click();
+   await field('换币帮助链接').locator('input').fill('http://help.example/guide');
+   await config.getByRole('button',{name:'保存',exact:true}).click();
+   await page.getByText('请填写有效的 HTTPS 换币帮助链接，不能包含登录信息').waitFor();
+   await field('换币帮助链接').locator('input').fill('https://help.example/guide');
+   await field('换币说明').locator('textarea').first().fill('仅限 Solana');
+   await config.getByRole('button',{name:'保存',exact:true}).click();await config.waitFor({state:'hidden'});
+   assert.equal(JSON.parse(updates.at(-1).config_json).swap_help_enabled,true);
+   await page.reload();await page.getByRole('button',{name:'配置',exact:true}).click();await config.waitFor();
+   assert.equal(await field('换币帮助链接').locator('input').inputValue(),'https://help.example/guide');
+   assert.equal(await field('换币说明').locator('textarea').first().inputValue(),'仅限 Solana');
    await field('收款模式').locator('.n-base-selection').click();await page.getByText('多链收银台（用户选择币种与网络）',{exact:true}).click();
+   assert.equal(await help.count(),0);
    assert.equal(await field('收款网络').count(),0);
    await field('收银台币种').locator('.n-base-selection').click();
    await page.locator('.n-base-select-option').filter({hasText:/^USDC$/}).click();
@@ -69,11 +87,12 @@ const server = http.createServer((req, res) => {
    await config.getByText('渠道参数',{exact:true}).click();
    await config.getByRole('button',{name:'保存',exact:true}).click();await config.waitFor({state:'hidden'});
    let cashier=JSON.parse(updates.at(-1).config_json);assert.equal(cashier.checkout_mode,'cashier');assert.deepEqual(cashier.currencies,['USDC','GRAM']);assert.equal(cashier.trade_type,'usdc.solana');
+   assert.equal(cashier.swap_help_enabled,false);assert.equal(cashier.swap_help_url,'');assert.equal(cashier.swap_help_text,'');
    await page.reload();await page.getByRole('button',{name:'配置',exact:true}).click();await config.waitFor();
    assert.equal(await field('收款网络').count(),0);assert((await field('收银台币种').innerText()).includes('USDC'));
    // Removing all selections must send [], otherwise the backend merge retains old limits.
    const close=field('收银台币种').locator('.n-tag__close');
-   for(let i=await close.count();i>0;i--) { await close.first().click(); await expect(close).toHaveCount(i-1); }
+   for(let i=await close.count();i>0;i--) { await close.first().click(); await close.nth(i-1).waitFor({state:'detached'}); }
    await config.getByRole('button',{name:'保存',exact:true}).click();await config.waitFor({state:'hidden'});
    assert.deepEqual(JSON.parse(updates.at(-1).config_json).currencies,[]);
    await page.reload();await page.locator('.n-tag__content').filter({hasText:/^已启用$/}).waitFor();
