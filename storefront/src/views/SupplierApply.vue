@@ -68,7 +68,9 @@
               <span class="tag" :style="statusStyle(a.status)">{{ statusLabel(a.status) }}</span>
             </div>
             <div class="account-actions">
-              <span v-if="a.status === 'approved'" class="account-balance"> {{ $t('余额') }} <b style="color: var(--zc-primary); font-size: 16px;">{{ formatMoney(a.balance_cache || 0) }}</b>
+              <span v-if="a.status === 'approved'" class="account-balance">
+                {{ $t('独立余额') }}
+                <b style="color: var(--zc-primary); font-size: 16px;">{{ supplierBalance(a) }}</b>
               </span>
               <button v-if="a.status === 'approved'" class="btn" style="padding: 6px 14px; font-size: 13px;" @click="openRecharge(a)">{{ $t('充值') }}</button>
               <button v-if="a.status === 'applying'" class="btn secondary" @click="cancel(a)">{{ $t('撤销申请') }}</button>
@@ -146,10 +148,11 @@
 
         <!-- 余额卡 -->
         <div class="balance-hero">
-          <div class="muted" style="color: rgba(255,255,255,0.75);">{{ $t('当前余额') }}</div>
-          <div style="font-size: 28px; font-weight: 800; letter-spacing: 0.5px;">{{ formatMoney(rechargeTarget?.balance_cache || 0) }}</div>
+          <div class="muted" style="color: rgba(255,255,255,0.75);">{{ $t('独立余额') }}</div>
+          <div style="font-size: 28px; font-weight: 800; letter-spacing: 0.5px;">{{ supplierBalance(rechargeTarget) }}</div>
           <div style="font-size: 12px; opacity: 0.8; margin-top: 4px;">{{ rechargeTarget?.display_name }} · {{ protocolLabel(rechargeTarget?.protocol || '') }}</div>
         </div>
+        <p class="muted" style="margin: 8px 18px 0;">{{ $t('充值仅计入此对接账户，其他对接账户不能使用。') }}</p>
 
         <div class="recharge-body">
           <!-- 成功反馈 -->
@@ -160,6 +163,7 @@
             <button class="btn" style="margin-top: 16px; width: 100%;" @click="closeRecharge">{{ $t('完成') }}</button>
           </div>
 
+          <div v-else-if="rechargeNotice" role="status">{{ rechargeNotice }}</div>
           <template v-else>
             <!-- 金额档位 -->
             <div v-if="!rechargeRedirect && !rechargeQrcode" class="recharge-section">
@@ -230,14 +234,18 @@ import PaymentBreakdown from '@/components/PaymentBreakdown.vue';
 import { usePaymentQuote } from '@/composables/payment-quote';
 import type { PaymentQuote } from '@/api';
 import { flattenPayOptions } from '@/composables/pay-options';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
   listMySupplierAccounts, submitSupplierApplication, getSupplierCredentials,
-  regenerateSupplierSecret, cancelSupplierApplication, createSupplierRecharge,
+  regenerateSupplierSecret, cancelSupplierApplication, createSupplierRecharge, getSupplierRecharge,
   setSupplierIPWhitelist, fetchPaymentChannels, type ChannelItem,
   type SupplierAccount, type SupplierCredentials,
 } from '@/api';
-import { api, formatMoney, getBaseCurrency, formatBaseMoney, formatPaymentAmount } from '@/api/client';
+import { api, getBaseCurrency, formatBaseMoney, formatPaymentAmount } from '@/api/client';
+
+function supplierBalance(account: SupplierAccount | null): string {
+  return formatBaseMoney(account?.balance_cache ?? 0);
+}
 
 const protocols = [
   { value: 'zcard', label: 'ZCard', get desc() { return $t("另一套 ZCard 系统对接（X-Supply 四头签名）"); } },
@@ -351,10 +359,14 @@ function openRechargeCheckout() {
 }
 const rechargeQrcode = ref('');
 const rechargeMeta = ref<{ min_amount: number; max_amount: number } | null>(null);
+const rechargeNotice = ref('');
 const rechargeDone = ref(false);
 const rechargeDoneAmount = ref(0);
 
 async function openRecharge(a: SupplierAccount) {
+  stopRechargePolling();
+  const epoch = rechargeEpoch;
+  recharging.value = false;
   supplierGiftTiers.value = [];
   presetTiers.value = [100, 200, 500, 1000, 2000];
   rechargeTarget.value = a;
@@ -364,10 +376,12 @@ async function openRecharge(a: SupplierAccount) {
   rechargeRedirect.value = '';
   rechargeParams.value = null;
   rechargeQrcode.value = '';
+  rechargeNotice.value = '';
   rechargeDone.value = false;
   rechargeOpen.value = true;
   // 支付渠道 + 供货充值限额（独立配置组 supplier_recharge，与钱包充值隔离）
   const [ch, cfg] = await Promise.all([fetchPaymentChannels('supply_recharge'), api.get<{ entries: { key: string; value_json: string }[] }>('/config')]);
+  if (epoch !== rechargeEpoch) return;
   rechargeChannels.value = ch.data?.channels || [];
   rechargeChannel.value = supplierPayOptions.value[0]?.channel || '';
   rechargeMethod.value = supplierPayOptions.value[0]?.method || '';
@@ -402,6 +416,7 @@ function supplierGiftOf(yuan: number | null): number {
 }
 
 function closeRecharge() {
+  stopRechargePolling();
   rechargeOpen.value = false;
   rechargeTarget.value = null;
 }
@@ -417,17 +432,21 @@ async function doRecharge() {
     rechargeError.value = $t("请选择支付方式");
     return;
   }
+  stopRechargePolling();
+  const epoch = rechargeEpoch;
+  const accountID = rechargeTarget.value.id;
   recharging.value = true;
   rechargeError.value = '';
   rechargeRedirect.value = '';
   rechargeParams.value = null;
   rechargeQrcode.value = '';
-  const { data, error } = await createSupplierRecharge(rechargeTarget.value.id, {
+  const { data, error } = await createSupplierRecharge(accountID, {
     amount_cents: Math.round(rechargeYuan.value * 100),
     channel: rechargeChannel.value,
     method: rechargeMethod.value || undefined,
     quote_key: quote.value.quote_key,
   });
+  if (epoch !== rechargeEpoch) return;
   recharging.value = false;
   if (error || !data) {
     rechargeError.value = error || $t("创建失败");
@@ -444,10 +463,12 @@ async function doRecharge() {
     let content = data.payload;
     try { content = JSON.parse(data.payload).code_url || content; } catch { /* 原文即二维码内容 */ }
     try {
-      rechargeQrcode.value = content.startsWith('https://') || content.startsWith('http://') || content.startsWith('data:image')
+      const image = content.startsWith('https://') || content.startsWith('http://') || content.startsWith('data:image')
         ? content
         : await QRCode.toDataURL(content, { width: 220, margin: 1, errorCorrectionLevel: 'M' });
-    } catch { rechargeError.value = $t("无法生成支付二维码，请重新发起支付"); }
+      if (epoch !== rechargeEpoch) return;
+      rechargeQrcode.value = image;
+    } catch { if (epoch === rechargeEpoch) rechargeError.value = $t("无法生成支付二维码，请重新发起支付"); }
   } else if (data.type === 'params') {
     try {
       const p = JSON.parse(data.payload);
@@ -458,32 +479,43 @@ async function doRecharge() {
       rechargeError.value = $t("支付参数异常");
     }
   }
-  // 轮询账户余额（支付完成后刷新）
-  pollBalance(rechargeTarget.value.id);
+  if (epoch !== rechargeEpoch) return;
+  pollRecharge(accountID, data.recharge_id, epoch);
 }
 
-let balanceTimer: ReturnType<typeof setInterval> | null = null;
-function pollBalance(id: number) {
-  if (balanceTimer) clearInterval(balanceTimer);
-  const started = Date.now();
-  balanceTimer = setInterval(async () => {
-    const { data } = await listMySupplierAccounts();
-    if (!data) return;
-    const acc = data.accounts.find((a) => a.id === id);
-    if (acc) {
-      const before = rechargeTarget.value?.balance_cache || 0;
-      if (acc.balance_cache > before) {
+let rechargeTimer: ReturnType<typeof setTimeout> | null = null;
+let rechargeEpoch = 0;
+function stopRechargePolling() {
+  rechargeEpoch++;
+  if (rechargeTimer) clearTimeout(rechargeTimer);
+  rechargeTimer = null;
+}
+onUnmounted(stopRechargePolling);
+
+function pollRecharge(id: number, rechargeID: number, epoch: number) {
+  const deadline = Date.now() + 5 * 60 * 1000;
+  async function check() {
+    if (epoch !== rechargeEpoch || Date.now() > deadline) return;
+    const { data } = await getSupplierRecharge(id, rechargeID);
+    if (epoch !== rechargeEpoch) return;
+    if (data && String(data.recharge_id) === String(rechargeID) && data.status !== 'pending') {
+      if (data.status === 'success' && data.credited_cents > 0) {
         rechargeDone.value = true;
-        rechargeDoneAmount.value = acc.balance_cache - before;
-        if (balanceTimer) clearInterval(balanceTimer);
-        await load();
+        rechargeDoneAmount.value = data.credited_cents;
+      } else {
+        rechargeNotice.value = data.status === 'held' || data.status === 'success'
+          ? $t('付款已收到，款项等待核对，请勿重复付款。')
+          : $t('本次充值未完成，请重新发起支付');
       }
+      await load();
+      if (epoch !== rechargeEpoch) return;
+      const current = accounts.value.find(a => a.id === id);
+      if (current) rechargeTarget.value = current;
+      return;
     }
-    // 5 分钟超时停止轮询
-    if (Date.now() - started > 5 * 60 * 1000 && balanceTimer) {
-      clearInterval(balanceTimer);
-    }
-  }, 3000);
+    if (Date.now() < deadline) rechargeTimer = setTimeout(check, 3000);
+  }
+  rechargeTimer = setTimeout(check, 3000);
 }
 
 function protocolLabel(p: string) {
@@ -684,12 +716,13 @@ onMounted(load);
   padding: 16px;
 }
 .recharge-modal {
+  max-height: 100%;
   width: 100%;
   max-width: 420px;
   background: #fff;
   border-radius: 16px;
   box-shadow: 0 24px 64px rgba(15, 23, 42, 0.25);
-  overflow: hidden;
+  overflow: auto;
   animation: recharge-in 0.18s ease-out;
 }
 @keyframes recharge-in {

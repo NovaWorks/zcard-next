@@ -17,7 +17,7 @@ const server = http.createServer((req, res) => {
       page.setDefaultTimeout(10000);
       page.on('pageerror', e => errors.push(e.message));
       await page.addInitScript(() => localStorage.setItem('token', JSON.stringify('fixture')));
-      const account = { id: 3, name: 'kmigo测试', protocol: 'zcard', status: 'approved', balance_cache: 0 };
+      const account = { id: 3, name: 'kmigo测试', protocol: 'zcard', status: 'approved' };
       let fail = true;
       await page.route('**/api/v1/**', async route => {
         const req = route.request(), p = new URL(req.url()).pathname;
@@ -27,24 +27,37 @@ const server = http.createServer((req, res) => {
         if (p.endsWith('/supplier/accounts/3/recharge')) {
           requests.push(req.postDataJSON());
           if (fail) { fail = false; return route.fulfill({ status: 503, json: { code: 503, message: '测试重试' } }); }
-          account.balance_cache += Number(requests.at(-1).amount_cents);
+          account.balance_cache = (account.balance_cache ?? 0) + Number(requests.at(-1).amount_cents);
           data = {};
         }
         await route.fulfill({ json: data });
       });
       await page.goto(`http://127.0.0.1:${server.address().port}/admin/channel?tab=suppliers`);
-      const open = async () => {
+      const open = async (name = '充值') => {
         const actions = page.getByRole('button', { name: '操作 ▾', exact: true });
         if (await actions.count()) {
           await actions.click();
-          await page.locator('.n-dropdown-option-body').filter({ hasText: /^充值$/ }).click();
-        } else await page.getByRole('button', { name: '充值', exact: true }).click();
+          await page.locator('.n-dropdown-option-body').filter({ hasText: new RegExp('^' + name + '$') }).click();
+        } else await page.getByRole('button', { name, exact: true }).click();
       };
       await page.getByText('kmigo测试', { exact: true }).waitFor();
+      const label = "独立余额";
+      const row = page.locator('tr').filter({hasText:'kmigo测试'}).first();
+      assert.match(await row.innerText(), new RegExp(label));
+      assert.match(await row.innerText(), /0\.00/);
+      await open('详情');
+      const detail = page.locator('.n-modal').filter({ hasText: '对接账户详情 #3' });
+      await detail.waitFor();
+      assert.match(await detail.innerText(), new RegExp(label));
+      assert.match(await detail.innerText(), /0\.00/);
+      await page.keyboard.press('Escape');
+      await detail.waitFor({state:'hidden'});
       await open();
       const modal = page.locator('.n-modal').filter({ hasText: '充值：kmigo测试' });
       await modal.waitFor();
-      const amount = modal.locator('.n-form-item').filter({ hasText: '充值金额（元）' }).locator('input');
+      assert.match(await modal.innerText(), new RegExp(label));
+      assert.match(await modal.innerText(), /0\.00/);
+      const amount = modal.locator('.n-form-item').filter({ hasText: '充值金额（CNY）' }).locator('input');
       const submit = modal.getByRole('button', { name: '充值', exact: true });
       await submit.click();
       assert.equal(requests.length, 0, 'empty amount sent');

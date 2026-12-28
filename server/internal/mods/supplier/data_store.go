@@ -14,8 +14,11 @@ import (
 	"strings"
 
 	storefrontv1 "github.com/NovaWorks/zcard-next/server/api/storefront/v1"
+	"github.com/NovaWorks/zcard-next/server/internal/data"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/rechargeorder"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplieraccount"
+	"github.com/NovaWorks/zcard-next/server/internal/data/ent/supplierledgerentry"
 	"github.com/NovaWorks/zcard-next/server/internal/mods/identity"
 	settingsport "github.com/NovaWorks/zcard-next/server/internal/mods/notify/port"
 	paymentport "github.com/NovaWorks/zcard-next/server/internal/mods/payment/port"
@@ -419,4 +422,50 @@ func toStoreAccountPB(acc *ent.SupplierAccount) *storefrontv1.SupplierAccountRep
 		p.ReviewedAt = acc.ReviewedAt.Unix()
 	}
 	return p
+}
+
+// GetSupplierRecharge only reports funds posted by this payment. A paid
+// recharge may be held for reconciliation after a currency change.
+func (s *StoreSupplierService) GetSupplierRecharge(ctx context.Context, req *storefrontv1.GetSupplierRechargeRequest) (*storefrontv1.SupplierRechargeReply, error) {
+	uid, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.mine(ctx, uid, req.Id); err != nil {
+		return nil, err
+	}
+	c := data.Client(ctx, s.repo.data)
+	order, err := c.RechargeOrder.Query().Where(
+		rechargeorder.ID(req.RechargeId), rechargeorder.UserID(uid),
+		rechargeorder.SupplierAccountID(req.Id), rechargeorder.TargetEQ(rechargeorder.TargetSupply),
+	).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, errors.NotFound("supplier.NOT_FOUND", "充值单不存在")
+	}
+	if err != nil {
+		return nil, err
+	}
+	reply := &storefrontv1.SupplierRechargeReply{RechargeId: order.ID, PaymentId: order.PaymentID, Status: string(order.Status)}
+	if order.Status != rechargeorder.StatusSuccess {
+		return reply, nil
+	}
+	reply.Status = "held"
+	if order.PaymentID == 0 {
+		return reply, nil
+	}
+	entry, err := c.SupplierLedgerEntry.Query().Where(
+		supplierledgerentry.AccountID(order.SupplierAccountID), supplierledgerentry.TypeEQ("recharge"),
+		supplierledgerentry.Reference(fmt.Sprintf("recharge:%d", order.PaymentID)),
+	).Only(ctx)
+	if ent.IsNotFound(err) {
+		return reply, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if entry.Amount > 0 && entry.Amount == order.Amount+order.GiftAmount && (order.BaseCurrency == "" || entry.Currency == order.BaseCurrency) {
+		reply.Status = "success"
+		reply.CreditedCents = entry.Amount
+	}
+	return reply, nil
 }

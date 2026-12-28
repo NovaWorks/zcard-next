@@ -7915,6 +7915,30 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/zcard.api.storefront.v1.CreateSupplierRechargeReply'
+    /api/v1/storefront/supplier/accounts/{id}/recharges/{rechargeId}:
+        get:
+            tags:
+                - StoreSupplierService
+            description: GetSupplierRecharge 仅查询本人指定对接账户下的充值单。
+            operationId: StoreSupplierService_GetSupplierRecharge
+            parameters:
+                - name: id
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+                - name: rechargeId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/zcard.api.storefront.v1.SupplierRechargeReply'
     /api/v1/storefront/supplier/accounts/{id}/regenerate-secret:
         post:
             tags:
@@ -17085,6 +17109,17 @@ components:
                 apiKey:
                     type: string
                 apiSecret:
+                    type: string
+        zcard.api.storefront.v1.SupplierRechargeReply:
+            type: object
+            properties:
+                rechargeId:
+                    type: string
+                paymentId:
+                    type: string
+                status:
+                    type: string
+                creditedCents:
                     type: string
         zcard.api.storefront.v1.TeamMember:
             type: object

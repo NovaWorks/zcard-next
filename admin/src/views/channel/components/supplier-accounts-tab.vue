@@ -18,7 +18,7 @@ import {
   setSupplierIPWhitelist,
 } from "@/service/api";
 import { checkAuth } from "@/directives";
-import {formatExactMoney, currencyUnit, formatTransactionRemark, formatMoney, yuanToFen, fenToYuan } from "@/utils/money";
+import {formatExactMoney, currencyUnit, formatTransactionRemark, yuanToFen } from "@/utils/money";
 import SupplierPricingDialog from "./supplier-pricing-dialog.vue";
 import FilterTabs from "@/components/common/filter-tabs.vue";
 import { useResponsiveTier, type TableTier } from "./use-responsive-tier";
@@ -270,6 +270,15 @@ async function openLedger(row: any) {
   }
 }
 
+// 供货账户的零余额会被 JSON 省略。上游连接的未知余额另有处理。
+type SupplierBalance = { balance_cache?: number; balance_amount?: string };
+
+function accountBalance(account: SupplierBalance) {
+  const cents = account.balance_cache ?? 0;
+  if (cents < 0) return "—";
+  return formatExactMoney(account.balance_amount, cents);
+}
+
 // ── 响应式列集：compact 只留 名称/状态/操作；mid 去掉 ID/余额/申请信息保留核心；full 全列 ──
 // 操作原为 7~8 个平铺按钮（360px），收纳为「详情/审核/充值 + 更多▾」；compact 单「操作▾」下拉（功能不减）。
 function nameCol(t: TableTier) {
@@ -279,12 +288,12 @@ function nameCol(t: TableTier) {
     minWidth: t === "compact" ? 96 : 110,
     maxWidth: t === "compact" ? 200 : 260,
     render: (row: any) => {
-      // 非全档时把协议/余额并入悬停提示
-      const tip =
-        t === "full"
-          ? row.name
-          : `${row.name}\n${protocolMeta[row.protocol]?.label || row.protocol} · 余额 ${row.balance_cache == null || row.balance_cache < 0 ? "—" : formatMoney(row.balance_cache)}`;
-      return h("span", { class: "truncate", title: tip }, row.name);
+      const name = h("span", { class: "truncate", title: row.name }, row.name);
+      if (t === "full") return name;
+      return h("div", { title: protocolMeta[row.protocol]?.label || row.protocol }, [
+        name,
+        h("div", { class: "text-12px" }, "独立余额" + " " + accountBalance(row)),
+      ]);
     },
   };
 }
@@ -414,7 +423,13 @@ const columns = computed<DataTableColumns<any>>(() => {
   cols.push(nameCol(t));
   if (t !== "compact") {
     cols.push(protocolCol());
-    if (t === "full") cols.push({ title: "余额", key: "balance_cache", width: 88, render: (row: any) => (row.balance_cache == null || row.balance_cache < 0 ? "—" : formatMoney(row.balance_cache)) });
+    if (t === "full") cols.push({
+      title: `余额（${currencyUnit()}）`, key: "balance_cache", width: 128,
+      render: (row: SupplierBalance) => h("div", [
+        h("div", { class: "text-12px" }, "独立余额"),
+        h("span", accountBalance(row)),
+      ]),
+    });
   }
   cols.push(statusCol());
   if (t !== "compact") cols.push(applyInfoCol());
@@ -532,7 +547,7 @@ onMounted(load);
         </NDescriptionsItem>
         <NDescriptionsItem label="申请人">用户 #{{ detailTarget.owner_user_id || '—（后台建号）' }}</NDescriptionsItem>
         <NDescriptionsItem label="联系方式">{{ detailTarget.contact || '—' }}</NDescriptionsItem>
-        <NDescriptionsItem label="余额">{{ detailTarget.balance_cache == null || detailTarget.balance_cache < 0 ? "—" : formatMoney(detailTarget.balance_cache) }}</NDescriptionsItem>
+        <NDescriptionsItem label="独立余额">{{ accountBalance(detailTarget) }}</NDescriptionsItem>
         <NDescriptionsItem label="创建时间">{{ fmtTime(detailTarget.created_at) }}</NDescriptionsItem>
         <NDescriptionsItem label="回调地址" :span="2">{{ detailTarget.notify_url || '—（未配置）' }}</NDescriptionsItem>
         <NDescriptionsItem v-if="detailTarget.apply_reason" label="申请理由" :span="2">{{ detailTarget.apply_reason }}</NDescriptionsItem>
@@ -598,8 +613,8 @@ onMounted(load);
     <!-- 充值 -->
     <NModal v-model:show="showRecharge" preset="dialog" :title="`充值：${rechargeTarget?.name || ''}`" :closable="!recharging" :mask-closable="!recharging" :close-on-esc="!recharging" style="width: 420px; max-width: 96vw">
       <NForm label-placement="top">
-        <NFormItem label="当前余额">
-          <span>{{ fenToYuan(rechargeTarget?.balance_cache || 0) }} {{ currencyUnit() }}</span>
+        <NFormItem v-if="rechargeTarget" label="独立余额">
+          <span>{{ accountBalance(rechargeTarget) }}</span>
         </NFormItem>
         <NFormItem :label="`充值金额（${currencyUnit()}）`" required>
           <NInputNumber v-model:value="rechargeYuan" :min="0.01" :max="10_000_000" :precision="2" :disabled="recharging" class="w-full" />

@@ -44,6 +44,13 @@ const waitText = (page, selector, text) => page.waitForFunction(({selector, text
     requests.push({path: p, locale: url.searchParams.get('locale'), language: request.headers()['accept-language'], method: request.method()});
     const english = url.searchParams.get('locale') === 'en';
     let data = {items: [], total: 0, posts: [], categories: [], banners: [], entries: [], activities: []}, status = 200;
+    if (p.endsWith('/supplier/accounts')) {
+     const common = {protocol: 'zcard', status: 'approved', created_at: 1700000000};
+     data = {accounts: [
+      {...common, id: 1, display_name: 'Zero'},
+      {...common, id: 2, display_name: 'Funded', balance_cache: 10000},
+     ]};
+    }
     if (p.endsWith('/config')) data = {entries: entries()};
     if (p.endsWith('/currencies')) data = {currencies: [{code: 'AUD', symbol: 'A$', position: 'prefix', precision: 2, rate_json: '1'}, {code: 'USD', symbol: '$', position: 'prefix', precision: 2, rate_json: '0.67'}]};
     if (p.endsWith('/products')) data = {items: [product], total: 1, page: 1, page_size: 20};
@@ -137,6 +144,24 @@ const waitText = (page, selector, text) => page.waitForFunction(({selector, text
    await page.locator('.language-switch select').selectOption('zh_CN');
    assert.equal(await page.locator('.rc-custom input').inputValue(), '100');
    await waitText(page, '.rc-submit', '立即支付 USD 67.00');
+   await page.locator('.language-switch select').selectOption('en');
+   // The API omits zero cents. Supply balances use settlement currency even in USD display mode.
+   await page.goto(base + '/member?tab=supplier');
+   await waitText(page, '.account-balance', 'Separate balance');
+   const cards = page.locator('.account-item');
+   const balances = await cards.locator('.account-balance').allTextContents();
+   assert.match(balances[0], /Separate balance.*(?:A\$|AUD )0\.00/s);
+   assert.match(balances[1], /Separate balance.*A\$100\.00/s);
+   await page.locator('.language-switch select').selectOption('zh_CN');
+   await waitText(page, '.account-balance', '独立余额');
+   for (const i of [0, 1]) {
+    await cards.nth(i).getByRole('button', {name: '充值', exact: true}).click();
+    await waitText(page, '.balance-hero', '独立余额');
+    const dialog = await page.locator('.recharge-modal').textContent();
+    assert.match(dialog, i === 0 ? /(?:A\$|AUD )0\.00/ : /(?:A\$|AUD )100\.00/);
+    assert(dialog.includes('仅计入此对接账户'));
+    await page.locator('.recharge-close').click();
+   }
    await page.locator('.language-switch select').selectOption('en');
    await page.evaluate(() => localStorage.removeItem('zcard_token'));
    // A stored English preference is ignored immediately when English is disabled.

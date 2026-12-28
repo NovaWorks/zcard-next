@@ -296,6 +296,24 @@ func TestStoreSupplierRecharge(t *testing.T) {
 		t.Fatal("未审核账户应拒绝充值")
 	}
 
+	ctx := t.Context()
+	req := &storefrontv1.GetSupplierRechargeRequest{Id: acc.Id, RechargeId: ro.ID}
+	for _, other := range []context.Context{ctx, userCtx(2)} {
+		if _, err := svc.GetSupplierRecharge(other, req); err == nil {
+			t.Fatal("read another user's recharge")
+		}
+	}
+	if _, err := svc.GetSupplierRecharge(userCtx(1), &storefrontv1.GetSupplierRechargeRequest{Id: acc2.Id, RechargeId: ro.ID}); err == nil {
+		t.Fatal("read another account's recharge")
+	}
+	check := func(status string, credited int64) {
+		t.Helper()
+		got, err := svc.GetSupplierRecharge(userCtx(1), req)
+		if err != nil || got.RechargeId != ro.ID || got.Status != status || got.CreditedCents != credited {
+			t.Fatalf("status %s, credited %d: %v %v", status, credited, got, err)
+		}
+	}
+	check("pending", 0)
 	// 越权：用户 2 给用户 1 的账户充值 → 404
 	if _, err := svc.CreateSupplierRecharge(userCtx(2), &storefrontv1.CreateSupplierRechargeRequest{
 		Id: acc.Id, AmountCents: 10000, Channel: "alipay",
@@ -319,6 +337,17 @@ func TestStoreSupplierRecharge(t *testing.T) {
 		if a.Id == acc.Id && a.BalanceCache != 0 {
 			t.Fatalf("支付前不得入账: %+v", a)
 		}
+	}
+
+	ro.Update().SetPaymentID(1234).SetStatus("success").SetGiftAmount(200).ExecX(ctx)
+	check("held", 0)
+	if err := repo.Recharge(ctx, acc.Id, 10200, "recharge:1234", ""); err != nil {
+		t.Fatal(err)
+	}
+	check("success", 10200)
+	check("success", 10200)
+	if got, err := repo.BalanceOf(ctx, acc.Id); err != nil || got != 10200 {
+		t.Fatalf("balance after repeated status checks: %d %v", got, err)
 	}
 }
 
