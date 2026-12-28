@@ -238,8 +238,9 @@ func (a *zCardAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*Cr
 		Amount            supplyport.Integer `json:"amount"`
 		Status            string             `json:"status"`
 		Fulfillment       struct {
-			Status string   `json:"status"`
-			Cards  []string `json:"cards"`
+			Status         string   `json:"status"`
+			Cards          []string `json:"cards"`
+			BundleQuantity int32    `json:"bundle_quantity"`
 		} `json:"fulfillment"`
 	}
 	if err := decodeZCard(data, &resp); err != nil {
@@ -312,6 +313,9 @@ func (a *zCardAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*Cr
 			return nil, ErrPurchaseUncertain
 		}
 	}
+	if resp.Fulfillment.BundleQuantity != 0 && (resp.Status != "fulfilled" || resp.Fulfillment.Status != "delivered" || idString(resp.SupplyOrderID) == "" || resp.DownstreamOrderNo != req.DownstreamOrderNo) {
+		return nil, ErrPurchaseUncertain
+	}
 	status := resp.Status
 	if status == "fulfilled" && resp.Fulfillment.Status == "delivered" {
 		status = "delivered"
@@ -327,6 +331,7 @@ func (a *zCardAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*Cr
 		Status:          status,
 		Amount:          int64(resp.Amount),
 		Cards:           resp.Fulfillment.Cards,
+		BundleQuantity:  resp.Fulfillment.BundleQuantity,
 	}, nil
 }
 
@@ -372,12 +377,16 @@ func (a *zCardAdapter) GetOrder(ctx context.Context, upstreamOrderID string) (*O
 		Status        string             `json:"status"`
 		Amount        supplyport.Integer `json:"amount"`
 		Fulfillment   struct {
-			Status string   `json:"status"`
-			Cards  []string `json:"cards"`
+			Status         string   `json:"status"`
+			Cards          []string `json:"cards"`
+			BundleQuantity int32    `json:"bundle_quantity"`
 		} `json:"fulfillment"`
 	}
 	if err := decodeZCard(data, &resp); err != nil {
 		return nil, fmt.Errorf("adapter.zcard: 解析订单详情失败: %w", err)
+	}
+	if resp.Fulfillment.BundleQuantity != 0 && (resp.Status != "fulfilled" || resp.Fulfillment.Status != "delivered" || idString(resp.SupplyOrderID) != upstreamOrderID) {
+		return nil, ErrPurchaseUncertain
 	}
 	status := resp.Status
 	if status == "fulfilled" && resp.Fulfillment.Status == "delivered" {
@@ -394,6 +403,7 @@ func (a *zCardAdapter) GetOrder(ctx context.Context, upstreamOrderID string) (*O
 		Status:          status,
 		Amount:          int64(resp.Amount),
 		Cards:           resp.Fulfillment.Cards,
+		BundleQuantity:  resp.Fulfillment.BundleQuantity,
 	}, nil
 }
 

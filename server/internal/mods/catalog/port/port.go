@@ -174,6 +174,7 @@ type ProductInput struct {
 	ShippingCountries            []string
 	FulfillmentMode              string
 	ManualStock                  *int64
+	ACGWholeDelivery             *bool
 	Name                         string
 	CategoryID                   uint64
 	Description                  string

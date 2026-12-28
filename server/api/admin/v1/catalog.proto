@@ -199,6 +199,7 @@ message GetProductRequest {
 
 // AdminProduct 管理面商品（含成本价等敏感字段）。
 message AdminProduct {
+  bool acg_whole_delivery = 75; // 异次元多件按整单交付
   google.protobuf.Struct upstream_source = 74; // 仅后台：直接上游及来源快照
   string product_property = 71;
   optional bool track_inventory = 72;
@@ -291,6 +292,7 @@ message CreateProductRequest {
 }
 
 message UpdateProductRequest {
+  optional bool acg_whole_delivery = 75; // 仅影响新订单，省略保留
   optional string product_property = 71;
   optional bool track_inventory = 72;
   optional bool sales_visible = 73;

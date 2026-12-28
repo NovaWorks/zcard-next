@@ -10,8 +10,8 @@ export function fetchProcurement(id: number) {
   return request({ url: `/api/v1/admin/procurements/${id}` });
 }
 
-export function retryProcurement(id: number) {
-  return request({ url: `/api/v1/admin/procurements/${id}/retry`, method: "post" });
+export function retryProcurement(id: number, recoverAcg = false) {
+  return request({ url: `/api/v1/admin/procurements/${id}/retry`, method: "post", data: { recover_acg: recoverAcg } });
 }
 
 export function markProcurementManual(id: number, reason?: string) {

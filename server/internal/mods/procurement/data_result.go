@@ -30,6 +30,10 @@ var pollIntervals = []int{30, 30, 60, 60, 120, 120, 300, 300, 600}
 
 // PollOne 轮询单张采购单（退避表按 retry_count 取间隔；耗尽移交巡检不标记失败）。
 func (s *ProcureService) PollOne(ctx context.Context, poID uint64) error {
+	return s.pollOne(ctx, poID, true)
+}
+
+func (s *ProcureService) pollOne(ctx context.Context, poID uint64, worker bool) error {
 	po, err := s.repo.Get(ctx, poID)
 	if err != nil {
 		return err
@@ -49,7 +53,13 @@ func (s *ProcureService) PollOne(ctx context.Context, poID uint64) error {
 		return s.deliverReceipt(ctx, poID, 0)
 	}
 	if po.UpstreamOrderID == "" {
-		return s.retrySubmission(ctx, po)
+		if worker {
+			return s.retrySubmission(ctx, po)
+		}
+		if safeSubmitRetry(po) || po.NextRetryAt.After(time.Now().UTC()) {
+			return errors.New("没有可查询的上游单号，后台恢复不会重新采购")
+		}
+		return s.repo.MarkManual(ctx, po.ID, "上游单号缺失，请核实上游扣款和出货结果后人工补发")
 	}
 
 	// Advance the scan cursor even when the provider query fails or times out.
@@ -63,6 +73,12 @@ func (s *ProcureService) PollOne(ctx context.Context, poID uint64) error {
 	}
 	if err := s.repo.markPollAnswered(ctx, po.ID); err != nil {
 		return err
+	}
+	if info.Status == "delivered" && info.BundleQuantity != 0 {
+		return s.finalizeZCardBundle(ctx, po, info.BundleQuantity, info.Cards, info.Amount)
+	}
+	if info.Status == "delivered" && info.ACG != nil {
+		return s.finalizeACG(ctx, po, info.ACG, info.Cards, info.Amount)
 	}
 	return s.confirmResult(ctx, po.ID, info.Status, info.Cards, info.Amount)
 }

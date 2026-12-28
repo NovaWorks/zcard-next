@@ -186,3 +186,31 @@ func TestManualMultipleItemsAndConcurrentRetry(t *testing.T) {
 		t.Fatalf("multi-item delivery: %#v %v", got, err)
 	}
 }
+
+func TestManualACGMultilinePreservesOriginal(t *testing.T) {
+	for _, driver := range []string{"acg_faka", "zcard"} {
+		t.Run(driver, func(t *testing.T) {
+			d, cipher, r := newFulfillData(t)
+			ctx := t.Context()
+			p := d.Client.Product.Create().SetName("test").SetSlug("acg").SetPrice(1).SaveX(ctx)
+			o := d.Client.Order.Create().SetOrderNo("ACG").SetStatus(order.StatusPaid).SetTotalAmount(1).SaveX(ctx)
+			it := d.Client.OrderItem.Create().SetOrderID(o.ID).SetProductID(p.ID).SetQuantity(1).SetUnitPrice(1).SetAmount(1).SetFulfillmentType(orderitem.FulfillmentTypeUpstream).SaveX(ctx)
+			d.Client.ProcurementOrder.Create().SetOrderItemID(it.ID).SetConnectionID(1).SetDedupeKey("abc").SetStatus(procurementorder.StatusManual).SetUpstreamSourceSnapshot(map[string]any{"driver": driver}).SaveX(ctx)
+			const raw = " a\r\nb\n\n c "
+			err := r.ManualDeliver(ctx, o.OrderNo, raw, "", "", 1, it.ID)
+			if driver != "acg_faka" {
+				if err == nil || d.Client.Card.Query().CountX(ctx) != 0 {
+					t.Fatal("accepted multiline for other driver")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := cipher.Open(d.Client.Card.Query().OnlyX(ctx).Content, p.ID, 0)
+			if err != nil || got != raw {
+				t.Fatal("changed manual text")
+			}
+		})
+	}
+}

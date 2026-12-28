@@ -5,6 +5,7 @@ package testint
 import (
 	"context"
 	"errors"
+	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
 	"log/slog"
 	"sync"
 	"testing"
@@ -99,5 +100,76 @@ func runProcurementRecovery(h *Harness) {
 	missing, err := repo.GetByOrderItem(ctx, it2.ID)
 	if err != nil || missing.Status != procurementorder.StatusManual {
 		t.Fatalf("missing procurement not found: %v", err)
+	}
+}
+
+// Only Query is implemented. A regression into purchase/refund is a test failure.
+type acgRecoveryGateway struct{ supplyport.UpstreamGateway }
+
+func (acgRecoveryGateway) Query(_ context.Context, id uint64, no string) (*supplyport.PurchaseOrderInfo, error) {
+	if id != 1 || no != "ORIGINAL" {
+		return nil, errors.New("wrong order")
+	}
+	return &supplyport.PurchaseOrderInfo{Status: "delivered", Cards: []string{"A", "B", "C", "D"}, ACG: &supplyport.ACGReceipt{Secret: " A\r\nB\n\nC\nD ", Confirmed: true}}, nil
+}
+func TestACGConcurrentRecoveryMySQL(t *testing.T) { runACGConcurrentRecovery(MySQL(t)) }
+func TestACGConcurrentRecoveryPG(t *testing.T)    { runACGConcurrentRecovery(PG(t)) }
+func runACGConcurrentRecovery(h *Harness) {
+	t := h.T
+	ctx := t.Context()
+	c := h.Data.Client
+	c.SupplyConnection.Create().SetID(1).SetName("acg").SetDriver("acg_faka").SetBaseURL("https://acg.example").SetCredentials([]byte("test")).SaveX(ctx)
+	p := c.Product.Create().SetName("acg").SetSlug("acg").SetPrice(100).SaveX(ctx)
+	o := c.Order.Create().SetOrderNo("ACG").SetStatus("paid").SetTotalAmount(200).SetPaidAt(time.Now().UTC()).SaveX(ctx)
+	it := c.OrderItem.Create().SetOrderID(o.ID).SetProductID(p.ID).SetQuantity(2).SetUnitPrice(100).SetAmount(200).SetFulfillmentType("upstream").SaveX(ctx)
+	repo := procurement.NewProcureRepo(h.Data)
+	po, err := repo.CreatePending(ctx, it.ID, 1, "P1", 2, "manual", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.ProcurementOrder.UpdateOneID(po.ID).SetUpstreamOrderID("ORIGINAL").SetStatus("polling").ExecX(ctx)
+	cipher, err := inventory.NewCardCipher(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved [][]byte
+	for _, line := range []string{"A", "B", "C", "D"} {
+		ct, err := cipher.Seal(line, p.ID, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		saved = append(saved, ct)
+	}
+	if err := repo.AttachReceivedContent(ctx, po.ID, saved); err != nil {
+		t.Fatal(err)
+	}
+	delivery := fulfillment.NewDeliveryRepoImpl(h.Data, cipher, nil, nil)
+	svc := procurement.NewProcureService(repo, acgRecoveryGateway{}, nil, cipher, delivery, nil, data.NewOutboxWriter(h.Data), procurementTestQueue{}, slog.Default())
+	admin := procurement.NewAdminProcurementService(repo, svc)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < 6; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, _ = admin.RetryProcurement(ctx, &adminv1.RetryProcurementRequest{Id: po.ID, RecoverAcg: true})
+		}()
+	}
+	close(start)
+	wg.Wait()
+	if current := c.ProcurementOrder.GetX(ctx, po.ID); current.Status != "fulfilled" || current.DedupeKey != po.DedupeKey || current.UpstreamOrderID != "ORIGINAL" {
+		t.Fatal("original trade not recovered")
+	}
+	if c.OrderDelivery.Query().OnlyX(ctx).DeliveredQuantity != 2 || c.Order.GetX(ctx, o.ID).Status != "delivered" {
+		t.Fatal("wrong quantity")
+	}
+	card := c.Card.Query().OnlyX(ctx)
+	plain, err := cipher.Open(card.Content, p.ID, 0)
+	if err != nil || plain != " A\r\nB\n\nC\nD " {
+		t.Fatal("changed text")
+	}
+	if c.RefundOrder.Query().CountX(ctx) != 0 {
+		t.Fatal("unexpected refund")
 	}
 }

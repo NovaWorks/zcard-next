@@ -6,6 +6,8 @@ import (
 	"fmt"
 )
 
+// ACGWholeDelivery is copied from product controls to the immutable purchase snapshot.
+const ACGWholeDelivery = "acg_whole_delivery"
 const ConfigKey = "upstream_card_purchase"
 const Capability = "card_purchase.v2"
 

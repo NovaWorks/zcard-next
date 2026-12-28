@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/NovaWorks/zcard-next/server/internal/data"
@@ -73,7 +74,14 @@ func (g *Gateway) cardContext(ctx context.Context, req port.CardPurchaseRequest)
 	return &cardContext{conn, p, sk, m}, nil
 }
 func cardConfiguration(v *cardContext) string {
-	return cardHash([]any{data.SMSConnectionIdentity(v.conn), v.conn.Status, v.conn.Settings, v.conn.ExchangeRate, v.conn.PriceMarkupPercent, v.conn.PriceMarkupAmount, v.conn.PriceRoundingMode, v.conn.AutoSyncPrice, v.product.ID, v.product.LockVersion, v.product.Price, v.product.FactoryPrice, v.product.ControlConfig, v.sku, v.mapping.PricingOverride})
+	// Grouping is local to delivery. Its order snapshot is independent of
+	// the provider quote, whose pricing, form and source checks stay intact.
+	controls := v.product.ControlConfig
+	if _, ok := controls[cardpurchase.ACGWholeDelivery]; ok {
+		controls = maps.Clone(controls)
+		delete(controls, cardpurchase.ACGWholeDelivery)
+	}
+	return cardHash([]any{data.SMSConnectionIdentity(v.conn), v.conn.Status, v.conn.Settings, v.conn.ExchangeRate, v.conn.PriceMarkupPercent, v.conn.PriceMarkupAmount, v.conn.PriceRoundingMode, v.conn.AutoSyncPrice, v.product.ID, v.product.LockVersion, v.product.Price, v.product.FactoryPrice, controls, v.sku, v.mapping.PricingOverride})
 }
 func (g *Gateway) CardConfiguration(ctx context.Context, req port.CardPurchaseRequest) (string, error) {
 	v, e := g.cardContext(ctx, req)

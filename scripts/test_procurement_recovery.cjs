@@ -4,22 +4,28 @@ const fs = require('node:fs'), path = require('node:path'), http = require('node
 const root = path.resolve(__dirname, '../admin/dist');
 const server = http.createServer((req,res) => { let file = path.join(root,new URL(req.url,'http://local').pathname.replace(/^\/admin\/?/,'')); if (!fs.existsSync(file)||fs.statSync(file).isDirectory()) file=path.join(root,'index.html'); res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.css':'text/css'})[path.extname(file)]||'application/octet-stream'); res.end(fs.readFileSync(file)); });
 (async()=>{
- await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {});
  try{for(const width of [390,1440]){
-  const page=await browser.newPage({viewport:{width,height:1100}});const errors=[],lookups=[],manualRequests=[];let retries=0,transfers=0,deliveryError=true;
+  const page=await browser.newPage({viewport:{width,height:1100}});const errors=[],lookups=[],manualRequests=[];let recovered=false, savedMode=false;let retries=0,transfers=0,deliveryError=true;
   const item={id:207,product_id:10,name:'测试上游商品',quantity:1,unit_price:24,fulfillment_type:'upstream',fulfillment_status:'pending'};
   const order={id:100,order_no:'S-TEST-207',status:'fulfilling',total_cents:24,items:[item],events:[]};
   const po={id:121,order_item_id:207,order_no:order.order_no,order_status:order.status,status:'fulfilled',received_cards:1,item_quantity:1,delivery_incomplete:true,product_name:item.name};
   const procurements=[po];
   page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>{localStorage.setItem('token',JSON.stringify('fixture'));localStorage.setItem('refreshToken',JSON.stringify('fixture'));});
   await page.route('**/api/v1/**',async route=>{
-   const req=route.request(),u=new URL(req.url()),p=u.pathname;let data={items:[],total:0};
+   const req=route.request(),u=new URL(req.url()),p=u.pathname;let data={items:[],total:0,plugins:[],connections:[],categories:[],skus:[],controls:[]};
    if(p.endsWith('/auth/profile'))data={admin:{id:1,username:'test'},permissions:['*']};
+   const product={id:10,name:item.name,price_cents:100,stock_type:'card',status:1,fulfillment_mode:'auto',upstream_source_id:9,upstream_source:{driver:'acg_faka'},acg_whole_delivery:savedMode};
+   if(p.endsWith('/products'))data={products:[product],total:1};
+   if(p.endsWith('/products/10')){
+    if(req.method()==='PUT') savedMode=req.postDataJSON().acg_whole_delivery;
+    data=product;
+   }
    if(p.endsWith('/orders'))data={orders:[order],total:1};
    if(p.endsWith('/orders/S-TEST-207'))data=order;
    if(p.endsWith('/procurements')){const no=u.searchParams.get('order_no');lookups.push(no);data={procurements:no&&no!==order.order_no?[]:procurements,total:no&&no!==order.order_no?0:procurements.length};}
    if(p.endsWith('/procurements/121'))data=po;
-   if(p.endsWith('/procurements/121/retry')){retries++;po.status='fulfilled';po.delivery_incomplete=false;data=po;}
+   if(p.endsWith('/procurements/121/retry')){recovered=req.postDataJSON().recover_acg;retries++;po.status='fulfilled';po.delivery_incomplete=false;data=po;}
    if(p.endsWith('/procurements/121/manual')){transfers++;po.status='manual';data=po;}
    if(p.endsWith('/deliver')){
     manualRequests.push(req.postDataJSON());
@@ -45,9 +51,9 @@ const server = http.createServer((req,res) => { let file = path.join(root,new UR
   await dialog.getByRole('button',{name:'核实后转人工',exact:true}).click();
   await page.getByRole('button',{name:'确认',exact:true}).click();await expect.poll(()=>transfers).toBe(1);
   await expect(dialog.getByRole('button',{name:'确认补发',exact:true})).toBeEnabled();
-  await dialog.getByPlaceholder('粘贴需要补发的卡密').fill('TEST-CARD');await dialog.getByRole('button',{name:'确认补发',exact:true}).click();
+  await dialog.getByPlaceholder('粘贴需要补发的卡密').fill('  TEST-CARD\n\nTEST-NOTE  ');await dialog.getByRole('button',{name:'确认补发',exact:true}).click();
   await expect(dialog).toContainText('该商品待补发 1 条，请每行填写一条卡密');
-  assert.equal(manualRequests.at(-1).order_item_id,207);
+  assert.equal(manualRequests.at(-1).order_item_id,207);assert.equal(manualRequests.at(-1).content,'  TEST-CARD\n\nTEST-NOTE  ');
   await page.screenshot({path:`/tmp/zcard-procurement-recovery-${width}.png`,fullPage:true});
   deliveryError=false;await dialog.getByRole('button',{name:'确认补发',exact:true}).click();await expect(dialog).toHaveCount(0);
   await page.getByRole('button',{name:'关联采购单',exact:true}).click();await expect(page.getByPlaceholder('输入完整客户订单号')).toHaveValue(order.order_no);
@@ -66,6 +72,23 @@ const server = http.createServer((req,res) => { let file = path.join(root,new UR
   await page.goto(`${base}/order?order_no=S-TEST-207`);await page.getByRole('button',{name:'人工补发',exact:true}).click();
   await expect(dialog).toContainText('未找到该商品的采购单');await expect(dialog.getByRole('button',{name:'确认补发',exact:true})).toBeEnabled();
   await dialog.getByPlaceholder('粘贴需要补发的卡密').fill('MISSING');await dialog.getByRole('button',{name:'确认补发',exact:true}).click();await expect(dialog).toHaveCount(0);assert.equal(manualRequests.at(-1).order_item_id,209);
+  assert.equal(recovered,false);
+  Object.assign(po,{status:'manual',connection_driver:'acg_faka',upstream_order_id:'T',received_cards:4,item_quantity:2,delivery_incomplete:true});
+  procurements.push(po);
+  await page.goto(`${base}/channel?tab=procurement`);
+  await page.getByRole('button',{name:'查看',exact:true}).click();
+  await page.getByRole('button',{name:'恢复多行发货',exact:true}).click();
+  await expect(page.getByText(/已核实上游完整发出 2 件/)).toBeVisible();
+  await page.getByRole('button',{name:'确认',exact:true}).click();
+  await expect.poll(()=>recovered).toBe(true);
+  await expect(page.getByRole('button',{name:'恢复多行发货',exact:true})).toHaveCount(0);
+  await page.goto(`${base}/product`);
+  await page.getByRole('button',{name:'编辑',exact:true}).click();
+  const editor=page.locator('.n-modal').filter({hasText:'编辑商品'});
+  await editor.getByText('高级设置',{exact:true}).click();
+  await editor.getByLabel('异次元多件整单交付').click();
+  await editor.getByRole('button',{name:'保存',exact:true}).click();
+  await expect.poll(()=>savedMode).toBe(true);
   assert(lookups.includes(order.order_no)&&lookups.includes('MISSING'));assert.deepEqual(errors,[]);
   await page.close();console.log(`PASS procurement lookup, old receipt retry, inline manual transfer, real error display, order link width=${width}`);
  }}finally{await browser.close();server.close();}

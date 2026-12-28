@@ -98,6 +98,7 @@ message GetProcurementRequest {
 }
 
 message RetryProcurementRequest {
+  bool recover_acg = 2; // 管理员已核实完整发货，仅查原单并恢复多行回执
   uint64 id = 1 [(google.api.field_behavior) = REQUIRED];
 }
 

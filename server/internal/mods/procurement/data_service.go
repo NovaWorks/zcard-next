@@ -62,12 +62,18 @@ func (s *AdminProcurementService) RetryProcurement(ctx context.Context, req *adm
 	if err != nil {
 		return nil, err
 	}
+	if req.GetRecoverAcg() {
+		if err := s.svc.recoverACG(ctx, po); err != nil {
+			return nil, err
+		}
+		return s.GetProcurement(ctx, &adminv1.GetProcurementRequest{Id: po.ID})
+	}
 	switch string(po.Status) {
 	case "rejected", "refunding", "refunded", "manual":
 		return nil, errors.New("procurement.ALREADY_TERMINAL: 采购单已终态")
 	}
 	// 有采购回执时只恢复本地交付；没有回执时仅查询上游，绝不重新购买。
-	if err := s.svc.PollOne(ctx, req.GetId()); err != nil {
+	if err := s.svc.pollOne(ctx, req.GetId(), false); err != nil {
 		return nil, err
 	}
 	po, err = s.repo.Get(ctx, req.GetId())

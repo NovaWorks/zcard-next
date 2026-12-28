@@ -1402,12 +1402,13 @@ func (x *RefundSupplyOrderReply) GetErrorMessage() string {
 }
 
 type SupplyFulfillment struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"` // delivered | pending
-	Cards         []string               `protobuf:"bytes,2,rep,name=cards,proto3" json:"cards,omitempty"`   // 已交付卡密（明文，经 TLS 传输）
-	Instructions  string                 `protobuf:"bytes,3,opt,name=instructions,proto3" json:"instructions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	BundleQuantity int32                  `protobuf:"varint,6,opt,name=bundle_quantity,json=bundleQuantity,proto3" json:"bundle_quantity,omitempty"` // 单份整单内容覆盖的件数，0 表示逐张交付
+	Status         string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`                                        // delivered | pending
+	Cards          []string               `protobuf:"bytes,2,rep,name=cards,proto3" json:"cards,omitempty"`                                          // 已交付卡密（明文，经 TLS 传输）
+	Instructions   string                 `protobuf:"bytes,3,opt,name=instructions,proto3" json:"instructions,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SupplyFulfillment) Reset() {
@@ -1438,6 +1439,13 @@ func (x *SupplyFulfillment) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SupplyFulfillment.ProtoReflect.Descriptor instead.
 func (*SupplyFulfillment) Descriptor() ([]byte, []int) {
 	return file_supply_v1_supply_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SupplyFulfillment) GetBundleQuantity() int32 {
+	if x != nil {
+		return x.BundleQuantity
+	}
+	return 0
 }
 
 func (x *SupplyFulfillment) GetStatus() string {
@@ -1569,8 +1577,9 @@ const file_supply_v1_supply_proto_rawDesc = "" +
 	"\x02ok\x18\x01 \x01(\bR\x02ok\x12\x1d\n" +
 	"\n" +
 	"error_code\x18\x02 \x01(\tR\terrorCode\x12#\n" +
-	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\"e\n" +
-	"\x11SupplyFulfillment\x12\x16\n" +
+	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\"\x8e\x01\n" +
+	"\x11SupplyFulfillment\x12'\n" +
+	"\x0fbundle_quantity\x18\x06 \x01(\x05R\x0ebundleQuantity\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12\x14\n" +
 	"\x05cards\x18\x02 \x03(\tR\x05cards\x12\"\n" +
 	"\finstructions\x18\x03 \x01(\tR\finstructions2\x97\n" +

@@ -166,6 +166,9 @@ func (s *ProcureService) processReusable(ctx context.Context, id uint64) error {
 		}
 		switch res.Status {
 		case "delivered":
+			if res.ACG != nil {
+				res.Cards = []string{res.ACG.Secret}
+			}
 			return s.confirmReusable(ctx, id, res.Cards, res.Amount, src.UpstreamOrderID)
 		case "failed", "rejected", "canceled", "cancelled", "refunded", "partially_refunded", "refunding", "expired":
 			return s.markReusable(ctx, id, "failed", "上游采购未完成，相关订单待处理；不会自动退整单", "polling")

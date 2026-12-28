@@ -91,12 +91,21 @@ function onSearch() {
   load();
 }
 
-async function handleRetry(row: any) {
-  const { error } = await retryProcurement(row.id);
-  if (!error) {
+const recovering = ref(false);
+async function handleRetry(row: any, recoverAcg = false) {
+  if (recovering.value) return;
+  recovering.value = true;
+  try {
+    const { error } = await retryProcurement(row.id, recoverAcg);
+    if (error) {
+      window.$message?.error((error as any)?.response?.data?.message || "处理未成功，请核实原采购单");
+      return;
+    }
     window.$message?.success("处理完成，请核对最新采购和交付状态");
     await load();
     if (detail.value?.id === row.id) await openDetail(row.id);
+  } finally {
+    recovering.value = false;
   }
 }
 
@@ -129,6 +138,10 @@ const errorCol = () => ({
 });
 
 const needsRecovery = (row: any) => row.status === "fulfilled" && row.delivery_incomplete;
+const canRecoverAcg = (row: any) =>
+  row.connection_driver === "acg_faka" && row.upstream_order_id && row.delivery_incomplete &&
+  !Number(row.delivered_quantity) && Number(row.received_cards) > 0 &&
+  ["submitted", "polling", "fulfilled", "manual"].includes(row.status);
 const retryable = (row: any) => ["pending", "submitted", "polling"].includes(row.status) || (needsRecovery(row) && Number(row.received_cards) > 0);
 const manualable = (row: any) => ["pending", "submitted", "polling"].includes(row.status) || needsRecovery(row);
 
@@ -171,7 +184,7 @@ const columns = computed<DataTableColumns<any>>(() => {
   });
   if (tr === "full") {
     // 数字列（卡密行数可达十万级）加宽 + 右对齐，杜绝逐字换行
-    cols.push({ title: "卡密行数", key: "received_cards", width: 88, align: "right" as const, render: (row: any) => h("span", { class: "whitespace-nowrap tabular-nums" }, String(row.received_cards ?? row.received_count ?? "-")) });
+    cols.push({ title: "回执份数", key: "received_cards", width: 88, align: "right" as const, render: (row: any) => h("span", { class: "whitespace-nowrap tabular-nums" }, String(row.received_cards ?? row.received_count ?? "-")) });
     cols.push({ title: "重试", key: "retry_count", width: 64, align: "right" as const, render: (row: any) => h("span", { class: "whitespace-nowrap tabular-nums" }, String(row.retry_count ?? 0)) });
   }
   if (tr !== "compact") cols.push(errorCol());
@@ -237,6 +250,10 @@ onMounted(load);
             <NAlert v-if="needsRecovery(detail)" type="warning" class="mb-12px">采购已返回结果，但此商品尚未完成交付。优先重试已有卡密的交付；需要换卡补发时，请先核实上游结果并转人工。</NAlert>
             <div class="flex flex-wrap gap-8px mb-12px" v-if="canRetry()">
               <NButton v-if="retryable(detail)" @click="handleRetry(detail)">{{ Number(detail.received_cards) > 0 ? "重试交付" : "查询上游" }}</NButton>
+              <NPopconfirm v-if="canRecoverAcg(detail)" @positive-click="handleRetry(detail, true)">
+                <template #trigger><NButton type="primary" :loading="recovering">恢复多行发货</NButton></template>
+                已核实上游完整发出 {{ detail.item_quantity }} 件？将只查询原单，核对回执后把整段内容一次发给买家，不会重新采购。
+              </NPopconfirm>
               <NPopconfirm v-if="manualable(detail)" @positive-click="handleManual(detail)"><template #trigger><NButton>转人工</NButton></template>确认已核实上游扣款及出货结果，需要人工处理？</NPopconfirm>
             </div>
             <NAlert v-if="detail.status === 'manual'" type="warning" class="mb-16px" title="等待人工处理">

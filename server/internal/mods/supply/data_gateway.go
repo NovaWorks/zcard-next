@@ -182,6 +182,8 @@ func (g *Gateway) Submit(ctx context.Context, req supplyport.PurchaseRequest) (*
 		return nil, err
 	}
 	return &supplyport.PurchaseResult{
+		BundleQuantity:  res.BundleQuantity,
+		ACG:             res.ACG,
 		UpstreamOrderID: res.UpstreamOrderID,
 		Status:          res.Status,
 		Amount:          res.Amount,
@@ -223,9 +225,11 @@ func (g *Gateway) Query(ctx context.Context, connectionID uint64, upstreamOrderI
 		return nil, queryError(err)
 	}
 	return &supplyport.PurchaseOrderInfo{
-		Status: detail.Status,
-		Amount: detail.Amount,
-		Cards:  detail.Cards,
+		BundleQuantity: detail.BundleQuantity,
+		ACG:            detail.ACG,
+		Status:         detail.Status,
+		Amount:         detail.Amount,
+		Cards:          detail.Cards,
 	}, nil
 }
 

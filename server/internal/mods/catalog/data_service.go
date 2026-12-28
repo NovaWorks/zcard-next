@@ -307,7 +307,8 @@ func (s *AdminCatalogService) UpdateProduct(ctx context.Context, req *adminv1.Up
 		return nil, errors.BadRequest("catalog.INVALID_INPUT", "价格与成本不得超出上限")
 	}
 	in := port.ProductInput{
-		ProductProperty: req.ProductProperty, SalesVisible: req.SalesVisible, TrackInventory: req.TrackInventory,
+		ACGWholeDelivery: req.AcgWholeDelivery,
+		ProductProperty:  req.ProductProperty, SalesVisible: req.SalesVisible, TrackInventory: req.TrackInventory,
 		GoodsType: req.GoodsType, ShippingMode: req.ShippingMode, ShippingFee: req.ShippingFeeCents, PhysicalStock: req.PhysicalStock, ExpectedPhysicalStock: req.ExpectedPhysicalStock, ShippingCountries: req.ShippingCountries,
 		Name: req.GetName(), CategoryID: req.GetCategoryId(),
 		Description:    sanitize.RichHTML(req.GetDescription()),

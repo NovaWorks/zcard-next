@@ -295,7 +295,8 @@ func (x *GetProductRequest) GetId() uint64 {
 // AdminProduct 管理面商品（含成本价等敏感字段）。
 type AdminProduct struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	UpstreamSource      *structpb.Struct       `protobuf:"bytes,74,opt,name=upstream_source,json=upstreamSource,proto3" json:"upstream_source,omitempty"` // 仅后台：直接上游及来源快照
+	AcgWholeDelivery    bool                   `protobuf:"varint,75,opt,name=acg_whole_delivery,json=acgWholeDelivery,proto3" json:"acg_whole_delivery,omitempty"` // 异次元多件按整单交付
+	UpstreamSource      *structpb.Struct       `protobuf:"bytes,74,opt,name=upstream_source,json=upstreamSource,proto3" json:"upstream_source,omitempty"`          // 仅后台：直接上游及来源快照
 	ProductProperty     string                 `protobuf:"bytes,71,opt,name=product_property,json=productProperty,proto3" json:"product_property,omitempty"`
 	TrackInventory      *bool                  `protobuf:"varint,72,opt,name=track_inventory,json=trackInventory,proto3,oneof" json:"track_inventory,omitempty"`
 	SalesVisible        *bool                  `protobuf:"varint,73,opt,name=sales_visible,json=salesVisible,proto3,oneof" json:"sales_visible,omitempty"`
@@ -382,6 +383,13 @@ func (x *AdminProduct) ProtoReflect() protoreflect.Message {
 // Deprecated: Use AdminProduct.ProtoReflect.Descriptor instead.
 func (*AdminProduct) Descriptor() ([]byte, []int) {
 	return file_admin_v1_catalog_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AdminProduct) GetAcgWholeDelivery() bool {
+	if x != nil {
+		return x.AcgWholeDelivery
+	}
+	return false
 }
 
 func (x *AdminProduct) GetUpstreamSource() *structpb.Struct {
@@ -998,6 +1006,7 @@ func (x *CreateProductRequest) GetIsRecommend() bool {
 
 type UpdateProductRequest struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
+	AcgWholeDelivery      *bool                  `protobuf:"varint,75,opt,name=acg_whole_delivery,json=acgWholeDelivery,proto3,oneof" json:"acg_whole_delivery,omitempty"` // 仅影响新订单，省略保留
 	ProductProperty       *string                `protobuf:"bytes,71,opt,name=product_property,json=productProperty,proto3,oneof" json:"product_property,omitempty"`
 	TrackInventory        *bool                  `protobuf:"varint,72,opt,name=track_inventory,json=trackInventory,proto3,oneof" json:"track_inventory,omitempty"`
 	SalesVisible          *bool                  `protobuf:"varint,73,opt,name=sales_visible,json=salesVisible,proto3,oneof" json:"sales_visible,omitempty"`
@@ -1064,6 +1073,13 @@ func (x *UpdateProductRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use UpdateProductRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProductRequest) Descriptor() ([]byte, []int) {
 	return file_admin_v1_catalog_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *UpdateProductRequest) GetAcgWholeDelivery() bool {
+	if x != nil && x.AcgWholeDelivery != nil {
+		return *x.AcgWholeDelivery
+	}
+	return false
 }
 
 func (x *UpdateProductRequest) GetProductProperty() string {
@@ -6167,8 +6183,9 @@ const file_admin_v1_catalog_proto_rawDesc = "" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"(\n" +
 	"\x11GetProductRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"\x9d\x0f\n" +
-	"\fAdminProduct\x12@\n" +
+	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"\xcb\x0f\n" +
+	"\fAdminProduct\x12,\n" +
+	"\x12acg_whole_delivery\x18K \x01(\bR\x10acgWholeDelivery\x12@\n" +
 	"\x0fupstream_source\x18J \x01(\v2\x17.google.protobuf.StructR\x0eupstreamSource\x12)\n" +
 	"\x10product_property\x18G \x01(\tR\x0fproductProperty\x12,\n" +
 	"\x0ftrack_inventory\x18H \x01(\bH\x00R\x0etrackInventory\x88\x01\x01\x12(\n" +
@@ -6272,28 +6289,29 @@ const file_admin_v1_catalog_proto_rawDesc = "" +
 	"\x0e_shipping_modeB\x15\n" +
 	"\x13_shipping_fee_centsB\x11\n" +
 	"\x0f_physical_stockB\x0f\n" +
-	"\r_manual_stock\"\xa0\n" +
+	"\r_manual_stock\"\xea\n" +
 	"\n" +
-	"\x14UpdateProductRequest\x12.\n" +
-	"\x10product_property\x18G \x01(\tH\x00R\x0fproductProperty\x88\x01\x01\x12,\n" +
-	"\x0ftrack_inventory\x18H \x01(\bH\x01R\x0etrackInventory\x88\x01\x01\x12(\n" +
-	"\rsales_visible\x18I \x01(\bH\x02R\fsalesVisible\x88\x01\x01\x12;\n" +
-	"\x17expected_physical_stock\x187 \x01(\x03H\x03R\x15expectedPhysicalStock\x88\x01\x01\x12\"\n" +
+	"\x14UpdateProductRequest\x121\n" +
+	"\x12acg_whole_delivery\x18K \x01(\bH\x00R\x10acgWholeDelivery\x88\x01\x01\x12.\n" +
+	"\x10product_property\x18G \x01(\tH\x01R\x0fproductProperty\x88\x01\x01\x12,\n" +
+	"\x0ftrack_inventory\x18H \x01(\bH\x02R\x0etrackInventory\x88\x01\x01\x12(\n" +
+	"\rsales_visible\x18I \x01(\bH\x03R\fsalesVisible\x88\x01\x01\x12;\n" +
+	"\x17expected_physical_stock\x187 \x01(\x03H\x04R\x15expectedPhysicalStock\x88\x01\x01\x12\"\n" +
 	"\n" +
-	"goods_type\x182 \x01(\tH\x04R\tgoodsType\x88\x01\x01\x12(\n" +
-	"\rshipping_mode\x183 \x01(\tH\x05R\fshippingMode\x88\x01\x01\x121\n" +
-	"\x12shipping_fee_cents\x184 \x01(\x03H\x06R\x10shippingFeeCents\x88\x01\x01\x12-\n" +
+	"goods_type\x182 \x01(\tH\x05R\tgoodsType\x88\x01\x01\x12(\n" +
+	"\rshipping_mode\x183 \x01(\tH\x06R\fshippingMode\x88\x01\x01\x121\n" +
+	"\x12shipping_fee_cents\x184 \x01(\x03H\aR\x10shippingFeeCents\x88\x01\x01\x12-\n" +
 	"\x12shipping_countries\x185 \x03(\tR\x11shippingCountries\x12*\n" +
-	"\x0ephysical_stock\x186 \x01(\x03H\aR\rphysicalStock\x88\x01\x01\x12)\n" +
+	"\x0ephysical_stock\x186 \x01(\x03H\bR\rphysicalStock\x88\x01\x01\x12)\n" +
 	"\x10fulfillment_mode\x18\x11 \x01(\tR\x0ffulfillmentMode\x12&\n" +
-	"\fmanual_stock\x18\x12 \x01(\x03H\bR\vmanualStock\x88\x01\x01\x12\x13\n" +
+	"\fmanual_stock\x18\x12 \x01(\x03H\tR\vmanualStock\x88\x01\x01\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1f\n" +
 	"\vcategory_id\x18\x03 \x01(\x04R\n" +
 	"categoryId\x12%\n" +
-	"\vdescription\x18\x04 \x01(\tH\tR\vdescription\x88\x01\x01\x12\x19\n" +
-	"\x05cover\x18\x05 \x01(\tH\n" +
-	"R\x05cover\x88\x01\x01\x12\x16\n" +
+	"\vdescription\x18\x04 \x01(\tH\n" +
+	"R\vdescription\x88\x01\x01\x12\x19\n" +
+	"\x05cover\x18\x05 \x01(\tH\vR\x05cover\x88\x01\x01\x12\x16\n" +
 	"\x06images\x18\x06 \x03(\tR\x06images\x12\x1d\n" +
 	"\n" +
 	"images_set\x18\x13 \x01(\bR\timagesSet\x12\x1f\n" +
@@ -6302,14 +6320,15 @@ const file_admin_v1_catalog_proto_rawDesc = "" +
 	"\x13factory_price_cents\x18\b \x01(\x03R\x11factoryPriceCents\x12#\n" +
 	"\rdelivery_mode\x18\t \x01(\tR\fdeliveryMode\x12(\n" +
 	"\rstock_visible\x18\n" +
-	" \x01(\bH\vR\fstockVisible\x88\x01\x01\x12\x12\n" +
+	" \x01(\bH\fR\fstockVisible\x88\x01\x01\x12\x12\n" +
 	"\x04sort\x18\v \x01(\x05R\x04sort\x12\x16\n" +
 	"\x06status\x18\f \x01(\x05R\x06status\x12'\n" +
 	"\x0fpoints_required\x18\r \x01(\x03R\x0epointsRequired\x12%\n" +
 	"\x0edirect_content\x18\x0e \x01(\tR\rdirectContent\x12&\n" +
-	"\fis_recommend\x18\x0f \x01(\bH\fR\visRecommend\x88\x01\x01\x12\x1d\n" +
+	"\fis_recommend\x18\x0f \x01(\bH\rR\visRecommend\x88\x01\x01\x12\x1d\n" +
 	"\n" +
-	"stock_type\x18\x10 \x01(\tR\tstockTypeB\x13\n" +
+	"stock_type\x18\x10 \x01(\tR\tstockTypeB\x15\n" +
+	"\x13_acg_whole_deliveryB\x13\n" +
 	"\x11_product_propertyB\x12\n" +
 	"\x10_track_inventoryB\x10\n" +
 	"\x0e_sales_visibleB\x1a\n" +

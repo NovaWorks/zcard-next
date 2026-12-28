@@ -12,6 +12,8 @@ type Fulfiller interface {
 
 // UpstreamDeliveryItem 上游交付条目（ 交付出口入参）。
 type UpstreamDeliveryItem struct {
+	// WholeQuantity is set only for a verified, single encrypted bundle.
+	WholeQuantity int32
 	// SealedContent 已加密卡密（procurement_items.received_content 原样透传，
 	// 交付层不触碰明文——铁律 11 的出口侧约束）。
 	SealedContent []byte

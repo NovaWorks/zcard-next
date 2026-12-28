@@ -22,8 +22,18 @@ type PurchaseRequest struct {
 	CallbackURL              string // 空 = 轮询/巡检兜底
 }
 
+// ACGReceipt retains the original text because a newline can belong to a single
+// credential. Only the built-in ACG adapter supplies this in-memory receipt.
+type ACGReceipt struct {
+	Secret    string `json:"-"`
+	Confirmed bool   // delivery_status=1, distinct from payment status
+	RequestNo string
+}
+
 // PurchaseResult 采购提交结果。
 type PurchaseResult struct {
+	BundleQuantity  int32 // ZCard explicit count covered by a single delivered payload
+	ACG             *ACGReceipt
 	UpstreamOrderID string   // 查单依据
 	Status          string   // delivered | pending
 	Amount          int64    // 分
@@ -32,9 +42,11 @@ type PurchaseResult struct {
 
 // PurchaseOrderInfo 上游订单查询结果。
 type PurchaseOrderInfo struct {
-	Status string
-	Amount int64
-	Cards  []string // delivered 时卡密（内存明文）
+	BundleQuantity int32 // ZCard explicit count covered by a single delivered payload
+	ACG            *ACGReceipt
+	Status         string
+	Amount         int64
+	Cards          []string // delivered 时卡密（内存明文）
 }
 
 // UpstreamCallbackAuth 上游回调验签入参（HTTP 原语；port 零依赖故用 map 传头）。

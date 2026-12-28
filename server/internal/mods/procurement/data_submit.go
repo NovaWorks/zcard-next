@@ -227,6 +227,12 @@ func (s *ProcureService) submitClaimed(ctx context.Context, po *ent.ProcurementO
 	}
 	switch res.Status {
 	case "delivered":
+		if res.BundleQuantity != 0 {
+			return s.finalizeZCardBundle(ctx, po, res.BundleQuantity, res.Cards, res.Amount)
+		}
+		if res.ACG != nil {
+			return s.finalizeACG(ctx, po, res.ACG, res.Cards, res.Amount)
+		}
 		return s.finalizeDelivered(ctx, po.ID, it.OrderID, it.ID, it.ProductID, it.SubsiteID, res.Cards, res.Amount)
 	case "pending", "submitted", "paid", "accepted", "processing":
 		// dujiao 等上游：钱包受理即 paid（异步交付）——轮询/回调推进
@@ -244,6 +250,10 @@ func (s *ProcureService) submitClaimed(ctx context.Context, po *ent.ProcurementO
 
 // finalizeDelivered 同步拿货成功：到手即加密 → 落库 → 交付出口 → 事件。
 func (s *ProcureService) finalizeDelivered(ctx context.Context, poID, orderID, orderItemID, productID, subsiteID uint64, cards []string, amount int64) error {
+	return s.finalizeReceipt(ctx, poID, productID, subsiteID, cards, amount, false)
+}
+
+func (s *ProcureService) finalizeReceipt(ctx context.Context, poID, productID, subsiteID uint64, cards []string, amount int64, whole bool) error {
 	// Persist the encrypted receipt before attempting local delivery. Never buy again to recover it.
 	sealed := make([][]byte, 0, len(cards))
 	for _, plain := range cards {
@@ -253,7 +263,7 @@ func (s *ProcureService) finalizeDelivered(ctx context.Context, poID, orderID, o
 		}
 		sealed = append(sealed, ct)
 	}
-	if err := s.repo.saveReceipt(ctx, poID, sealed); err != nil {
+	if err := s.repo.saveReceipt(ctx, poID, sealed, whole); err != nil {
 		return err
 	}
 	err := s.deliverReceipt(ctx, poID, amount)

@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/cardpurchase"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/purchaseform"
 	"time"
@@ -162,6 +163,8 @@ type CreateOrderReq struct {
 
 // CreateOrderResult 采购提交结果。
 type CreateOrderResult struct {
+	BundleQuantity  int32 // ZCard explicit count covered by a single delivered payload
+	ACG             *supplyport.ACGReceipt
 	UpstreamOrderID string   // 上游订单号（查单依据；acg-faka 必须存 tradeNo）
 	Status          string   // delivered | pending | ...
 	Amount          int64    // 分
@@ -170,6 +173,8 @@ type CreateOrderResult struct {
 
 // OrderDetail 上游订单详情。
 type OrderDetail struct {
+	BundleQuantity  int32 // ZCard explicit count covered by a single delivered payload
+	ACG             *supplyport.ACGReceipt
 	UpstreamOrderID string
 	Status          string   // delivered | pending | ...
 	Amount          int64    // 分

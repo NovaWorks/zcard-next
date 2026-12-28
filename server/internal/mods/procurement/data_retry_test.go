@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	adminv1 "github.com/NovaWorks/zcard-next/server/api/admin/v1"
 	"github.com/NovaWorks/zcard-next/server/internal/data/ent/order"
 	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/queue"
@@ -56,6 +57,12 @@ func TestSafeSubmissionRetryReusesOriginalRequest(t *testing.T) {
 		t.Fatal("submitted before due time")
 	}
 	d.Client.ProcurementOrder.UpdateOneID(po.ID).SetNextRetryAt(time.Now().UTC().Add(-time.Second)).ExecX(ctx)
+	admin := NewAdminProcurementService(s.repo, s)
+	for _, recoverACG := range []bool{false, true} {
+		if _, err := admin.RetryProcurement(ctx, &adminv1.RetryProcurementRequest{Id: po.ID, RecoverAcg: recoverACG}); err == nil || g.submitCalls != 1 {
+			t.Fatal("admin issued a purchase without an original receipt")
+		}
+	}
 	for range 2 {
 		if err := s.PollOne(ctx, po.ID); err != nil {
 			t.Fatal(err)

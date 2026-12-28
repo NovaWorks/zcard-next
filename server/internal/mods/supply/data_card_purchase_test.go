@@ -36,3 +36,16 @@ func TestCardTotalPricePreservesWholeQuoteAndPricingPolicy(t *testing.T) {
 		t.Fatalf("fixed selling price/premium: %d %v", amount, e)
 	}
 }
+
+func TestACGDeliveryPreferenceDoesNotInvalidateFrozenQuote(t *testing.T) {
+	v := &cardContext{conn: &ent.SupplyConnection{Driver: "acg_faka"}, product: &ent.Product{Price: 123, ControlConfig: map[string]any{"upstream_card_purchase": map[string]any{"minimum": 1}}}, mapping: &ent.SupplyMapping{}}
+	frozen := cardConfiguration(v)
+	v.product.ControlConfig["acg_whole_delivery"] = true
+	if cardConfiguration(v) != frozen || v.product.ControlConfig["acg_whole_delivery"] != true {
+		t.Fatal("delivery choice changed frozen quote or product")
+	}
+	v.product.Price++
+	if cardConfiguration(v) == frozen {
+		t.Fatal("price check lost")
+	}
+}

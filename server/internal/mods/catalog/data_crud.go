@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	placement "github.com/NovaWorks/zcard-next/server/internal/data/ent/categoryproductplacement"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/cardpurchase"
 	"strings"
 	"time"
 
@@ -292,6 +293,26 @@ func (r *ProductRepoImpl) updateProduct(ctx context.Context, id uint64, in port.
 		}
 	}
 	q := data.Client(ctx, r.data).Product.UpdateOneID(id).Where(product.StatusGTE(0), product.SubsiteID(tenancy.FromContext(ctx).SubsiteID))
+	if enabled := in.ACGWholeDelivery; enabled != nil && *enabled != (current.ControlConfig[cardpurchase.ACGWholeDelivery] == true) {
+		if *enabled {
+			conn, err := data.Client(ctx, r.data).SupplyConnection.Get(ctx, current.UpstreamSourceID)
+			if err != nil || conn.Driver != "acg_faka" || current.DeliveryKind != "card" || current.GoodsType == "physical" {
+				return nil, fmt.Errorf("仅异次元卡密商品支持整单交付")
+			}
+		}
+		cfg := make(map[string]any, len(current.ControlConfig)+1)
+		for k, v := range current.ControlConfig {
+			cfg[k] = v
+		}
+		if *enabled {
+			cfg[cardpurchase.ACGWholeDelivery] = true
+		} else {
+			delete(cfg, cardpurchase.ACGWholeDelivery)
+		}
+		// The preference is frozen under the product row lock at checkout.
+		// It must not invalidate a pending purchase's price/stock revision.
+		q.SetControlConfig(cfg)
+	}
 	q.SetNillableGoodsType(in.GoodsType).SetNillableShippingMode(in.ShippingMode).SetNillableShippingFee(in.ShippingFee)
 	q.SetNillableProductProperty(in.ProductProperty).SetNillableSalesVisible(in.SalesVisible).SetNillableTrackInventory(in.TrackInventory)
 	if current.GoodsType == "physical" {
@@ -742,7 +763,8 @@ func (r *ProductRepoImpl) DeleteTag(ctx context.Context, id uint64) error {
 // ToAdminPB 转 admin 协议对象。
 func ToAdminPB(p *ent.Product) *adminv1.AdminProduct {
 	out := &adminv1.AdminProduct{
-		ProductProperty: p.ProductProperty, SalesVisible: &p.SalesVisible, TrackInventory: &p.TrackInventory,
+		AcgWholeDelivery: p.ControlConfig[cardpurchase.ACGWholeDelivery] == true,
+		ProductProperty:  p.ProductProperty, SalesVisible: &p.SalesVisible, TrackInventory: &p.TrackInventory,
 		ProductKind: p.ProductKind, GoodsType: p.GoodsType, ShippingMode: p.ShippingMode, ShippingFeeCents: p.ShippingFee, ShippingCountries: p.ShippingCountries, PhysicalStock: p.PhysicalStock,
 		FulfillmentMode: p.FulfillmentMode, ManualStock: &p.ManualStock,
 		Id: p.ID, CategoryId: p.CategoryID, Name: p.Name, Slug: p.Slug,

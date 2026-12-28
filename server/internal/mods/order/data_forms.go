@@ -89,6 +89,9 @@ func (uc *OrderUsecase) prepareServices(ctx context.Context, in CreateOrderInput
 		if err != nil {
 			return nil, err
 		}
+		if v.mode == "upstream" && v.sourceSnapshot["driver"] == "acg_faka" && p.ControlConfig[cardpurchase.ACGWholeDelivery] == true {
+			v.sourceSnapshot[cardpurchase.ACGWholeDelivery] = true
+		}
 		if v.mode == "shipping" {
 			if p.UpstreamSourceID != 0 {
 				return nil, fmt.Errorf("实体商品不支持上游代发")

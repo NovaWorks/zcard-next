@@ -538,6 +538,7 @@ func (x *GetProcurementRequest) GetId() uint64 {
 
 type RetryProcurementRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	RecoverAcg    bool                   `protobuf:"varint,2,opt,name=recover_acg,json=recoverAcg,proto3" json:"recover_acg,omitempty"` // 管理员已核实完整发货，仅查原单并恢复多行回执
 	Id            uint64                 `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -571,6 +572,13 @@ func (x *RetryProcurementRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use RetryProcurementRequest.ProtoReflect.Descriptor instead.
 func (*RetryProcurementRequest) Descriptor() ([]byte, []int) {
 	return file_admin_v1_procurement_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *RetryProcurementRequest) GetRecoverAcg() bool {
+	if x != nil {
+		return x.RecoverAcg
+	}
+	return false
 }
 
 func (x *RetryProcurementRequest) GetId() uint64 {
@@ -916,8 +924,10 @@ const file_admin_v1_procurement_proto_rawDesc = "" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\",\n" +
 	"\x15GetProcurementRequest\x12\x13\n" +
-	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\".\n" +
-	"\x17RetryProcurementRequest\x12\x13\n" +
+	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"O\n" +
+	"\x17RetryProcurementRequest\x12\x1f\n" +
+	"\vrecover_acg\x18\x02 \x01(\bR\n" +
+	"recoverAcg\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\"K\n" +
 	"\x1cMarkProcurementManualRequest\x12\x13\n" +
 	"\x02id\x18\x01 \x01(\x04B\x03\xe0A\x02R\x02id\x12\x16\n" +

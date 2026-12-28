@@ -4,7 +4,7 @@ package adapter
 //
 // 已知上游限制（适配器侧规避，1.x 教训）：
 //   - 路由按 / 拆段：路径参数只能用 body（如 query 的 tradeNo），绝不能拼路径；
-//   - cards 用 PHP_EOL 拼成一个 secret 串 → 必须拆分（splitCards）；
+//   - cards 用 PHP_EOL 拼成一个 secret 串 → 保留原文，另给出标准模式的逐行候选；
 //   - request_no 是「重复即报错」的防重键而非可恢复幂等键 → 重试窗口见 doc.go；
 //   - verifyCallback 恒 null → 只能同步拿货（trade 后直接取 secret）；
 //   - sign 在 body 内（app_id + app_key + sign 全放表单）；
@@ -23,6 +23,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	supplyport "github.com/NovaWorks/zcard-next/server/internal/mods/supply/port"
 )
 
 // acgFakaAdapter acg-faka 协议适配器。
@@ -364,6 +366,8 @@ func (a *acgFakaAdapter) fetchInventory(ctx context.Context, code string) (*acgI
 // acgPlaceholderTexts 上游「非真实卡密」文案（手动发货占位 / 付款后库存被抢）。
 // 出现在 secret 里时绝不能当卡密交付（Bind/Order.php:1231/1278 原文）。
 var acgPlaceholderTexts = []string{
+	"订单正在人工审核中，通过后会立即发货，请耐心等待。",
+	"上游发货遇到问题，商家正在处理，请稍后刷新查看或联系客服",
 	"正在发货中，请耐心等待，如有疑问，请联系客服。",
 	"很抱歉，有人在你付款之前抢走了商品，请联系客服。",
 }
@@ -385,6 +389,26 @@ func dropPlaceholderCards(cards []string) []string {
 		}
 	}
 	return out
+}
+
+// Some legacy servers omit delivery_status. An explicit non-success must
+// always win over non-empty text (review messages can be customized).
+func acgDelivery(secret string, delivery json.RawMessage, requestNo string) ([]string, *supplyport.ACGReceipt) {
+	confirmed := string(delivery) == "1" || string(delivery) == `"1"`
+	if len(delivery) > 0 && !confirmed {
+		return nil, nil
+	}
+	lines := splitCards(secret)
+	cards := dropPlaceholderCards(lines)
+	if len(cards) == 0 {
+		return nil, nil
+	}
+	if len(cards) != len(lines) {
+		// Legacy mixed replies: never include the filtered notices in a delivery.
+		secret = strings.Join(cards, "\n")
+		confirmed = false
+	}
+	return cards, &supplyport.ACGReceipt{Secret: secret, Confirmed: confirmed, RequestNo: requestNo}
 }
 
 func (a *acgFakaAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*CreateOrderResult, error) {
@@ -434,9 +458,11 @@ func (a *acgFakaAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*
 		return nil, fmt.Errorf("%w: ACG 采购结果无法确认", ErrPurchaseUncertain)
 	}
 	var d struct {
-		TradeNo string  `json:"tradeNo"`
-		Amount  FlexNum `json:"amount"` // 元（数字或字符串——MySQL DECIMAL 直出实况）
-		Secret  string  `json:"secret"` // PHP_EOL 拼的多卡
+		TradeNo   string          `json:"tradeNo"`
+		RequestNo string          `json:"request_no"`
+		Amount    FlexNum         `json:"amount"` // 元（数字或字符串——MySQL DECIMAL 直出实况）
+		Secret    string          `json:"secret"`
+		Delivery  json.RawMessage `json:"delivery_status"`
 	}
 	if err := json.Unmarshal(raw, &d); err != nil {
 		return nil, fmt.Errorf("%w: ACG 采购响应格式无效", ErrPurchaseUncertain)
@@ -444,7 +470,13 @@ func (a *acgFakaAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*
 	if d.TradeNo == "" || d.Amount.Cents() <= 0 {
 		return nil, fmt.Errorf("%w: ACG 采购收据不完整", ErrPurchaseUncertain)
 	}
-	cards := dropPlaceholderCards(splitCards(d.Secret))
+	if d.RequestNo != "" && d.RequestNo != req.DownstreamOrderNo {
+		return nil, fmt.Errorf("%w: ACG 采购回执请求号不一致", ErrPurchaseUncertain)
+	}
+	cards, receipt := acgDelivery(d.Secret, d.Delivery, d.RequestNo)
+	if receipt != nil && req.Quantity == 1 {
+		cards = []string{receipt.Secret}
+	}
 	status := "pending"
 	if len(cards) > 0 {
 		status = "delivered"
@@ -455,6 +487,7 @@ func (a *acgFakaAdapter) CreateOrder(ctx context.Context, req CreateOrderReq) (*
 		Status:          status,
 		Amount:          d.Amount.Cents(),
 		Cards:           cards,
+		ACG:             receipt,
 	}, nil
 }
 
@@ -469,13 +502,22 @@ func (a *acgFakaAdapter) GetOrder(ctx context.Context, upstreamOrderID string) (
 		return nil, err
 	}
 	var d struct {
-		Status int    `json:"status"` // 0=未完成 1=已支付
-		Secret string `json:"secret"`
+		TradeNo   string          `json:"tradeNo"`
+		Status    FlexNum         `json:"status"` // 0=未完成 1=已支付
+		Delivery  json.RawMessage `json:"delivery_status"`
+		RequestNo string          `json:"request_no"`
+		Secret    string          `json:"secret"`
 	}
 	if err := json.Unmarshal(raw, &d); err != nil {
-		return nil, fmt.Errorf("adapter.acgfaka: 解析订单详情失败: %w", err)
+		return nil, errors.New("adapter.acgfaka: 解析订单详情失败")
 	}
-	cards := dropPlaceholderCards(splitCards(d.Secret))
+	cards, receipt := acgDelivery(d.Secret, d.Delivery, d.RequestNo)
+	if d.Status == 1 && d.TradeNo != "" && d.TradeNo != upstreamOrderID {
+		return nil, errors.New("adapter.acgfaka: 返回的上游单号不一致")
+	}
+	if d.Status != 1 {
+		cards, receipt = nil, nil
+	}
 	// 必须 status=1 才认发货（1.x 教训：否则凭 fulfillment 就写卡）
 	status := "pending"
 	if d.Status == 1 && len(cards) > 0 {
@@ -485,6 +527,7 @@ func (a *acgFakaAdapter) GetOrder(ctx context.Context, upstreamOrderID string) (
 		UpstreamOrderID: upstreamOrderID,
 		Status:          status,
 		Cards:           cards,
+		ACG:             receipt,
 	}, nil
 }
 

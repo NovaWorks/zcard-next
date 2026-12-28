@@ -94,7 +94,7 @@ async function submit() {
   if (!(isManual.value && deliveryKind.value==='service') && !content.value.trim() === !logistics.value.trim()) { error.value = '卡密内容与物流单号必须且只能填写一项'; return; }
   saving.value = true; error.value = '';
   try {
-    const { error: err } = await manualDeliver(props.orderNo, { order_item_id: itemId.value,service_content:isManual.value&&deliveryKind.value==='service'?serviceContent.value.trim():undefined, content: (!isManual.value||deliveryKind.value==='card')?content.value.trim() || undefined:undefined, logistics_no:!isManual.value?logistics.value.trim() || undefined:undefined, remark: remark.value.trim() || undefined });
+    const { error: err } = await manualDeliver(props.orderNo, { order_item_id: itemId.value,service_content:isManual.value&&deliveryKind.value==='service'?serviceContent.value.trim():undefined, content: (!isManual.value||deliveryKind.value==='card')?content.value || undefined:undefined, logistics_no:!isManual.value?logistics.value.trim() || undefined:undefined, remark: remark.value.trim() || undefined });
     if (err) { error.value = messageOf(err, '补发未成功，请检查后重试'); return; }
     window.$message?.success(isManual.value ? '服务已完成，买家可在原订单查看交付结果' : '补发成功，买家可凭原订单查询');
     emit('update:show', false); emit('delivered');
@@ -104,7 +104,7 @@ async function submit() {
 
 <template>
   <NModal :show="show" @update:show="v => !saving && emit('update:show', v)" preset="card" :title="isManual ? '处理人工服务' : '人工补发'" style="width: min(640px, calc(100vw - 24px))">
-    <NAlert v-if="!isManual" type="info" class="mb-16px">补发内容归属所选商品，每行一条卡密，数量须与待发数量一致。买家使用原订单取货，无需重新下单或付款。</NAlert>
+    <NAlert v-if="!isManual" type="info" class="mb-16px">异次元商品只剩一件时可粘贴完整多行卡密。其他情况每行一条，数量须与待发数量一致。买家使用原订单取货，无需重新下单或付款。</NAlert>
     <NAlert v-if="error" type="error" class="mb-12px">{{ error }}</NAlert>
     <NForm label-placement="top" :disabled="loading || saving">
       <NFormItem label="订单号"><NInput :value="orderNo" disabled /></NFormItem>
@@ -124,7 +124,7 @@ async function submit() {
       <NButton v-if="isManual && selectedItem?.fulfillment_status === 'pending'" class="mb-12px" :loading="saving" @click="start">开始处理</NButton>
       <NFormItem v-if="isManual" label="交付内容类型"><NSelect v-model:value="deliveryKind" :options="[{label:'服务完成说明',value:'service'},{label:'卡密',value:'card'}]" /></NFormItem>
       <NFormItem v-if="isManual && deliveryKind === 'service'" label="交付说明（买家可见）"><NInput v-model:value="serviceContent" type="textarea" :rows="5" :maxlength="4000" placeholder="如：已完成开通；能量交付可附交易编号" /></NFormItem>
-      <NFormItem v-if="!isManual || deliveryKind === 'card'" label="卡密内容（每行一条）"><NInput v-model:value="content" type="textarea" :rows="6" placeholder="粘贴需要补发的卡密" /></NFormItem>
+      <NFormItem v-if="!isManual || deliveryKind === 'card'" :label="needsProcurementCheck ? '卡密内容（异次元剩一件时可多行）' : '卡密内容（每行一条）'"><NInput v-model:value="content" type="textarea" :rows="6" placeholder="粘贴需要补发的卡密" /></NFormItem>
       <NFormItem v-if="!isManual" label="物流单号（与卡密内容二选一）"><NInput v-model:value="logistics" /></NFormItem>
       <NFormItem label="内部处理备注"><NInput v-model:value="remark" placeholder="例如：上游余额不足，人工补卡" /></NFormItem>
     </NForm>

@@ -552,7 +552,8 @@ func (r *DeliveryRepoImpl) attachUpstreamDelivery(ctx context.Context, orderID, 
 	if err != nil {
 		return err
 	}
-	if oi.OrderID != orderID || oi.ProductID != productID || len(items) != int(oi.Quantity) || len(items) == 0 {
+	whole := len(items) == 1 && oi.Quantity > 1 && items[0].WholeQuantity == oi.Quantity
+	if oi.OrderID != orderID || oi.ProductID != productID || (!whole && len(items) != int(oi.Quantity)) || len(items) == 0 {
 		return fmt.Errorf("fulfillment.INVALID_UPSTREAM_DELIVERY")
 	}
 	// Full delivery is idempotent. Partial historic delivery must be reconciled manually.
@@ -595,6 +596,9 @@ func (r *DeliveryRepoImpl) attachUpstreamDelivery(ctx context.Context, orderID, 
 
 	deliveredAt := time.Now().UTC()
 	for _, it := range items {
+		if it.WholeQuantity != 0 && !whole {
+			return fmt.Errorf("fulfillment.INVALID_UPSTREAM_DELIVERY")
+		}
 		// 上游卡密以「已用卡」形态入库（不进入可售库存池；防超卖语义不受影响）
 		c, err := client.Card.Create().
 			SetProductID(productID).
@@ -614,6 +618,7 @@ func (r *DeliveryRepoImpl) attachUpstreamDelivery(ctx context.Context, orderID, 
 			SetOrderID(orderID).
 			SetItemID(itemID).
 			SetCardID(c.ID).
+			SetDeliveredQuantity(it.WholeQuantity).
 			SetDeliveryTokenHash(hashToken(token)).
 			SetDeliveredMode(orderdelivery.DeliveredModeStatus).
 			SetDeliveredBy(0). // auto（上游采购交付）

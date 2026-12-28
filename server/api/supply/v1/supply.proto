@@ -223,6 +223,7 @@ message RefundSupplyOrderReply {
 }
 
 message SupplyFulfillment {
+  int32 bundle_quantity = 6; // 单份整单内容覆盖的件数，0 表示逐张交付
   string status = 1; // delivered | pending
   repeated string cards = 2; // 已交付卡密（明文，经 TLS 传输）
   string instructions = 3;

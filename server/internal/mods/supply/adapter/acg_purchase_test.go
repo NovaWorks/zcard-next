@@ -2,6 +2,9 @@ package adapter
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -68,5 +71,61 @@ func TestAcgOrderQueryStillRetries(t *testing.T) {
 	res, err := a.GetOrder(context.Background(), "UP-1")
 	if err != nil || calls.Load() != 2 || res.Status != "delivered" {
 		t.Fatalf("read-only query retry broken: calls=%d result=%+v err=%v", calls.Load(), res, err)
+	}
+}
+
+func TestACGMultilineAndDeliveryStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name, status, secret string
+		delivered, confirmed bool
+	}{
+		{"multiline", `,"delivery_status":1`, "  demo-A\r\ndemo-B  \n\n说明\r", true, true},
+		{"legacy", "", "first\rsecond\n", true, false},
+		{"string flag", `,"delivery_status":"1"`, "one", true, true},
+		{"held", `,"delivery_status":0`, "自定义等待\n请稍后", false, false},
+		{"unknown", `,"delivery_status":null`, "waiting", false, false},
+		{"blank", `,"delivery_status":1`, " \r\n", false, false},
+		{"review", "", "订单正在人工审核中，通过后会立即发货，请耐心等待。", false, false},
+		{"hold", "", "上游发货遇到问题，商家正在处理，请稍后刷新查看或联系客服", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, _ := json.Marshal(tc.secret)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				paid := "1"
+				if r.FormValue("tradeNo") == "UNPAID" {
+					paid = "0"
+				}
+				fmt.Fprintf(w, `{"code":200,"data":{"status":%s,"request_no":"original","tradeNo":"T","amount":1,"secret":%s%s}}`, paid, raw, tc.status)
+			}))
+			defer srv.Close()
+			a := &acgFakaAdapter{creds: Credentials{AppID: "1", AppKey: "K"}, t: newTransportWithClient(srv.URL, []int{0}, nil, srv.Client())}
+			tr, err := a.CreateOrder(t.Context(), CreateOrderReq{ProductCode: "P", Quantity: 1, DownstreamOrderNo: "original"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			q, err := a.GetOrder(t.Context(), "T")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.delivered {
+				if tr.Status != "delivered" || q.Status != "delivered" || len(tr.Cards) != 1 || tr.Cards[0] != tc.secret || q.ACG == nil || tr.ACG == nil || q.ACG.Secret != tc.secret || q.ACG.RequestNo != "original" || q.ACG.Confirmed != tc.confirmed || tr.ACG.Confirmed != tc.confirmed {
+					t.Fatal("receipt or formatting lost")
+				}
+			} else if tr.Status != "pending" || q.Status != "pending" || len(tr.Cards)+len(q.Cards) != 0 || tr.ACG != nil || q.ACG != nil {
+				t.Fatal("pending content released")
+			}
+			if tc.name == "multiline" {
+				if _, err := a.CreateOrder(t.Context(), CreateOrderReq{ProductCode: "P", Quantity: 1, DownstreamOrderNo: "other"}); !errors.Is(err, ErrPurchaseUncertain) {
+					t.Fatal("wrong request accepted", err)
+				}
+				if _, err := a.GetOrder(t.Context(), "OTHER"); err == nil {
+					t.Fatal("wrong trade accepted")
+				}
+			}
+			unpaid, err := a.GetOrder(t.Context(), "UNPAID")
+			if err != nil || unpaid.Status != "pending" || unpaid.ACG != nil || len(unpaid.Cards) > 0 {
+				t.Fatal("unpaid content released")
+			}
+		})
 	}
 }

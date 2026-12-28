@@ -15,6 +15,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"github.com/NovaWorks/zcard-next/server/internal/platform/cardpurchase"
 	"strings"
 	"time"
 
@@ -106,6 +107,12 @@ func (r *ProcureRepo) CreatePending(ctx context.Context, orderItemID, connection
 		source, err := data.CaptureUpstreamSource(ctx, data.Client(ctx, r.data), connectionID, productCode, upstreamSKU, "purchase", pageID)
 		if err != nil {
 			return err
+		}
+		if original != nil && source["driver"] == "acg_faka" {
+			snap := original.UpstreamSourceSnapshot
+			if snap[cardpurchase.ACGWholeDelivery] == true && snap["driver"] == source["driver"] && snap["connection_id"] == source["connection_id"] && snap["product_code"] == productCode && snap["sku_id"] == upstreamSKU {
+				source[cardpurchase.ACGWholeDelivery] = true
+			}
 		}
 		p, err = data.Client(ctx, r.data).ProcurementOrder.Create().
 			SetOrderItemID(orderItemID).

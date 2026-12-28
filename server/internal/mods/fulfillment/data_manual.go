@@ -18,6 +18,7 @@ import (
 
 // ManualDeliver supplies one outstanding item. Legacy single-item callers may omit itemID.
 func (r *DeliveryRepoImpl) ManualDeliver(ctx context.Context, orderNo, content, logisticsNo, remark string, adminID uint64, itemID ...uint64) error {
+	rawContent := content
 	content, logisticsNo = strings.TrimSpace(content), strings.TrimSpace(logisticsNo)
 	if (content == "") == (logisticsNo == "") {
 		return fmt.Errorf("卡密内容与物流单号必须且只能填写一项")
@@ -84,20 +85,39 @@ func (r *DeliveryRepoImpl) ManualDeliver(ctx context.Context, orderNo, content, 
 		if remaining <= 0 {
 			return fmt.Errorf("该商品已发货，请刷新订单")
 		}
+		po, err := client.ProcurementOrder.Query().Where(procurementorder.OrderItemID(target.ID)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
 		var lines []string
 		for _, line := range strings.Split(content, "\n") {
 			if line = strings.TrimSpace(line); line != "" {
 				lines = append(lines, line)
 			}
 		}
+		if content != "" && remaining == 1 && target.FulfillmentType == orderitem.FulfillmentTypeUpstream {
+			driver, _ := target.UpstreamSourceSnapshot["driver"].(string)
+			if po != nil {
+				if original, _ := po.UpstreamSourceSnapshot["driver"].(string); original != "" {
+					driver = original
+				} else if driver == "" && po.ConnectionID != 0 {
+					conn, e := client.SupplyConnection.Get(ctx, po.ConnectionID)
+					if e != nil && !ent.IsNotFound(e) {
+						return e
+					}
+					if conn != nil {
+						driver = conn.Driver
+					}
+				}
+			}
+			if driver == "acg_faka" {
+				lines = []string{rawContent}
+			}
+		}
 		if content != "" && len(lines) != remaining {
 			return fmt.Errorf("该商品待补发 %d 条，请每行填写一条卡密", remaining)
 		}
 
-		po, err := client.ProcurementOrder.Query().Where(procurementorder.OrderItemID(target.ID)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return err
-		}
 		if po != nil {
 			switch po.Status {
 			case procurementorder.StatusManual, procurementorder.StatusRejected, procurementorder.StatusRefunding:

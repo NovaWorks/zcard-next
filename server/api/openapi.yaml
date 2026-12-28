@@ -8627,6 +8627,8 @@ components:
         zcard.api.admin.v1.AdminProduct:
             type: object
             properties:
+                acgWholeDelivery:
+                    type: boolean
                 upstreamSource:
                     type: object
                 productProperty:
@@ -13243,6 +13245,8 @@ components:
                 - id
             type: object
             properties:
+                recoverAcg:
+                    type: boolean
                 id:
                     type: string
         zcard.api.admin.v1.RetrySMSRequest:
@@ -14386,6 +14390,8 @@ components:
                 - id
             type: object
             properties:
+                acgWholeDelivery:
+                    type: boolean
                 productProperty:
                     type: string
                 trackInventory:
@@ -17314,6 +17320,9 @@ components:
         zcard.api.supply.v1.SupplyFulfillment:
             type: object
             properties:
+                bundleQuantity:
+                    type: integer
+                    format: int32
                 status:
                     type: string
                 cards:

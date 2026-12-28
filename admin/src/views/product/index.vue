@@ -100,6 +100,7 @@ async function deliverySaved() {
   }
 }
 const editingProduct = ref<any>(null);
+const acgProduct = computed(() => editingProduct.value?.upstream_source?.driver === "acg_faka");
 const editorLocked = computed(() => !!editingProduct.value?.is_locked);
 const lockFilter = ref<string | null>(null);
 const showPlacements = ref(false);
@@ -706,6 +707,7 @@ const formData = reactive({
   fulfillment_mode: "auto",
   manual_stock: -1,
   direct_content: "",
+  acg_whole_delivery: false,
   delivery_mode: "status",
   stock_visible: true,
   dedup: true,
@@ -1298,6 +1300,7 @@ function resetForm() {
     fulfillment_mode: "auto",
     manual_stock: -1,
     direct_content: "",
+    acg_whole_delivery: false,
     delivery_mode: "status",
     stock_visible: true,
     dedup: true,
@@ -1365,6 +1368,7 @@ function fillProductForm(p: any, copy: boolean) {
     fulfillment_mode: p.fulfillment_mode || "auto",
     manual_stock: Number(p.manual_stock ?? -1),
     direct_content: "",
+    acg_whole_delivery: !copy && !!p.acg_whole_delivery,
     delivery_mode: p.delivery_mode || "status",
     stock_visible: p.stock_visible !== false,
     dedup: p.dedup !== false,
@@ -1417,6 +1421,7 @@ function buildPayload() {
     ...(!physical && !isSocialProduct.value ? { manual_stock: formData.manual_stock } : {}),
     ...(!physical && !isDynamicProduct.value && formData.direct_content ? { direct_content: formData.direct_content } : {}),
     delivery_mode: physical ? "status" : formData.delivery_mode,
+    ...(acgProduct.value ? { acg_whole_delivery: formData.acg_whole_delivery } : {}),
     stock_visible: formData.stock_visible,
     dedup: physical ? false : formData.dedup,
     sort: formData.sort || 0,
@@ -2204,6 +2209,13 @@ onMounted(() => {
           >
             <NFormItem label="发货模式">
               <NSelect v-model:value="formData.delivery_mode" :options="deliveryModeOptions" />
+            </NFormItem>
+            <NFormItem v-if="acgProduct" label="多件整单交付">
+              <NSwitch v-model:value="formData.acg_whole_delivery" aria-label="异次元多件整单交付" />
+              <span class="ml-8px text-12px text-gray-500">
+                单件始终保留换行。开启后，异次元确认发货的多件内容合并展示，按购买件数标记已发货。
+                请仅对每张卡含多行的商品开启。仅影响新订单，行数不足或缺少发货确认时转人工。
+              </span>
             </NFormItem>
             <NFormItem label="导入去重">
               <NSwitch v-model:value="formData.dedup" />

@@ -32,9 +32,14 @@ func (r *ProcureRepo) recordUpstreamOrder(ctx context.Context, id uint64, upstre
 }
 
 // Preserve the first encrypted receipt. Local delivery can be retried without buying again.
-func (r *ProcureRepo) saveReceipt(ctx context.Context, id uint64, sealed [][]byte) error {
+func (r *ProcureRepo) saveReceipt(ctx context.Context, id uint64, sealed [][]byte, whole bool) error {
 	return data.Tx(ctx, r.data, func(ctx context.Context) error {
 		c := data.Client(ctx, r.data)
+		// Lock before the first consistent read so concurrent polling cannot
+		// replace an earlier receipt under MySQL repeatable read.
+		if err := c.ProcurementOrder.UpdateOneID(id).AddRetryCount(0).Exec(ctx); err != nil {
+			return err
+		}
 		po, err := r.Get(ctx, id)
 		if err != nil {
 			return err
@@ -60,6 +65,11 @@ func (r *ProcureRepo) saveReceipt(ctx context.Context, id uint64, sealed [][]byt
 		}
 		if len(existing) > 0 {
 			return nil
+		}
+		if whole {
+			if err := r.markCardBundle(ctx, po); err != nil {
+				return err
+			}
 		}
 		return r.AttachReceivedContent(ctx, id, sealed)
 	})
@@ -94,7 +104,8 @@ func (s *ProcureService) deliverReceipt(ctx context.Context, id uint64, amount i
 		if err != nil {
 			return err
 		}
-		if len(sealed) != int(oi.Quantity) || len(sealed) == 0 {
+		whole := po.UpstreamSourceSnapshot[bundleKey] == true && (po.UpstreamSourceSnapshot["driver"] == "acg_faka" || po.UpstreamSourceSnapshot["driver"] == "zcard") && oi.Quantity > 1
+		if (whole && len(sealed) != 1) || (!whole && len(sealed) != int(oi.Quantity)) || len(sealed) == 0 {
 			return fmt.Errorf("上游卡密数量与购买数量不符，请核实后转人工补发")
 		}
 		items := make([]fulfillmentport.UpstreamDeliveryItem, 0, len(sealed))
@@ -104,6 +115,9 @@ func (s *ProcureService) deliverReceipt(ctx context.Context, id uint64, amount i
 				return fmt.Errorf("采购卡密解密失败，请核实后转人工")
 			}
 			items = append(items, fulfillmentport.UpstreamDeliveryItem{SealedContent: ct, ContentHash: s.cipher.ContentHash(plain)})
+		}
+		if whole {
+			items[0].WholeQuantity = oi.Quantity
 		}
 		if err := s.attach.AttachUpstreamDelivery(ctx, oi.OrderID, po.OrderItemID, oi.ProductID, items); err != nil {
 			return err
