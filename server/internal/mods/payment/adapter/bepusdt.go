@@ -16,6 +16,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/NovaWorks/zcard-next/server/internal/mods/payment/port"
 	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
@@ -23,43 +24,62 @@ import (
 )
 
 type BepusdtConfig struct {
-	APIURL       string   `json:"api_url"`
-	APIToken     string   `json:"api_token"`
-	TradeType    string   `json:"trade_type"`
-	Timeout      int64    `json:"timeout"`
-	CheckoutMode string   `json:"checkout_mode"`
-	Currencies   []string `json:"currencies"`
+	APIURL          string   `json:"api_url"`
+	APIToken        string   `json:"api_token"`
+	TradeType       string   `json:"trade_type"`
+	Timeout         int64    `json:"timeout"`
+	CheckoutMode    string   `json:"checkout_mode"`
+	Currencies      []string `json:"currencies"`
+	SwapHelpEnabled bool     `json:"swap_help_enabled"`
+	SwapHelpURL     string   `json:"swap_help_url"`
+	SwapHelpText    string   `json:"swap_help_text"`
 }
 
 // Official v1.24.2 trade types. Availability still depends on gateway wallets and rates.
-var bepusdtTrades = []port.ConfigOption{
-	{Label: "USDT · TRC20", Value: "usdt.trc20"},
-	{Label: "USDC · TRC20", Value: "usdc.trc20"},
-	{Label: "TRX · Tron", Value: "tron.trx"},
-	{Label: "USDT · ERC20", Value: "usdt.erc20"},
-	{Label: "USDC · ERC20", Value: "usdc.erc20"},
-	{Label: "ETH · Ethereum", Value: "ethereum.eth"},
-	{Label: "USDT · Polygon", Value: "usdt.polygon"},
-	{Label: "USDC · Polygon", Value: "usdc.polygon"},
-	{Label: "USDT · BEP20", Value: "usdt.bep20"},
-	{Label: "USDC · BEP20", Value: "usdc.bep20"},
-	{Label: "BNB · BSC", Value: "bsc.bnb"},
-	{Label: "USDT · Aptos", Value: "usdt.aptos"},
-	{Label: "USDC · Aptos", Value: "usdc.aptos"},
-	{Label: "USDT · Solana", Value: "usdt.solana"},
-	{Label: "USDC · Solana", Value: "usdc.solana"},
-	{Label: "USDT · X-Layer", Value: "usdt.xlayer"},
-	{Label: "USDC · X-Layer", Value: "usdc.xlayer"},
-	{Label: "USDT · Arbitrum-One", Value: "usdt.arbitrum"},
-	{Label: "USDC · Arbitrum-One", Value: "usdc.arbitrum"},
-	{Label: "USDC · Base", Value: "usdc.base"},
-	{Label: "USDT · Plasma", Value: "usdt.plasma"},
-	{Label: "USDT · Ton", Value: "usdt.ton"},
-	{Label: "TON · Ton", Value: "ton.gram"},
+type bepusdtTrade struct{ code, asset, network string }
+
+var bepusdtTrades = []bepusdtTrade{
+	{"usdt.trc20", "USDT", "TRC20"},
+	{"usdc.trc20", "USDC", "TRC20"},
+	{"tron.trx", "TRX", "Tron"},
+	{"usdt.erc20", "USDT", "ERC20"},
+	{"usdc.erc20", "USDC", "ERC20"},
+	{"ethereum.eth", "ETH", "Ethereum"},
+	{"usdt.polygon", "USDT", "Polygon"},
+	{"usdc.polygon", "USDC", "Polygon"},
+	{"usdt.bep20", "USDT", "BEP20"},
+	{"usdc.bep20", "USDC", "BEP20"},
+	{"bsc.bnb", "BNB", "BSC"},
+	{"usdt.aptos", "USDT", "Aptos"},
+	{"usdc.aptos", "USDC", "Aptos"},
+	{"usdt.solana", "USDT", "Solana"},
+	{"usdc.solana", "USDC", "Solana"},
+	{"usdt.xlayer", "USDT", "X-Layer"},
+	{"usdc.xlayer", "USDC", "X-Layer"},
+	{"usdt.arbitrum", "USDT", "Arbitrum-One"},
+	{"usdc.arbitrum", "USDC", "Arbitrum-One"},
+	{"usdc.base", "USDC", "Base"},
+	{"usdt.plasma", "USDT", "Plasma"},
+	{"usdt.ton", "USDT", "Ton"},
+	{"ton.gram", "TON", "Ton"},
 }
 
+// Only gateway settings must stay frozen while a payment is pending.
 func (c BepusdtConfig) Equal(other BepusdtConfig) bool {
 	return c.APIURL == other.APIURL && c.APIToken == other.APIToken && c.TradeType == other.TradeType && c.Timeout == other.Timeout && c.CheckoutMode == other.CheckoutMode && slices.Equal(c.Currencies, other.Currencies)
+}
+
+// Use the gateway's fixed trade catalogue. Native assets like tron.trx do
+// not follow the asset.network ordering of stablecoins.
+func (c BepusdtConfig) FixedAsset() (string, string) {
+	if c.CheckoutMode == "fixed" {
+		for _, trade := range bepusdtTrades {
+			if trade.code == c.TradeType {
+				return trade.asset, trade.network
+			}
+		}
+	}
+	return "", ""
 }
 
 func ParseBepusdtConfig(raw json.RawMessage) (BepusdtConfig, error) {
@@ -87,7 +107,19 @@ func ParseBepusdtConfig(raw json.RawMessage) (BepusdtConfig, error) {
 	if c.CheckoutMode != "fixed" && c.CheckoutMode != "cashier" {
 		return c, fmt.Errorf("BEpusdt 收款模式无效")
 	}
-	if !slices.ContainsFunc(bepusdtTrades, func(o port.ConfigOption) bool { return o.Value == c.TradeType }) {
+	c.SwapHelpURL = strings.TrimSpace(c.SwapHelpURL)
+	c.SwapHelpText = strings.TrimSpace(c.SwapHelpText)
+	if utf8.RuneCountInString(c.SwapHelpText) > 300 {
+		return c, fmt.Errorf("换币说明最多 300 字")
+	}
+	if c.SwapHelpURL != "" || (c.SwapHelpEnabled && c.CheckoutMode == "fixed") {
+		link, err := url.Parse(c.SwapHelpURL)
+		if err != nil || link.Scheme != "https" || link.Hostname() == "" || link.User != nil ||
+			len(c.SwapHelpURL) > 2048 || strings.ContainsAny(c.SwapHelpURL, "\\ \r\n\t") {
+			return c, fmt.Errorf("请填写有效的 HTTPS 换币帮助链接，不能包含登录信息")
+		}
+	}
+	if !slices.ContainsFunc(bepusdtTrades, func(o bepusdtTrade) bool { return o.code == c.TradeType }) {
 		return c, fmt.Errorf("BEpusdt 不支持该币种与网络组合")
 	}
 	for i, currency := range c.Currencies {
@@ -132,13 +164,20 @@ func (*Bepusdt) Meta() port.DriverMeta {
 	return port.DriverMeta{Name: "BEpusdt", Icon: "usdt", Description: "BEpusdt 原生接口 · CNY 计价，支持固定链与多链多币种收银台"}
 }
 func (*Bepusdt) ConfigFields() []port.ConfigField {
+	trades := make([]port.ConfigOption, 0, len(bepusdtTrades))
+	for _, t := range bepusdtTrades {
+		trades = append(trades, port.ConfigOption{Value: t.code, Label: t.asset + " · " + t.network})
+	}
 	return []port.ConfigField{
 		{Key: "api_url", Label: "网关地址", Type: "text", Required: true, Placeholder: "https://pay.example.com", Help: "BEpusdt 服务根地址，不含 /api/v1/order/create-transaction"},
 		{Key: "api_token", Label: "API Token", Type: "password", Required: true, Sensitive: true, Help: "BEpusdt 后台 API 认证令牌"},
 		{Key: "checkout_mode", Label: "收款模式", Type: "select", Required: true, Default: "fixed", Options: []port.ConfigOption{{Label: "固定币种与网络（兼容原配置）", Value: "fixed"}, {Label: "多链收银台（用户选择币种与网络）", Value: "cashier"}}, Help: "多链模式在 BEpusdt 收银台选择实际可用的币种与网络；存在未完成或待核对支付时不能切换配置。"},
-		{Key: "trade_type", Label: "收款网络", Type: "select", Required: true, Default: "usdt.trc20", Options: append([]port.ConfigOption(nil), bepusdtTrades...), Help: "固定模式使用；网关需已配置该币种、网络的钱包和汇率。"},
+		{Key: "trade_type", Label: "收款网络", Type: "select", Required: true, Default: "usdt.trc20", Options: trades, Help: "固定模式使用；网关需已配置该币种、网络的钱包和汇率。"},
 		{Key: "currencies", Label: "收银台币种", Type: "select", Multiple: true, Options: []port.ConfigOption{{Label: "USDT", Value: "USDT"}, {Label: "USDC", Value: "USDC"}, {Label: "TRX", Value: "TRX"}, {Label: "ETH", Value: "ETH"}, {Label: "BNB", Value: "BNB"}, {Label: "TON（GRAM）", Value: "GRAM"}}, Help: "多链模式使用；不选表示允许网关全部可用币种，网络由 BEpusdt 已启用的钱包和汇率决定。"},
 		{Key: "timeout", Label: "支付期限（秒）", Type: "number", Default: "1200", Help: "180–3600 秒；同时受商品订单剩余期限限制。重试不会延长期限"},
+		{Key: "swap_help_enabled", Label: "换币帮助", Type: "switch", Help: "默认关闭。仅在固定网络的商品订单首次支付前展示，切换网络后请重新确认。"},
+		{Key: "swap_help_url", Label: "换币帮助链接", Type: "text", Placeholder: "https://", Help: "填写与当前币种和网络匹配的 HTTPS 地址。商城不会附加订单信息。"},
+		{Key: "swap_help_text", Label: "换币说明", Type: "textarea", Placeholder: "可选，说明适用网络、费用及注意事项（最多 300 字）"},
 	}
 }
 

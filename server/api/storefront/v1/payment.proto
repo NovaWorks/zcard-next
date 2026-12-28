@@ -104,6 +104,16 @@ message PaymentQuote {
   string fee_amount = 15;
   string total_amount = 16;
   CryptoPayment crypto_payment = 17; // Set after the gateway returns the on-chain amount.
+  BepusdtCheckout bepusdt_checkout = 18; // Purchase preview, not a locked exchange rate.
+}
+
+message BepusdtCheckout {
+  string mode = 1; // fixed | cashier
+  string asset = 2; // Only for a fixed network.
+  string network = 3;
+  string help_url = 4; // Merchant opt-in, before creation only.
+  string help_text = 5;
+  int64 expires_at = 6; // Unix seconds, only for an existing payment.
 }
 
 message CryptoPayment {

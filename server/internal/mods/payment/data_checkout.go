@@ -32,6 +32,7 @@ import (
 // Fee is a customer surcharge, not the provider's settlement cost.
 // Amount on a payment remains the exact gross amount requested from the gateway.
 type paymentPricing struct {
+	Bepusdt      *bepusdtTerms  `json:"bepusdt,omitempty"`
 	MPayMode     string         `json:"mpay_mode,omitempty"`
 	BaseUnits    int64          `json:"base_units,omitempty"`
 	TotalUnits   int64          `json:"total_units,omitempty"`
@@ -44,6 +45,14 @@ type paymentPricing struct {
 	Bearer       string         `json:"bearer"`
 	Method       string         `json:"method"`
 	Charge       ChargeSnapshot `json:"charge"`
+}
+
+// Only effective, non-secret payment terms belong in the persisted quote.
+type bepusdtTerms struct {
+	Mode       string   `json:"mode"`
+	TradeType  string   `json:"trade_type,omitempty"`
+	Currencies []string `json:"currencies,omitempty"`
+	Timeout    int64    `json:"timeout"`
 }
 
 func validateFee(fee int64, kind, bearer string) error {
@@ -77,6 +86,18 @@ func (r *PaymentRepoImpl) price(ctx context.Context, ch *ent.PaymentChannel, bas
 		return paymentPricing{}, err
 	}
 	p := paymentPricing{BaseCurrency: baseCurrency, Base: base, Total: base, Rate: ch.Fee, Type: string(ch.FeeType), Bearer: string(ch.FeeBearer), Method: method}
+	if ch.Driver == "bepusdt" {
+		cfg, err := adapter.ParseBepusdtConfig(r.DecryptConfig(ch))
+		if err != nil {
+			return p, err
+		}
+		p.Bepusdt = &bepusdtTerms{Mode: cfg.CheckoutMode, Timeout: cfg.Timeout}
+		if cfg.CheckoutMode == "fixed" {
+			p.Bepusdt.TradeType = cfg.TradeType
+		} else {
+			p.Bepusdt.Currencies = cfg.Currencies
+		}
+	}
 	if err := validateFee(p.Rate, p.Type, p.Bearer); err != nil {
 		return p, err
 	}
@@ -278,6 +299,9 @@ func (s *StorePaymentService) QuotePayment(ctx context.Context, req *storefrontv
 				return nil, errors.BadRequest("payment.ORDER_EXPIRED", "支付已关闭或过期，请重新下单")
 			}
 			q := pricingQuote(pricingOf(old), ch.Code, ch.ID, scope, old.ID)
+			if ch.Driver == "bepusdt" {
+				return s.bepusdtPreview(ch, purchaseOrder, old, q)
+			}
 			if old.DriverSnapshot == "upay" {
 				var attempt bepusdtAttempt
 				if json.Unmarshal(old.GatewayContext, &attempt) == nil {
@@ -297,7 +321,39 @@ func (s *StorePaymentService) QuotePayment(ctx context.Context, req *storefrontv
 	if err != nil {
 		return nil, err
 	}
-	return pricingQuote(p, ch.Code, ch.ID, scope, 0), nil
+	q := pricingQuote(p, ch.Code, ch.ID, scope, 0)
+	if ch.Driver == "bepusdt" && purchaseOrder != nil {
+		return s.bepusdtPreview(ch, purchaseOrder, nil, q)
+	}
+	return q, nil
+}
+
+func (s *StorePaymentService) bepusdtPreview(ch *ent.PaymentChannel, o *ent.Order, existing *ent.Payment, q *storefrontv1.PaymentQuote) (*storefrontv1.PaymentQuote, error) {
+	cfg, err := adapter.ParseBepusdtConfig(s.repo.DecryptConfig(ch))
+	if err != nil {
+		return nil, errors.BadRequest("payment.CHANNEL_CONFIG_INVALID", err.Error())
+	}
+	asset, network := cfg.FixedAsset()
+	preview := &storefrontv1.BepusdtCheckout{Mode: cfg.CheckoutMode, Asset: asset, Network: network}
+	// A cached link is still usable below the gateway's minimum creation time.
+	deadline := o.ExpiredAt
+	if existing != nil {
+		deadline = existing.ExpiresAt
+		preview.ExpiresAt = deadline.Unix()
+		var attempt bepusdtAttempt
+		if json.Unmarshal(existing.GatewayContext, &attempt) == nil && attempt.PaymentURL != "" {
+			q.BepusdtCheckout = preview
+			return q, nil
+		}
+	}
+	if time.Until(deadline) <= bepusdtCreationCutoff {
+		return nil, errors.BadRequest("payment.ORDER_EXPIRED", "剩余支付时间不足 180 秒，请重新下单")
+	}
+	if existing == nil && cfg.CheckoutMode == "fixed" && cfg.SwapHelpEnabled {
+		preview.HelpUrl, preview.HelpText = cfg.SwapHelpURL, cfg.SwapHelpText
+	}
+	q.BepusdtCheckout = preview
+	return q, nil
 }
 func (s *AdminPaymentService) saveCheckout(ctx context.Context, ch *ent.PaymentChannel, bearer string, recommended bool, label, description string) (*ent.PaymentChannel, error) {
 	if bearer == "" {

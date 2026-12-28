@@ -580,12 +580,13 @@ type PaymentQuote struct {
 	ChargedUnits     int64                  `protobuf:"varint,12,opt,name=charged_units,json=chargedUnits,proto3" json:"charged_units,omitempty"`
 	ChargedPrecision int32                  `protobuf:"varint,13,opt,name=charged_precision,json=chargedPrecision,proto3" json:"charged_precision,omitempty"`
 	// Authoritative decimal major units; legacy *_cents remain cent projections.
-	BaseAmount    string         `protobuf:"bytes,14,opt,name=base_amount,json=baseAmount,proto3" json:"base_amount,omitempty"`
-	FeeAmount     string         `protobuf:"bytes,15,opt,name=fee_amount,json=feeAmount,proto3" json:"fee_amount,omitempty"`
-	TotalAmount   string         `protobuf:"bytes,16,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
-	CryptoPayment *CryptoPayment `protobuf:"bytes,17,opt,name=crypto_payment,json=cryptoPayment,proto3" json:"crypto_payment,omitempty"` // Set after the gateway returns the on-chain amount.
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BaseAmount      string           `protobuf:"bytes,14,opt,name=base_amount,json=baseAmount,proto3" json:"base_amount,omitempty"`
+	FeeAmount       string           `protobuf:"bytes,15,opt,name=fee_amount,json=feeAmount,proto3" json:"fee_amount,omitempty"`
+	TotalAmount     string           `protobuf:"bytes,16,opt,name=total_amount,json=totalAmount,proto3" json:"total_amount,omitempty"`
+	CryptoPayment   *CryptoPayment   `protobuf:"bytes,17,opt,name=crypto_payment,json=cryptoPayment,proto3" json:"crypto_payment,omitempty"`       // Set after the gateway returns the on-chain amount.
+	BepusdtCheckout *BepusdtCheckout `protobuf:"bytes,18,opt,name=bepusdt_checkout,json=bepusdtCheckout,proto3" json:"bepusdt_checkout,omitempty"` // Purchase preview, not a locked exchange rate.
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PaymentQuote) Reset() {
@@ -737,6 +738,97 @@ func (x *PaymentQuote) GetCryptoPayment() *CryptoPayment {
 	return nil
 }
 
+func (x *PaymentQuote) GetBepusdtCheckout() *BepusdtCheckout {
+	if x != nil {
+		return x.BepusdtCheckout
+	}
+	return nil
+}
+
+type BepusdtCheckout struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Mode          string                 `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"`   // fixed | cashier
+	Asset         string                 `protobuf:"bytes,2,opt,name=asset,proto3" json:"asset,omitempty"` // Only for a fixed network.
+	Network       string                 `protobuf:"bytes,3,opt,name=network,proto3" json:"network,omitempty"`
+	HelpUrl       string                 `protobuf:"bytes,4,opt,name=help_url,json=helpUrl,proto3" json:"help_url,omitempty"` // Merchant opt-in, before creation only.
+	HelpText      string                 `protobuf:"bytes,5,opt,name=help_text,json=helpText,proto3" json:"help_text,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"` // Unix seconds, only for an existing payment.
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BepusdtCheckout) Reset() {
+	*x = BepusdtCheckout{}
+	mi := &file_storefront_v1_payment_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BepusdtCheckout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BepusdtCheckout) ProtoMessage() {}
+
+func (x *BepusdtCheckout) ProtoReflect() protoreflect.Message {
+	mi := &file_storefront_v1_payment_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BepusdtCheckout.ProtoReflect.Descriptor instead.
+func (*BepusdtCheckout) Descriptor() ([]byte, []int) {
+	return file_storefront_v1_payment_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *BepusdtCheckout) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *BepusdtCheckout) GetAsset() string {
+	if x != nil {
+		return x.Asset
+	}
+	return ""
+}
+
+func (x *BepusdtCheckout) GetNetwork() string {
+	if x != nil {
+		return x.Network
+	}
+	return ""
+}
+
+func (x *BepusdtCheckout) GetHelpUrl() string {
+	if x != nil {
+		return x.HelpUrl
+	}
+	return ""
+}
+
+func (x *BepusdtCheckout) GetHelpText() string {
+	if x != nil {
+		return x.HelpText
+	}
+	return ""
+}
+
+func (x *BepusdtCheckout) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
 type CryptoPayment struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Amount        string                 `protobuf:"bytes,1,opt,name=amount,proto3" json:"amount,omitempty"` // Exact decimal amount in asset units.
@@ -748,7 +840,7 @@ type CryptoPayment struct {
 
 func (x *CryptoPayment) Reset() {
 	*x = CryptoPayment{}
-	mi := &file_storefront_v1_payment_proto_msgTypes[8]
+	mi := &file_storefront_v1_payment_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -760,7 +852,7 @@ func (x *CryptoPayment) String() string {
 func (*CryptoPayment) ProtoMessage() {}
 
 func (x *CryptoPayment) ProtoReflect() protoreflect.Message {
-	mi := &file_storefront_v1_payment_proto_msgTypes[8]
+	mi := &file_storefront_v1_payment_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -773,7 +865,7 @@ func (x *CryptoPayment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CryptoPayment.ProtoReflect.Descriptor instead.
 func (*CryptoPayment) Descriptor() ([]byte, []int) {
-	return file_storefront_v1_payment_proto_rawDescGZIP(), []int{8}
+	return file_storefront_v1_payment_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CryptoPayment) GetAmount() string {
@@ -848,7 +940,7 @@ const file_storefront_v1_payment_proto_rawDesc = "" +
 	"\x06method\x18\x03 \x01(\tR\x06method\x12\x14\n" +
 	"\x05scene\x18\x04 \x01(\tR\x05scene\x12!\n" +
 	"\famount_cents\x18\x05 \x01(\x03R\vamountCents\x12%\n" +
-	"\x0equery_password\x18\x06 \x01(\tR\rqueryPassword\"\xdd\x04\n" +
+	"\x0equery_password\x18\x06 \x01(\tR\rqueryPassword\"\xb2\x05\n" +
 	"\fPaymentQuote\x12\x1d\n" +
 	"\n" +
 	"base_cents\x18\x01 \x01(\x03R\tbaseCents\x12\x1b\n" +
@@ -873,7 +965,16 @@ const file_storefront_v1_payment_proto_rawDesc = "" +
 	"\n" +
 	"fee_amount\x18\x0f \x01(\tR\tfeeAmount\x12!\n" +
 	"\ftotal_amount\x18\x10 \x01(\tR\vtotalAmount\x12M\n" +
-	"\x0ecrypto_payment\x18\x11 \x01(\v2&.zcard.api.storefront.v1.CryptoPaymentR\rcryptoPayment\"W\n" +
+	"\x0ecrypto_payment\x18\x11 \x01(\v2&.zcard.api.storefront.v1.CryptoPaymentR\rcryptoPayment\x12S\n" +
+	"\x10bepusdt_checkout\x18\x12 \x01(\v2(.zcard.api.storefront.v1.BepusdtCheckoutR\x0fbepusdtCheckout\"\xac\x01\n" +
+	"\x0fBepusdtCheckout\x12\x12\n" +
+	"\x04mode\x18\x01 \x01(\tR\x04mode\x12\x14\n" +
+	"\x05asset\x18\x02 \x01(\tR\x05asset\x12\x18\n" +
+	"\anetwork\x18\x03 \x01(\tR\anetwork\x12\x19\n" +
+	"\bhelp_url\x18\x04 \x01(\tR\ahelpUrl\x12\x1b\n" +
+	"\thelp_text\x18\x05 \x01(\tR\bhelpText\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\x03R\texpiresAt\"W\n" +
 	"\rCryptoPayment\x12\x16\n" +
 	"\x06amount\x18\x01 \x01(\tR\x06amount\x12\x14\n" +
 	"\x05asset\x18\x02 \x01(\tR\x05asset\x12\x18\n" +
@@ -895,7 +996,7 @@ func file_storefront_v1_payment_proto_rawDescGZIP() []byte {
 	return file_storefront_v1_payment_proto_rawDescData
 }
 
-var file_storefront_v1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_storefront_v1_payment_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_storefront_v1_payment_proto_goTypes = []any{
 	(*ListPaymentChannelsRequest)(nil), // 0: zcard.api.storefront.v1.ListPaymentChannelsRequest
 	(*ChannelListReply)(nil),           // 1: zcard.api.storefront.v1.ChannelListReply
@@ -905,24 +1006,26 @@ var file_storefront_v1_payment_proto_goTypes = []any{
 	(*CreatePaymentReply)(nil),         // 5: zcard.api.storefront.v1.CreatePaymentReply
 	(*PaymentQuoteRequest)(nil),        // 6: zcard.api.storefront.v1.PaymentQuoteRequest
 	(*PaymentQuote)(nil),               // 7: zcard.api.storefront.v1.PaymentQuote
-	(*CryptoPayment)(nil),              // 8: zcard.api.storefront.v1.CryptoPayment
+	(*BepusdtCheckout)(nil),            // 8: zcard.api.storefront.v1.BepusdtCheckout
+	(*CryptoPayment)(nil),              // 9: zcard.api.storefront.v1.CryptoPayment
 }
 var file_storefront_v1_payment_proto_depIdxs = []int32{
 	2, // 0: zcard.api.storefront.v1.ChannelListReply.channels:type_name -> zcard.api.storefront.v1.ChannelItem
 	3, // 1: zcard.api.storefront.v1.ChannelItem.methods:type_name -> zcard.api.storefront.v1.MethodItem
 	7, // 2: zcard.api.storefront.v1.CreatePaymentReply.quote:type_name -> zcard.api.storefront.v1.PaymentQuote
-	8, // 3: zcard.api.storefront.v1.PaymentQuote.crypto_payment:type_name -> zcard.api.storefront.v1.CryptoPayment
-	0, // 4: zcard.api.storefront.v1.StorePaymentService.ListChannels:input_type -> zcard.api.storefront.v1.ListPaymentChannelsRequest
-	6, // 5: zcard.api.storefront.v1.StorePaymentService.QuotePayment:input_type -> zcard.api.storefront.v1.PaymentQuoteRequest
-	4, // 6: zcard.api.storefront.v1.StorePaymentService.CreatePayment:input_type -> zcard.api.storefront.v1.CreatePaymentRequest
-	1, // 7: zcard.api.storefront.v1.StorePaymentService.ListChannels:output_type -> zcard.api.storefront.v1.ChannelListReply
-	7, // 8: zcard.api.storefront.v1.StorePaymentService.QuotePayment:output_type -> zcard.api.storefront.v1.PaymentQuote
-	5, // 9: zcard.api.storefront.v1.StorePaymentService.CreatePayment:output_type -> zcard.api.storefront.v1.CreatePaymentReply
-	7, // [7:10] is the sub-list for method output_type
-	4, // [4:7] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	9, // 3: zcard.api.storefront.v1.PaymentQuote.crypto_payment:type_name -> zcard.api.storefront.v1.CryptoPayment
+	8, // 4: zcard.api.storefront.v1.PaymentQuote.bepusdt_checkout:type_name -> zcard.api.storefront.v1.BepusdtCheckout
+	0, // 5: zcard.api.storefront.v1.StorePaymentService.ListChannels:input_type -> zcard.api.storefront.v1.ListPaymentChannelsRequest
+	6, // 6: zcard.api.storefront.v1.StorePaymentService.QuotePayment:input_type -> zcard.api.storefront.v1.PaymentQuoteRequest
+	4, // 7: zcard.api.storefront.v1.StorePaymentService.CreatePayment:input_type -> zcard.api.storefront.v1.CreatePaymentRequest
+	1, // 8: zcard.api.storefront.v1.StorePaymentService.ListChannels:output_type -> zcard.api.storefront.v1.ChannelListReply
+	7, // 9: zcard.api.storefront.v1.StorePaymentService.QuotePayment:output_type -> zcard.api.storefront.v1.PaymentQuote
+	5, // 10: zcard.api.storefront.v1.StorePaymentService.CreatePayment:output_type -> zcard.api.storefront.v1.CreatePaymentReply
+	8, // [8:11] is the sub-list for method output_type
+	5, // [5:8] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_storefront_v1_payment_proto_init() }
@@ -936,7 +1039,7 @@ func file_storefront_v1_payment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_storefront_v1_payment_proto_rawDesc), len(file_storefront_v1_payment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

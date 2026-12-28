@@ -19,6 +19,9 @@ import (
 	"github.com/NovaWorks/zcard-next/server/internal/platform/money"
 )
 
+// The gateway requires ceil(remaining seconds) >= 180.
+const bepusdtCreationCutoff = 179 * time.Second
+
 // Shared by BEpusdt and UPAY PRO; protocol adapters remain independent.
 func isNativeCryptoDriver(driver string) bool { return driver == "bepusdt" || driver == "upay" }
 
@@ -77,7 +80,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			return fmt.Errorf("payment.CHANNEL_DISABLED")
 		}
 		cfg = r.DecryptConfig(ch)
-		timeout, minimum := int64(1200), 179*time.Second
+		timeout, minimum := int64(1200), bepusdtCreationCutoff
 		if ch.Driver == "upay" {
 			conf, err := adapter.ParseUpayConfig(cfg)
 			if err != nil {
@@ -256,7 +259,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 		return nil, err
 	}
 	if cached {
-		return &port.RechargePaymentInfo{BaseCents: pricingOf(p).Base, FeeCents: p.Fee, TotalCents: p.Amount, PaymentID: p.ID, Type: "redirect", Payload: a.PaymentURL, CryptoPayment: a.CryptoPayment}, nil
+		return &port.RechargePaymentInfo{ExpiresAt: p.ExpiresAt, BaseCents: pricingOf(p).Base, FeeCents: p.Fee, TotalCents: p.Amount, PaymentID: p.ID, Type: "redirect", Payload: a.PaymentURL, CryptoPayment: a.CryptoPayment}, nil
 	}
 	provider, err := r.reg.Provider(p.DriverSnapshot)
 	if err != nil {
@@ -295,6 +298,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			update.SetChannelOrderNo(info.ChannelOrderNo)
 			if !info.Deadline.IsZero() && info.Deadline.Before(current.ExpiresAt) {
 				update.SetExpiresAt(info.Deadline)
+				p.ExpiresAt = info.Deadline
 			}
 		}
 		_, err = update.SetGatewayContext(encodeBepusdtAttempt(state)).Save(txCtx)
@@ -315,7 +319,7 @@ func (r *PaymentRepoImpl) createBepusdtPayment(ctx context.Context, chID, orderI
 			return nil, fmt.Errorf("payment.ORDER_NOT_PENDING: 订单状态已变化，请刷新页面查看结果")
 		}
 	}
-	return &port.RechargePaymentInfo{BaseCents: pricingOf(p).Base, FeeCents: p.Fee, TotalCents: p.Amount, PaymentID: p.ID, Type: info.Type, Payload: string(info.Payload), CryptoPayment: info.CryptoPayment}, nil
+	return &port.RechargePaymentInfo{ExpiresAt: p.ExpiresAt, BaseCents: pricingOf(p).Base, FeeCents: p.Fee, TotalCents: p.Amount, PaymentID: p.ID, Type: info.Type, Payload: string(info.Payload), CryptoPayment: info.CryptoPayment}, nil
 }
 
 func (r *PaymentRepoImpl) checkBepusdtConfigChange(ctx context.Context, ch *ent.PaymentChannel, raw string) error {

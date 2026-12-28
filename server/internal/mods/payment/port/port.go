@@ -56,6 +56,7 @@ type CryptoPayment struct {
 
 // RechargePaymentInfo 充值支付单发起结果（wallet 模块消费）。
 type RechargePaymentInfo struct {
+	ExpiresAt        time.Time
 	ChargedCurrency  string
 	ChargedUnits     int64
 	ChargedPrecision int32

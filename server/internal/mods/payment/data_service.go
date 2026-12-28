@@ -233,7 +233,8 @@ func (s *AdminPaymentService) updateChannel(ctx context.Context, req *adminv1.Up
 			}
 			// 编辑表单只提交变更字段；先合并旧凭据，再校验完整配置。
 			merged := map[string]json.RawMessage{}
-			_ = json.Unmarshal(s.repo.DecryptConfig(old), &merged)
+			oldConfig := s.repo.DecryptConfig(old)
+			_ = json.Unmarshal(oldConfig, &merged)
 			if merged == nil {
 				merged = map[string]json.RawMessage{}
 			}
@@ -253,6 +254,20 @@ func (s *AdminPaymentService) updateChannel(ctx context.Context, req *adminv1.Up
 					continue
 				}
 				merged[key] = value
+			}
+			// Older admin clients omit the help fields. Never carry an opt-in
+			// over to another network without an explicit choice.
+			if old.Driver == "bepusdt" {
+				var before, after adapter.BepusdtConfig
+				_ = json.Unmarshal(oldConfig, &before)
+				after = before
+				_ = json.Unmarshal([]byte(configJSON), &after)
+				changed := before.CheckoutMode != after.CheckoutMode || before.TradeType != after.TradeType
+				if after.CheckoutMode == "cashier" || (changed && patch["swap_help_enabled"] == nil) {
+					delete(merged, "swap_help_enabled")
+					delete(merged, "swap_help_url")
+					delete(merged, "swap_help_text")
+				}
 			}
 			encoded, err := json.Marshal(merged)
 			if err != nil {
@@ -764,14 +779,23 @@ func (s *StorePaymentService) CreatePayment(ctx context.Context, req *storefront
 		}
 	}
 	if isNativeCryptoDriver(ch.Driver) {
+		if ch.Driver == "bepusdt" && req.GetQuoteKey() == "" {
+			return nil, errors.BadRequest("payment.QUOTE_CHANGED", "请刷新并确认收款币种、网络和金额")
+		}
 		info, err := s.repo.createBepusdtPayment(ctx, ch.ID, o.ID, 0, req.GetMethod())
 		if err != nil {
+			if ch.Driver == "bepusdt" && errors.Reason(err) == "payment.QUOTE_CHANGED" {
+				return nil, errors.BadRequest("payment.QUOTE_CHANGED", "请刷新并确认收款币种、网络和金额")
+			}
 			if checkoutguard.IsError(err) {
 				return nil, err
 			}
 			return nil, errors.BadRequest("payment.CREATE_FAILED", err.Error())
 		}
 		q := &storefrontv1.PaymentQuote{BaseCents: info.BaseCents, FeeCents: info.FeeCents, TotalCents: info.TotalCents}
+		if ch.Driver == "bepusdt" {
+			q.BepusdtCheckout = &storefrontv1.BepusdtCheckout{ExpiresAt: info.ExpiresAt.Unix()}
+		}
 		setCryptoPayment(q, info.CryptoPayment)
 		return &storefrontv1.CreatePaymentReply{PaymentId: info.PaymentID, Type: info.Type, Payload: info.Payload, Quote: q}, nil
 	}

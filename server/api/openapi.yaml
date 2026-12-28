@@ -15013,6 +15013,21 @@ components:
                     type: string
                 totalAmount:
                     type: string
+        zcard.api.storefront.v1.BepusdtCheckout:
+            type: object
+            properties:
+                mode:
+                    type: string
+                asset:
+                    type: string
+                network:
+                    type: string
+                helpUrl:
+                    type: string
+                helpText:
+                    type: string
+                expiresAt:
+                    type: string
         zcard.api.storefront.v1.CancelMyOrderRequest:
             required:
                 - orderNo
@@ -16330,6 +16345,8 @@ components:
                     type: string
                 cryptoPayment:
                     $ref: '#/components/schemas/zcard.api.storefront.v1.CryptoPayment'
+                bepusdtCheckout:
+                    $ref: '#/components/schemas/zcard.api.storefront.v1.BepusdtCheckout'
         zcard.api.storefront.v1.PaymentQuoteRequest:
             type: object
             properties:
