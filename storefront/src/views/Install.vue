@@ -47,8 +47,24 @@
         <div v-if="step === 1" class="section">
           <div class="form-row">
             <label for="install-token">{{ $t('服务器安装码') }}</label>
-            <input id="install-token" v-model.trim="installToken" class="input" type="password" autocomplete="off" />
-            <small>{{ $t('请从 ZCard 运行目录的 data/.install-token 文件读取。安装成功或服务重启后失效。') }}</small>
+            <input id="install-token" v-model.trim="installToken" class="input" type="password" autocomplete="off" aria-describedby="install-code-note" />
+            <details class="docker-help" @toggle="copyStatus = ''">
+              <summary>{{ $t('Docker 安装码获取命令') }}</summary>
+              <p>{{ $t('容器内的隐藏文件') }} <code>/app/data/.install-token</code></p>
+              <p>{{ $t('在部署服务器的终端执行对应命令，将输出填入上方。请勿分享安装码。') }}</p>
+              <div v-for="item in dockerCommands" :key="item.command" class="command">
+                <div class="command-heading">
+                  <strong>{{ item.title }}</strong>
+                  <button type="button" @click="copyCommand($event, item.command)" :aria-label="item.title + ' · ' + $t('复制命令')">
+                    {{ copyStatus === item.command ? $t('已复制') : $t('复制命令') }}
+                  </button>
+                </div>
+                <span>{{ item.hint }}</span>
+                <code>{{ item.command }}</code>
+              </div>
+              <p v-if="copyStatus === 'manual'" role="status">{{ $t('请手动复制命令') }}</p>
+            </details>
+            <small id="install-code-note">{{ $t('直接运行 ZCard 时，请查看运行目录下的 data/.install-token。') }} {{ $t('安装前重启服务会更换安装码，安装完成后安装码失效。') }}</small>
           </div>
           <div class="section-title">{{ $t('选择数据库') }}</div>
           <div class="dialect-grid">
@@ -164,6 +180,39 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 const loading = ref(true);
 const unavailable = ref(false);
 const installToken = ref('');
+const dockerCommands = computed(() => [
+  {
+    title: 'Docker Compose',
+    hint: $t('在项目的 deploy 目录执行'),
+    command: 'docker cp "$(docker compose ps -q zcard)":/app/data/.install-token - | tar -xOf -',
+  },
+  {
+    title: $t('面板或 docker run'),
+    hint: $t('用 docker ps 找到 ZCard 主容器名，替换 CONTAINER_NAME。'),
+    command: 'docker cp CONTAINER_NAME:/app/data/.install-token - | tar -xOf -',
+  },
+]);
+const copyStatus = ref('');
+async function copyCommand(event: MouseEvent, command: string) {
+  const code = (event.currentTarget as HTMLElement).closest('.command')?.querySelector('code');
+  try {
+    await navigator.clipboard.writeText(command);
+    copyStatus.value = command;
+  } catch {
+    // First setup often uses HTTP. Select only the command, never the password input.
+    copyStatus.value = 'manual';
+    const selection = window.getSelection();
+    if (!code || !selection) return;
+    selection.selectAllChildren(code);
+    try {
+      if (document.execCommand('copy')) {
+        selection.removeAllRanges();
+        copyStatus.value = command;
+      }
+    } catch { /* Keep the command selected for manual copying. */ }
+  }
+}
+
 const step = ref(1);
 const form = ref({
   dialect: 'postgres', admin_username: 'admin', admin_password: '', site_name: '', site_url: '',
@@ -355,6 +404,20 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer); });
 .steps li.done .step-no { background: #bbf7d0; color: #15803d; }
 .install-body { padding: 20px 28px 28px; max-height: 74vh; overflow-y: auto; }
 .section { margin-bottom: 4px; }
+#install-code-note { display: block; font-size: 12px; line-height: 1.6; color: #475569; overflow-wrap: anywhere; }
+.docker-help {
+  margin: 8px 0; padding: 9px 12px; border-radius: 8px; background: #eff6ff;
+  font-size: 13px; line-height: 1.55; color: #334155; overflow-wrap: anywhere;
+}
+.docker-help summary { cursor: pointer; font-weight: 600; color: #1d4ed8; }
+.docker-help p { margin: 6px 0 0; }
+.command { margin-top: 12px; }
+.command-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
+.command button { cursor: pointer; border: 1px solid #bfdbfe; border-radius: 6px; padding: 4px 8px; background: white; color: #1d4ed8; font-size: 12px; }
+.command code {
+  display: block; padding: 8px 10px; margin-top: 4px; background: #172338; color: #f8fafc;
+  font-size: 12px; white-space: pre-wrap; user-select: all;
+}
 .section-title { font-weight: 700; font-size: 14px; color: #1f2937; margin-bottom: 10px; }
 /* 数据库选择卡片 */
 .dialect-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
@@ -416,5 +479,15 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer); });
 .done-actions { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
 .pw-hint { color: #b45309; font-size: 12.5px; }
 code { background: #f1f5f9; border-radius: 4px; padding: 1px 6px; }
-@media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } .span2 { grid-column: span 1; } }
+@media (max-width: 520px) {
+  .install-page { padding: 12px; }
+  .install-head { padding: 18px 14px 0; }
+  .install-body { padding: 14px 16px 20px; }
+  .steps li {
+    flex: 1 1 0; min-width: 0; flex-direction: column; padding: 6px 2px;
+    font-size: 12px; text-align: center; overflow-wrap: anywhere; border-radius: 10px;
+  }
+  .form-grid { grid-template-columns: 1fr; }
+  .span2 { grid-column: span 1; }
+}
 </style>

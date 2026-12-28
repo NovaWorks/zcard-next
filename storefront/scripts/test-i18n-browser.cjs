@@ -44,6 +44,7 @@ const waitText = (page, selector, text) => page.waitForFunction(({selector, text
     requests.push({path: p, locale: url.searchParams.get('locale'), language: request.headers()['accept-language'], method: request.method()});
     const english = url.searchParams.get('locale') === 'en';
     let data = {items: [], total: 0, posts: [], categories: [], banners: [], entries: [], activities: []}, status = 200;
+    if (p.endsWith('/admin/install/status')) data = {database_ok: true};
     if (p.endsWith('/supplier/accounts')) {
      const common = {protocol: 'zcard', status: 'approved', created_at: 1700000000};
      data = {accounts: [
@@ -164,6 +165,57 @@ const waitText = (page, selector, text) => page.waitForFunction(({selector, text
    }
    await page.locator('.language-switch select').selectOption('en');
    await page.evaluate(() => localStorage.removeItem('zcard_token'));
+   // The help must copy only the command, including on a populated setup form.
+   const commands = [
+    'docker cp "$(docker compose ps -q zcard)":/app/data/.install-token - | tar -xOf -',
+    'docker cp CONTAINER_NAME:/app/data/.install-token - | tar -xOf -',
+   ];
+   for (const lang of ['en', 'zh_CN']) {
+    await page.evaluate(lang => localStorage.setItem('zcard_locale', lang), lang);
+    await page.goto(base + '/install');
+    const help = page.locator('.docker-help');
+    await waitText(page, '.docker-help summary', lang === 'en' ? 'setup code' : '安装码');
+    assert.equal(await page.locator('#install-token').getAttribute('type'), 'password');
+    assert(await page.locator('.install-btn').isDisabled());
+    await help.locator('summary').click();
+    assert.deepEqual(await help.locator('.command code').allTextContents(), commands);
+    assert((await help.textContent()).includes('deploy'));
+    assert((await page.locator('#install-code-note').textContent()).includes('data/.install-token'));
+    for (const selector of ['.install-body', '.steps']) {
+     assert(await page.locator(selector).evaluate(el => el.scrollWidth <= el.clientWidth), selector + ' overflows');
+    }
+    await page.screenshot({path: path.join(output, 'setup-' + lang + '-' + width + '.png'), fullPage: true});
+    await page.locator('#install-token').fill('local-fixture');
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+     configurable: true, value: {writeText: async value => { window.lastCopy = value; }},
+    }));
+    for (const [i, command] of commands.entries()) {
+     await help.locator('button').nth(i).click();
+     assert.equal(await page.evaluate(() => window.lastCopy), command);
+    }
+    await page.evaluate(() => {
+     Object.defineProperty(navigator, 'clipboard', {value: undefined});
+     document.execCommand = action => {
+      window.lastCopy = getSelection().toString();
+      return action === 'copy';
+     };
+    });
+    await help.locator('button').first().click();
+    assert.equal(await page.evaluate(() => window.lastCopy), commands[0]);
+    await page.evaluate(() => { document.execCommand = () => false; });
+    await help.locator('button').first().click();
+    await waitText(page, '.docker-help [role=status]', lang === 'en' ? 'manually' : '手动复制');
+    assert.equal(await page.evaluate(() => getSelection().toString()), commands[0]);
+    assert.equal(await page.locator('#install-token').inputValue(), 'local-fixture');
+    assert(await page.locator('.install-btn').isEnabled());
+    assert(!requests.some(r => r.path.includes('/admin/install') && r.method === 'POST'));
+   }
+   await page.route('**/api/v1/admin/install/status', route => route.fulfill({status: 404, json: {}}));
+   await page.reload();
+   await page.locator('.install-body a').waitFor();
+   assert.equal(await page.locator('.docker-help, #install-token').count(), 0);
+   console.log('Setup help passed at ' + width + 'px in English and Chinese');
+   await page.evaluate(() => localStorage.setItem('zcard_locale', 'en'));
    // A stored English preference is ignored immediately when English is disabled.
    enabled = ['zh_CN']; defaults = 'zh_CN';
    await page.goto(base + '/login');

@@ -77,14 +77,23 @@ bash deploy/docker-install.sh
 
 默认选择最新正式发行版；v1.2.95 起使用官方双架构镜像并接入在线更新助手，验证签名与发行文件校验信息，无需在服务器编译 Go 或前端。可通过 `ZCARD_VERSION` 指定已发布的版本；开发者需要源码构建时使用 `bash deploy/docker-install.sh --source`。受管理部署的升级请按[部署指南](doc/部署指南.md#日常管理与后台在线更新)操作。
 
-启动后，浏览器打开 **`http://服务器IP:8000/install`** 完成初始化。Docker 安装向导中的连接信息：
+首次启动后，在 Docker 宿主机的项目根目录执行下列命令，读取 ZCard 主容器内的隐藏文件 `/app/data/.install-token`。请确保宿主机已安装 `tar`。
+
+```bash
+cd deploy
+docker cp "$(docker compose ps -q zcard)":/app/data/.install-token - | tar -xOf -
+```
+
+打开 `http://服务器IP:8000/install`，把终端输出填入**服务器安装码**。请勿分享或截图。安装前重启服务会更换安装码，安装完成后文件会删除。面板、`docker run` 部署或找不到文件时，参见[获取 Docker 安装码](doc/部署指南.md#获取-docker-安装码)。
+
+使用随附的 MySQL 和 Redis 时，按下表填写。
 
 | 配置项 | 填写内容 |
 | --- | --- |
 | 数据库类型 | MySQL |
 | 数据库主机 / 端口 | `mysql` / `3306` |
 | 数据库用户 / 库名 | `zcard` / `zcard` |
-| 数据库密码 | `deploy/.env` 中的 `MYSQL_PASSWORD` |
+| 数据库密码 | 项目根目录下 `deploy/.env` 中的 `MYSQL_PASSWORD`（已进入 `deploy` 时直接查看 `.env`） |
 | Redis 地址 | `redis:6379`，密码留空 |
 
 <details>
